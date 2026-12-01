@@ -140,15 +140,15 @@ object TvPlayerKeyState {
 
 /** 视频画面：绑定旧 PlayerManager，Exo 用 PlayerView，MPV 额外挂 SurfaceView。 */
 @Composable
-fun VideoSurface(modifier: Modifier = Modifier) {
+fun VideoSurface(modifier: Modifier = Modifier, session: PlayerUiSession = VodUiSession) {
     val context = LocalContext.current
-    val legacy = PlaybackSession.legacyPlayer
-    val player = PlaybackSession.player
-    val textureRender = PlaybackSession.textureRender
-    val resizeMode = PlaybackSession.resizeMode
-    val mpv = PlaybackSession.engineMpv
-    val episode = PlaybackSession.currentEpisode
-    val danmakuKey = "${PlaybackSession.siteKey}:${PlaybackSession.vodId}:${episode?.url.orEmpty()}"
+    val legacy = session.legacyPlayer
+    val player = session.player
+    val textureRender = session.textureRender
+    val resizeMode = session.resizeMode
+    val mpv = session.engineMpv
+    val episode = session.currentEpisode
+    val danmakuKey = "${session.siteKey}:${session.vodId}:${episode?.url.orEmpty()}"
     LaunchedEffect(danmakuKey, player) {
         if (player != null) {
             DanmakuController.ensureLoaded(context, danmakuKey, ComposeDependencies.danmakuDataSource)
@@ -201,14 +201,14 @@ fun VideoSurface(modifier: Modifier = Modifier) {
                     val triple = root.tag as? Triple<*, *, *>
                     val video = triple?.first as? PlayerView
                     val danmaku = triple?.second as? DanmakuView
-                    video?.player = PlaybackSession.player
-                    video?.resizeMode = PlaybackSession.resizeMode
-                    video?.setRender(if (PlaybackSession.textureRender) 1 else 0)
+                    video?.player = session.player
+                    video?.resizeMode = session.resizeMode
+                    video?.setRender(if (session.textureRender) 1 else 0)
                     if (danmaku != null) {
                         if (!DanmakuController.attachedTo(danmaku)) {
-                            DanmakuController.attach(danmaku, video, PlaybackSession.player, danmakuKey)
+                            DanmakuController.attach(danmaku, video, session.player, danmakuKey)
                         } else {
-                            DanmakuController.setPlayer(PlaybackSession.player)
+                            DanmakuController.setPlayer(session.player)
                         }
                     }
                 },
@@ -238,17 +238,18 @@ fun PlayerControls(
     onPrevious: (() -> Unit)? = null,
     onNext: (() -> Unit)? = null,
     host: PlayerChromeHost? = null,
+    session: PlayerUiSession = VodUiSession,
     modifier: Modifier = Modifier,
 ) {
-    val player = PlaybackSession.player
+    val player = session.player
     val context = LocalContext.current
     val useFocus = host?.usesFocus == true
-    val danmakuKey = "${PlaybackSession.siteKey}:${PlaybackSession.vodId}:${PlaybackSession.currentEpisode?.url.orEmpty()}"
+    val danmakuKey = "${session.siteKey}:${session.vodId}:${session.currentEpisode?.url.orEmpty()}"
     val configuration = LocalConfiguration.current
     val isTv = (configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) ==
         android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
     var controlsVisible by remember { mutableStateOf(!inline) }
-    var position by remember { mutableLongStateOf(PlaybackSession.positionMs()) }
+    var position by remember { mutableLongStateOf(session.positionMs()) }
     var dragging by remember { mutableStateOf(false) }
     var showEpisodes by remember { mutableStateOf(false) }
     var showAiPanel by remember { mutableStateOf(false) }
@@ -319,13 +320,13 @@ fun PlayerControls(
         val uri = result.data?.data
         if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
             val name = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "subtitle"
-            PlaybackSession.addSubtitle(name, uri.toString())
+            session.addSubtitle(name, uri.toString())
         }
     }
 
     fun seekWithHint(deltaMs: Long) {
-        PlaybackSession.seekBy(deltaMs)
-        val target = (PlaybackSession.positionMs() + deltaMs).coerceAtLeast(0L)
+        session.seekBy(deltaMs)
+        val target = (session.positionMs() + deltaMs).coerceAtLeast(0L)
         val action = resContext.getString(
             if (deltaMs > 0) R.string.player_forward else R.string.player_rewind
         )
@@ -409,7 +410,7 @@ fun PlayerControls(
 
     fun startParse(engine: String?) {
         scope.launch {
-            val ok = PlaybackSession.parseAndPlay(engine)
+            val ok = session.parseAndPlay(engine)
             if (!ok) parseHint = resContext.getString(R.string.player_parse_failed)
         }
     }
@@ -421,7 +422,7 @@ fun PlayerControls(
 
     fun toggleDanmaku(next: Boolean) {
         DanmakuController.updateEnabled(next)
-        PlaybackSession.legacyPlayer?.setDanmakuEnabled(next)
+        session.legacyPlayer?.setDanmakuEnabled(next)
         if (next) {
             DanmakuController.ensureLoaded(context, danmakuKey, ComposeDependencies.danmakuDataSource)
         }
@@ -442,16 +443,16 @@ fun PlayerControls(
             onNext = onNext,
             onOpenEpisodes = { openFromMore(); showEpisodes = true },
         onOpenAiPanel = { openFromMore(); showAiPanel = true },
-            onOpenChapters = if (PlaybackSession.chapters.isNotEmpty()) ({ openFromMore(); showChapters = true }) else null,
-            onOpenEditions = if (PlaybackSession.editions.isNotEmpty()) ({ openFromMore(); showEditions = true }) else null,
-            onOpenDescription = if (PlaybackSession.description.isNotBlank()) ({ openFromMore(); showDescription = true }) else null,
-            onToggleFavorite = { PlaybackSession.toggleFavorite() },
+            onOpenChapters = if (session.chapters.isNotEmpty()) ({ openFromMore(); showChapters = true }) else null,
+            onOpenEditions = if (session.editions.isNotEmpty()) ({ openFromMore(); showEditions = true }) else null,
+            onOpenDescription = if (session.description.isNotBlank()) ({ openFromMore(); showDescription = true }) else null,
+            onToggleFavorite = { session.toggleFavorite() },
             onParse = if (parseEngines.isEmpty()) null else ({ openFromMore(); showParse = true }),
-            onOpenQuality = if (PlaybackSession.qualityOptions.size > 1) ({ openFromMore(); showQuality = true }) else null,
-            onSwitchLine = if (PlaybackSession.hasAlternatives) ({ PlaybackSession.switchLine() }) else null,
+            onOpenQuality = if (session.qualityOptions.size > 1) ({ openFromMore(); showQuality = true }) else null,
+            onSwitchLine = if (session.hasAlternatives) ({ session.switchLine() }) else null,
             onOpenTracks = ({
                 openFromMore()
-                trackList = PlaybackSession.tracks()
+                trackList = session.tracks()
                 showTracks = true
             }),
             onOpenDanmaku = ({
@@ -468,7 +469,7 @@ fun PlayerControls(
                 subtitleList = emptyList()
                 scope.launch {
                     val repo = ComposeDependencies.subtitleRepository
-                    val keyword = com.onefilm.android.tv.core.danmaku.DanmakuQuery.bestName(PlaybackSession.title)
+                    val keyword = com.onefilm.android.tv.core.danmaku.DanmakuQuery.bestName(session.title)
                     subtitleList = runCatching { repo.search(keyword) }.getOrDefault(emptyList())
                     subtitleLoading = false
                 }
@@ -507,10 +508,10 @@ fun PlayerControls(
         resContext,
     )
 
-    LaunchedEffect(player, controlsVisible, PlaybackSession.isPlaying, showEpisodes, showMore, showDlna, showParse, showQuality, showTracks, showDanmakuPanel, showSubtitlePanel, showChapters, showEditions, showDescription, showSpeed) {
+    LaunchedEffect(player, controlsVisible, session.isPlaying, showEpisodes, showMore, showDlna, showParse, showQuality, showTracks, showDanmakuPanel, showSubtitlePanel, showChapters, showEditions, showDescription, showSpeed) {
         if (!controlsVisible) return@LaunchedEffect
         // 菜单打开或暂停时不自动隐藏；播放中则 10 秒无操作才隐藏。
-        if (!PlaybackSession.isPlaying || overlayOpen) return@LaunchedEffect
+        if (!session.isPlaying || overlayOpen) return@LaunchedEffect
         // 重新开始计时：暂停后恢复、弹窗关闭都要从当下重新数 10 秒。
         lastInteractionAt = SystemClock.uptimeMillis()
         while (true) {
@@ -598,15 +599,15 @@ fun PlayerControls(
     }
     LaunchedEffect(player) {
         while (player != null) {
-            if (!dragging) position = PlaybackSession.positionMs()
-            PlaybackSession.enforceMarkers()
+            if (!dragging) position = session.positionMs()
+            session.enforceMarkers()
             tick++
-            if (tick % 10 == 0) PlaybackSession.saveHistory()
+            if (tick % 10 == 0) session.saveHistory()
             delay(500)
         }
     }
     DisposableEffect(player) {
-        onDispose { PlaybackSession.saveHistory() }
+        onDispose { session.saveHistory() }
     }
 
     Box(
@@ -627,7 +628,7 @@ fun PlayerControls(
                 )
             },
     ) {
-        if (PlaybackSession.isBuffering && PlaybackSession.error == null) {
+        if (session.isBuffering && session.error == null) {
             Column(
                 Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -644,7 +645,7 @@ fun PlayerControls(
                 TrafficText()
             }
         }
-        PlaybackSession.error?.let { message ->
+        session.error?.let { message ->
             Row(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -656,7 +657,7 @@ fun PlayerControls(
             ) {
                 Text(message, color = Ink, fontSize = 12.sp)
                 Spacer(Modifier.width(8.dp))
-                TextAction(stringResource(R.string.detail_retry)) { PlaybackSession.retry() }
+                TextAction(stringResource(R.string.detail_retry)) { session.retry() }
             }
         }
 
@@ -679,8 +680,8 @@ fun PlayerControls(
                     }
                     Text(
                         text = buildString {
-                            append(PlaybackSession.title.ifBlank { stringResource(R.string.player_playing) })
-                            val episodeName = PlaybackSession.currentEpisode?.name.orEmpty()
+                            append(session.title.ifBlank { stringResource(R.string.player_playing) })
+                            val episodeName = session.currentEpisode?.name.orEmpty()
                             if (episodeName.isNotBlank()) {
                                 append("  ")
                                 append(episodeName)
@@ -732,11 +733,11 @@ fun PlayerControls(
                         .background(
                             if (playButtonFocused) Press else Color.Black.copy(alpha = 0.32f),
                         )
-                        .clickable { PlaybackSession.toggle() },
+                        .clickable { session.toggle() },
                     contentAlignment = Alignment.Center,
                 ) {
                     PlayerIcon(
-                        glyph = if (PlaybackSession.isPlaying) PlayerGlyph.Pause else PlayerGlyph.Play,
+                        glyph = if (session.isPlaying) PlayerGlyph.Pause else PlayerGlyph.Play,
                         tint = if (playButtonFocused) Color.Black else Ink,
                         modifier = Modifier.size(if (inline) 20.dp else 30.dp),
                     )
@@ -766,16 +767,16 @@ fun PlayerControls(
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
-                        text = formatTime(PlaybackSession.durationMs),
+                        text = formatTime(session.durationMs),
                         color = InkFaint,
                         fontSize = 11.sp,
                     )
                 }
                 SeekBar(
                     position = position,
-                    duration = PlaybackSession.durationMs,
+                    duration = session.durationMs,
                     onPreview = { position = it },
-                    onCommit = { PlaybackSession.seekTo(it) },
+                    onCommit = { session.seekTo(it) },
                 )
                 MenuRow(
                     entries = menuEntries,
@@ -831,8 +832,8 @@ fun PlayerControls(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
                 ) {
-                    itemsIndexed(PlaybackSession.queue) { index, episode ->
-                        val selected = index == PlaybackSession.currentIndex
+                    itemsIndexed(session.queue) { index, episode ->
+                        val selected = index == session.currentIndex
                         FlatTile(
                             text = episode.name.ifBlank { "${index + 1}" },
                             emphasis = selected,
@@ -881,15 +882,15 @@ fun PlayerControls(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
                 ) {
-                    itemsIndexed(PlaybackSession.qualityOptions) { index, option ->
+                    itemsIndexed(session.qualityOptions) { index, option ->
                         FlatTile(
                             text = option.name.ifBlank { "${index + 1}" },
-                            emphasis = index == PlaybackSession.qualityIndex,
+                            emphasis = index == session.qualityIndex,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(if (index == 0) Modifier.focusRequester(qualityFirstFocus) else Modifier),
                         ) {
-                            PlaybackSession.selectQuality(index)
+                            session.selectQuality(index)
                         }
                     }
                 }
@@ -912,8 +913,8 @@ fun PlayerControls(
                                 .fillMaxWidth()
                                 .then(if (index == 0) Modifier.focusRequester(tracksFirstFocus) else Modifier),
                         ) {
-                            PlaybackSession.selectTrack(track)
-                            trackList = PlaybackSession.tracks()
+                            session.selectTrack(track)
+                            trackList = session.tracks()
                         }
                     }
                 }
@@ -966,14 +967,14 @@ fun PlayerControls(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
                 ) {
-                    itemsIndexed(PlaybackSession.speedPresets) { index, value ->
+                    itemsIndexed(session.speedPresets) { index, value ->
                         FlatTile(
-                            text = PlaybackSession.speedText(value),
-                            emphasis = kotlin.math.abs(value - PlaybackSession.speed) < 0.011f,
+                            text = session.speedText(value),
+                            emphasis = kotlin.math.abs(value - session.speed) < 0.011f,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(if (index == 0) Modifier.focusRequester(speedFirstFocus) else Modifier),
-                        ) { PlaybackSession.updateSpeed(value) }
+                        ) { session.updateSpeed(value) }
                     }
                 }
             }
@@ -1019,7 +1020,7 @@ fun PlayerControls(
                                     }
                                     subtitleLoading = false
                                     if (!path.isNullOrBlank() && target != null) {
-                                        PlaybackSession.addSubtitle(target.name, path, target.lang)
+                                        session.addSubtitle(target.name, path, target.lang)
                                         showSubtitlePanel = false
                                     }
                                 }
@@ -1038,7 +1039,7 @@ fun PlayerControls(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
                 ) {
-                    itemsIndexed(PlaybackSession.chapters) { index, chapter ->
+                    itemsIndexed(session.chapters) { index, chapter ->
                         FlatTile(
                             text = if (chapter.timeMs >= 0) {
                                 "${chapter.label} [${formatTime(chapter.timeMs)}]"
@@ -1049,7 +1050,7 @@ fun PlayerControls(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(if (index == 0) Modifier.focusRequester(chaptersFirstFocus) else Modifier),
-                        ) { PlaybackSession.selectChapter(index) }
+                        ) { session.selectChapter(index) }
                     }
                 }
             }
@@ -1063,7 +1064,7 @@ fun PlayerControls(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
                 ) {
-                    itemsIndexed(PlaybackSession.editions) { index, edition ->
+                    itemsIndexed(session.editions) { index, edition ->
                         FlatTile(
                             text = if (edition.durationMs >= 0) {
                                 "${edition.label} [${formatTime(edition.durationMs)}]"
@@ -1074,7 +1075,7 @@ fun PlayerControls(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(if (index == 0) Modifier.focusRequester(editionsFirstFocus) else Modifier),
-                        ) { PlaybackSession.selectEdition(index) }
+                        ) { session.selectEdition(index) }
                     }
                 }
             }
@@ -1084,7 +1085,7 @@ fun PlayerControls(
             PanelScrim(onDismiss = { showDescription = false }) {
                 val scrollState = rememberScrollState()
                 Text(
-                    text = PlaybackSession.description,
+                    text = session.description,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 13.sp,
                     lineHeight = 20.sp,
@@ -1110,7 +1111,7 @@ fun PlayerControls(
         }
 
         // 解析进行中/失败的提示，与快进提示区分位置，避免互相遮挡。
-        val parseCapsule = if (PlaybackSession.parsing) {
+        val parseCapsule = if (session.parsing) {
             stringResource(R.string.player_parsing)
         } else {
             parseHint
@@ -1157,16 +1158,16 @@ fun PlayerControls(
                 onDismiss = { showDlna = false },
                 onPick = { device ->
                     val source = ComposeDependencies.dlnaDataSource
-                    val url = PlaybackSession.url
+                    val url = session.url
                     if (source != null && url != null) {
                         source.cast(
                             deviceId = device.id,
-                            title = PlaybackSession.title,
+                            title = session.title,
                             url = url,
-                            positionMs = PlaybackSession.positionMs(),
+                            positionMs = session.positionMs(),
                             headers = emptyMap(),
                         )
-                        PlaybackSession.player?.pause()
+                        session.player?.pause()
                     }
                     showDlna = false
                 },
