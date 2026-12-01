@@ -1,6 +1,10 @@
 package com.onefilm.android.tv.compose.feature.live
 
+import android.content.Context
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
@@ -15,8 +19,9 @@ import com.onefilm.android.tv.compose.feature.player.rememberAiSubtitleCue
  * <p>复用 Compose 播放器同一套订阅与排程（[rememberAiSubtitleCue]），
  * 因此样式、翻译、延迟显示、整句上屏行为与点播完全一致。
  *
- * <p>触摸穿透：字幕层不参与任何交互，关闭 clickable/focusable/enabled，
- * 避免吃掉直播页的点击唤出控制条与手机手势。
+ * <p>触摸/按键穿透：字幕层不参与任何交互。只设置 `isEnabled=false` 不够，
+ * ComposeView 仍会消费触摸，导致直播页双击唤不出控制条；这里直接重写
+ * `dispatchTouchEvent` / `dispatchKeyEvent` 返回 false，事件继续下发给播放页。
  *
  * <p>LITE：`ComposeDependencies.aiSubtitle` 为空或 `available=false` 时直接跳过，
  * 不创建 ComposeView，保持 LITE 零影响。
@@ -26,6 +31,12 @@ import com.onefilm.android.tv.compose.feature.player.rememberAiSubtitleCue
  */
 object LiveAiSubtitleOverlay {
 
+    /** 完全透传的容器：字幕层不允许拦截播放页的触摸与按键（ComposeView 是 final，只能包一层）。 */
+    private class PassthroughFrame(context: Context) : FrameLayout(context) {
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean = false
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean = false
+    }
+
     /** 返回 true 表示已挂载。 */
     @JvmStatic
     @JvmOverloads
@@ -33,7 +44,7 @@ object LiveAiSubtitleOverlay {
         val bridge = ComposeDependencies.aiSubtitle ?: return false
         if (!runCatching { bridge.available }.getOrDefault(false)) return false
 
-        val view = ComposeView(container.context).apply {
+        val compose = ComposeView(container.context).apply {
             isClickable = false
             isFocusable = false
             isEnabled = false
@@ -47,9 +58,19 @@ object LiveAiSubtitleOverlay {
                 )
             }
         }
+        val view = PassthroughFrame(container.context).apply {
+            addView(
+                compose,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
         // 放在播放画面之上、信息条/控制条之下：index 1（player 通常是 index 0）。
         val index = if (container.childCount > 1) 1 else container.childCount
         container.addView(view, index, ViewGroup.LayoutParams(-1, -1))
         return true
     }
 }
+
