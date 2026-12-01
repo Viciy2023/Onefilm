@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -29,6 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,6 +43,8 @@ import kotlinx.coroutines.delay
 import com.onefilm.android.tv.compose.feature.player.PlayerChromeHost
 import com.onefilm.android.tv.compose.feature.player.PlayerControls
 import com.onefilm.android.tv.compose.feature.player.PlayerUiSession
+import com.onefilm.android.tv.compose.feature.player.TvPlayerChromeHost
+import com.onefilm.android.tv.compose.feature.player.TvPlayerKeyState
 import com.onefilm.android.tv.compose.feature.player.VideoSurface
 
 /**
@@ -84,6 +92,14 @@ fun LivePlayerRoute(
             }
         }
     }
+    val tvHost = remember { if (isMobile) null else TvPlayerChromeHost() }
+    DisposableEffect(tvHost) {
+        if (tvHost != null) TvPlayerKeyState.fullscreenActive = true
+        onDispose {
+            tvHost?.clear()
+            if (tvHost != null) TvPlayerKeyState.fullscreenActive = false
+        }
+    }
     var lastAction by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
 
     // 参考 onetv-iptv：面板 15 秒无操作自动关闭
@@ -93,7 +109,35 @@ fun LivePlayerRoute(
         browseVisible = false
     }
 
-    Box(modifier.background(Color.Black)) {
+    Box(
+        modifier = modifier.background(Color.Black).onPreviewKeyEvent { event ->
+            if (isMobile || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when {
+                event.key == Key.Back -> {
+                    if (browseVisible) {
+                        browseVisible = false
+                        true
+                    } else {
+                        false
+                    }
+                }
+
+                event.key == Key.Menu -> {
+                    TvPlayerKeyState.requestControls?.invoke()
+                    true
+                }
+
+                (event.key == Key.DirectionCenter || event.key == Key.Enter) &&
+                    !browseVisible && tvHost?.controlsVisible != true -> {
+                    browseVisible = true
+                    lastAction = SystemClock.uptimeMillis()
+                    true
+                }
+
+                else -> false
+            }
+        },
+    ) {
         VideoSurface(session = session, modifier = Modifier.fillMaxSize())
         PlayerControls(
             inline = false,
@@ -102,7 +146,7 @@ fun LivePlayerRoute(
             onPrevious = onPreviousChannel,
             onNext = onNextChannel,
             session = session,
-            host = if (isMobile) chromeHost else null,
+            host = tvHost ?: if (isMobile) chromeHost else null,
             onDoubleTapOverride = {
                 browseVisible = !browseVisible
                 if (browseVisible) epgVisible = false

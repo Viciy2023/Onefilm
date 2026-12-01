@@ -3,6 +3,7 @@ package com.onefilm.android.tv.compose.feature.live
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,10 +24,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -76,6 +84,10 @@ fun LiveBrowsePanel(
     ) {
         // 频道组列（90%）
         val groupState = rememberLazyListState()
+        val firstFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            runCatching { firstFocus.requestFocus() }
+        }
         LaunchedEffect(groupState) {
             snapshotFlow { groupState.isScrollInProgress }.collect { if (it) onUserAction() }
         }
@@ -93,6 +105,7 @@ fun LiveBrowsePanel(
                     name = group.name,
                     selected = index == groupIndex,
                     onClick = { onSelectGroup(index) },
+                    modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                 )
             }
         }
@@ -181,13 +194,27 @@ private fun EpgCollapsedTip(onClick: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GroupItem(name: String, selected: Boolean, onClick: () -> Unit) {
+private fun GroupItem(
+    name: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(44.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) Color.White else Color.White.copy(alpha = 0.06f))
+            .background(
+                when {
+                    selected -> Color.White
+                    focused -> Color.White.copy(alpha = 0.22f)
+                    else -> Color.White.copy(alpha = 0.06f)
+                },
+            )
+            .focusable()
+            .onFocusChanged { focused = it.isFocused }
             .combinedClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -211,12 +238,21 @@ private fun ChannelItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    var focused by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) Color.White else Color.Transparent)
+            .background(
+                when {
+                    selected -> Color.White
+                    focused -> Color.White.copy(alpha = 0.22f)
+                    else -> Color.Transparent
+                },
+            )
+            .focusable()
+            .onFocusChanged { focused = it.isFocused }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -260,10 +296,14 @@ private fun ChannelItem(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EpgItem(item: LiveEpgItem, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
+            .background(if (focused) Color.White.copy(alpha = 0.15f) else Color.Transparent)
+            .focusable()
+            .onFocusChanged { focused = it.isFocused }
             .combinedClickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

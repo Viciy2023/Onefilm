@@ -420,4 +420,15 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         legacy.release()
         super.onDestroy()
     }
+
+    companion object {
+        /** 供 AppLiveLauncher 反射调用（LITE 不编译本类，不能用编译期引用）。 */
+        @JvmStatic
+        fun start(context: android.content.Context) {
+            context.startActivity(
+                android.content.Intent(context, LivePlayerActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
 }
