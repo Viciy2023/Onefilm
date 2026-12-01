@@ -43,6 +43,8 @@ public class CrashActivity extends BaseActivity {
     }
 
     private void setCrash() {
+        // 临时诊断：release 包被 CAOC 接管后 AndroidRuntime 不再打印堆栈，这里把详情转进 logcat
+        android.util.Log.e("CAOC", String.valueOf(CustomActivityOnCrash.getAllErrorDetailsFromIntent(this, getIntent())));
         String log = CustomActivityOnCrash.getActivityLogFromIntent(getIntent());
         if (TextUtils.isEmpty(log)) return;
         String[] lines = log.split("\n");

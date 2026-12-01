@@ -193,7 +193,10 @@ fun VideoSurface(modifier: Modifier = Modifier, session: PlayerUiSession = VodUi
                     root.addView(danmaku, FrameLayout.LayoutParams(-1, -1))
                     legacy?.bindPlayerView(video)
                     video.player = player
-                    DanmakuController.attach(danmaku, video, player, danmakuKey)
+                    // 直播不做弹幕：既没有弹幕源，也避免未配置弹幕接口时读取配置崩溃
+                    if (!session.isLive) {
+                        DanmakuController.attach(danmaku, video, player, danmakuKey)
+                    }
                     root.tag = Triple(video, danmaku, mpv)
                     root
                 },
@@ -204,7 +207,7 @@ fun VideoSurface(modifier: Modifier = Modifier, session: PlayerUiSession = VodUi
                     video?.player = session.playerState.value
                     video?.resizeMode = session.resizeMode
                     video?.setRender(if (session.textureRender) 1 else 0)
-                    if (danmaku != null) {
+                    if (danmaku != null && !session.isLive) {
                         if (!DanmakuController.attachedTo(danmaku)) {
                             DanmakuController.attach(danmaku, video, session.playerState.value, danmakuKey)
                         } else {

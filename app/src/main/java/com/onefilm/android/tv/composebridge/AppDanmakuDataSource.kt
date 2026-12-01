@@ -61,7 +61,7 @@ class AppDanmakuDataSource : DanmakuDataSource {
             .filter { it.isNotEmpty() },
         load = DanmakuSetting.isLoad(),
         auto = DanmakuSetting.isAuto(),
-        apiConfigured = DanmakuSetting.getEffectiveApiUrl().isNotBlank(),
+        apiConfigured = DanmakuSetting.getEffectiveApiUrl()?.isNotBlank() == true,
     )
 
     override fun engineConfig(): DanmakuConfig = DanmakuSetting.getConfig()
