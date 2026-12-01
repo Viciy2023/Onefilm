@@ -71,6 +71,20 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private var startVolume = 0
     private val audioManager by lazy { getSystemService(AudioManager::class.java) }
 
+    // 手势 OSD：亮度/音量变化时短暂显示
+    private val brightnessHint = mutableStateOf<Float?>(null)
+    private val volumeHint = mutableStateOf<Int?>(null)
+    private val hintHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val clearHint = Runnable {
+        brightnessHint.value = null
+        volumeHint.value = null
+    }
+
+    private fun scheduleHintClear() {
+        hintHandler.removeCallbacks(clearHint)
+        hintHandler.postDelayed(clearHint, 1_500L)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -181,6 +195,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                         }
                 },
+                brightnessHint = brightnessHint.value,
+                volumeHint = volumeHint.value,
             )
         }
 
@@ -356,6 +372,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     1 -> {
                         val next = (startBrightness - dy / h).coerceIn(0.02f, 1f)
                         window.attributes = window.attributes.apply { screenBrightness = next }
+                        brightnessHint.value = next
+                        scheduleHintClear()
                         return true
                     }
 
@@ -363,6 +381,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                         val next = (startVolume - dy / h * max).toInt().coerceIn(0, max)
                         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
+                        volumeHint.value = if (max > 0) next * 100 / max else 0
+                        scheduleHintClear()
                         return true
                     }
 

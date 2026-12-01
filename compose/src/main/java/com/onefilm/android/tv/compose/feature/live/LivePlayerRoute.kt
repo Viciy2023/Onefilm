@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,9 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import com.onefilm.android.tv.compose.feature.player.PlayerChromeHost
 import com.onefilm.android.tv.compose.feature.player.PlayerControls
 import com.onefilm.android.tv.compose.feature.player.PlayerUiSession
 import com.onefilm.android.tv.compose.feature.player.VideoSurface
@@ -63,10 +66,20 @@ fun LivePlayerRoute(
     isLocked: Boolean = false,
     onToggleLock: () -> Unit = {},
     onRotate: () -> Unit = {},
+    brightnessHint: Float? = null,
+    volumeHint: Int? = null,
     modifier: Modifier = Modifier,
 ) {
     var browseVisible by remember { mutableStateOf(false) }
     var epgVisible by remember { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(false) }
+    val chromeHost = remember {
+        object : PlayerChromeHost {
+            override fun onControlsVisible(visible: Boolean) {
+                controlsVisible = visible
+            }
+        }
+    }
     var lastAction by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
 
     // 参考 onetv-iptv：面板 15 秒无操作自动关闭
@@ -85,6 +98,7 @@ fun LivePlayerRoute(
             onPrevious = onPreviousChannel,
             onNext = onNextChannel,
             session = session,
+            host = if (isMobile) chromeHost else null,
             onDoubleTapOverride = {
                 browseVisible = !browseVisible
                 if (browseVisible) epgVisible = false
@@ -132,7 +146,7 @@ fun LivePlayerRoute(
                 )
             }
         }
-        if (isMobile) {
+        if (isMobile && controlsVisible) {
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -144,6 +158,8 @@ fun LivePlayerRoute(
                 FuncButton("旋转") { onRotate() }
             }
         }
+        brightnessHint?.let { HintOsd("亮度", "${(it * 100).toInt()}%") }
+        volumeHint?.let { HintOsd("音量", "$it%") }
         if (loading) {
             CircularProgressIndicator(
                 color = Color.White,
@@ -176,5 +192,27 @@ private fun FuncButton(label: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(text = label, color = Color.White, fontSize = 11.sp)
+    }
+}
+
+/** 手势 OSD：居中偏上，显示亮度/音量百分比，1.5 秒后由 Activity 清除。 */
+@Composable
+private fun HintOsd(label: String, value: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = 160.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.Black.copy(alpha = 0.65f))
+                .padding(horizontal = 24.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(text = label, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+            Text(text = value, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
