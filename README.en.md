@@ -31,15 +31,17 @@ If you already have a legal media source, a TVBOX-compatible config, or live cha
 
 ### AI live subtitle translation
 
-While playing foreign films or shows, OneFilm recognizes speech on the device and translates it into Chinese subtitles in sync with the dialogue — Japanese and English movies now come with our own Chinese subtitles.
+While playing foreign films or shows, or watching live TV channels, OneFilm recognizes speech on the device and translates it into Chinese subtitles in sync with the dialogue — Japanese and English movies, or overseas live channels, now come with our own Chinese subtitles.
 
 - **On-device recognition**: Mandarin, Cantonese, English, Japanese, Korean, German, French, Spanish and Russian models run locally; audio is never uploaded.
 - **Optional translation**: Youdao (no setup), self-hosted MTranServer, or any OpenAI-compatible LLM; switch between bilingual and translation-only.
 - **Adjustable style**: position, color (white/red/green/yellow/random), size, stroke, bold and font — the settings panel and the in-player dialog share the same parameters.
 - **Per-language packs**: download only the languages you need; Cantonese and Japanese use offline segmentation, so they lag slightly behind streaming models.
+- **Works for live TV too**: on-demand playback and live TV share the same recognition and translation engine, and subtitles re-align automatically after switching channels.
 
 **Performance and model choice**
 
+- **Real-time subtitles depend on device performance**: the faster the device, the smoother and lower-latency the recognition and translation; on modest hardware the light model is strongly recommended.
 - Every language offers a **standard** and a **light** model: the standard one is more accurate and suits phones, tablets and capable boxes; the light one is far smaller and needs much less CPU, which suits 4-core / 2 GB TVs.
 - **Avoid the standard model on low-end TVs.** On a 4-core Amlogic TV with 2 GB RAM, the 162 MB Mandarin standard model ran at RTF ≈ 2.3 (less than half of real time): the audio queue stayed full, frames were dropped, subtitles lagged by more than ten seconds and stopped matching the picture, and the system eventually killed the app under memory pressure.
 - Recommendations:

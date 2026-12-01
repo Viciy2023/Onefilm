@@ -31,15 +31,17 @@ Nếu bạn đã có nguồn phim hợp pháp, cấu hình tương thích TVBOX 
 
 ### Dịch phụ đề AI thời gian thực
 
-Khi phát phim hoặc series ngoại ngữ, OneFilm nhận dạng giọng nói ngay trên thiết bị và dịch thành phụ đề tiếng Trung đồng bộ với lời thoại — phim Nhật, phim Âu Mỹ đều có phụ đề tiếng Trung của chúng ta.
+Khi phát phim hoặc series ngoại ngữ, hoặc xem kênh truyền hình trực tiếp, OneFilm nhận dạng giọng nói ngay trên thiết bị và dịch thành phụ đề tiếng Trung đồng bộ với lời thoại — phim Nhật, phim Âu Mỹ hay kênh trực tiếp nước ngoài đều có phụ đề tiếng Trung của chúng ta.
 
 - **Nhận dạng trên thiết bị**: các mô hình Quan Thoại, Quảng Đông, Anh, Nhật, Hàn, Đức, Pháp, Tây Ban Nha, Nga chạy cục bộ; âm thanh không được tải lên.
 - **Dịch tùy chọn**: Youdao (không cần cấu hình), MTranServer tự dựng, hoặc LLM tương thích OpenAI; chọn song ngữ hoặc chỉ bản dịch.
 - **Tùy chỉnh hiển thị**: vị trí, màu (trắng/đỏ/xanh lá/vàng/ngẫu nhiên), cỡ chữ, viền, in đậm, phông — bảng cài đặt và hộp thoại trong trình phát dùng chung tham số.
 - **Tải theo ngôn ngữ**: mỗi ngôn ngữ một gói mô hình; tiếng Quảng Đông/Nhật dùng nhận dạng ngoại tuyến nên chậm hơn mô hình streaming một chút.
+- **Dùng được cho truyền hình trực tiếp**: phát lại và truyền hình trực tiếp dùng chung một bộ máy nhận dạng và dịch; phụ đề tự căn lại theo kênh mới khi chuyển kênh.
 
 **Hiệu năng và lựa chọn mô hình**
 
+- **Phụ đề thời gian thực phụ thuộc hiệu năng thiết bị**: thiết bị càng mạnh thì nhận dạng và dịch càng mượt, độ trễ càng thấp; thiết bị phổ thông nên dùng mô hình rút gọn.
 - Mỗi ngôn ngữ có hai bộ mô hình: **tiêu chuẩn** (chính xác hơn, hợp với điện thoại, máy tính bảng và box mạnh) và **rút gọn** (nhỏ hơn nhiều, cần ít CPU, hợp với TV 4 nhân / 2GB RAM).
 - **Không nên dùng mô hình tiêu chuẩn trên TV yếu.** Thử nghiệm trên TV Amlogic 4 nhân, 2GB RAM với mô hình tiếng Quan Thoại 162MB cho RTF ≈ 2.3 (chỉ bằng một nửa thời gian thực): hàng đợi âm thanh luôn đầy, bắt đầu mất khung, phụ đề chậm hơn mười giây và không khớp hình; khi áp lực bộ nhớ tăng, hệ thống có thể kill ứng dụng.
 - Khuyến nghị:
