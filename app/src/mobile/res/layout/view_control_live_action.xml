@@ -34,6 +34,13 @@
             android:text="@string/player_engine" />
 
         <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/aiSubtitle"
+            style="@style/Control"
+            android:text="@string/player_ai_subtitle"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/decode"
             style="@style/Control"
             android:text="@string/play_decode" />
