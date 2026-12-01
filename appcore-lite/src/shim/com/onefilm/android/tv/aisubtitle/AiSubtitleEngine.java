@@ -69,6 +69,10 @@ public final class AiSubtitleEngine {
     public void setConfiguredLookaheadMs(long ms) {
     }
 
+    /** LITE 桩：直播 lookahead 自适应（功能整体关闭，不需要）。 */
+    public void setLiveMode(boolean live) {
+    }
+
     /** LITE 桩：开关提供者（功能整体关闭）。 */
     public interface EnabledProvider {
         boolean isEnabled();

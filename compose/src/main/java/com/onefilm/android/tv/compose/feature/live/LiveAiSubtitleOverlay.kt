@@ -1,4 +1,4 @@
-package com.onefilm.android.tv.composebridge
+package com.onefilm.android.tv.compose.feature.live
 
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +20,9 @@ import com.onefilm.android.tv.compose.feature.player.rememberAiSubtitleCue
  *
  * <p>LITE：`ComposeDependencies.aiSubtitle` 为空或 `available=false` 时直接跳过，
  * 不创建 ComposeView，保持 LITE 零影响。
+ *
+ * <p>放在 `:compose` 模块而不是 `app/src/main`：LITE 的 `appcore-lite` 只直接依赖
+ * Compose runtime，没有 ui/foundation；而 `:compose` 与 `:compose-lite` 都带完整 Compose。
  */
 object LiveAiSubtitleOverlay {
 

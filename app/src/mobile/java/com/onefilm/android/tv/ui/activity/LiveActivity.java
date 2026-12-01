@@ -210,7 +210,9 @@ public class LiveActivity extends LivePlaybackActivity implements CustomKeyDown.
 
     /** AI 字幕：与点播共用同一套 Compose 叠加层；LITE / 未装模型时自动跳过。 */
     private void attachAiSubtitleOverlay() {
-        boolean attached = com.onefilm.android.tv.composebridge.LiveAiSubtitleOverlay.attach(mBinding.video, 96);
+        boolean attached = com.onefilm.android.tv.compose.feature.live.LiveAiSubtitleOverlay.attach(mBinding.video, 96);
+        // 直播缓冲由网络决定，预读改用实测值平滑（点播保持固定 6s）
+        if (attached) com.onefilm.android.tv.aisubtitle.AiSubtitleEngine.get().setLiveMode(true);
         android.util.Log.i("AiSubtitle", "live overlay attach=" + attached);
     }
 
@@ -1035,6 +1037,11 @@ public class LiveActivity extends LivePlaybackActivity implements CustomKeyDown.
     protected void onDestroy() {
         Source.get().exit();
         App.removeCallbacks(mR1, mR2, mR3);
+        // 退出直播后恢复点播的固定预读策略
+        try {
+            com.onefilm.android.tv.aisubtitle.AiSubtitleEngine.get().setLiveMode(false);
+        } catch (Throwable ignored) {
+        }
         super.onDestroy();
     }
 }
