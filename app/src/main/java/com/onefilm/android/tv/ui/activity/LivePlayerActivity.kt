@@ -65,6 +65,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             Configuration.UI_MODE_TYPE_TELEVISION
     }
     private val lockedState = mutableStateOf(false)
+    /** 频道面板是否打开：打开时手势不接管触摸，交给 Compose 面板。 */
+    @Volatile private var browseOpen = false
     private var gestureStartX = 0f
     private var gestureStartY = 0f
     private var gestureMode = 0 // 0 无 / 1 亮度 / 2 音量 / 3 切台
@@ -94,6 +96,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             listener = object : LegacyPlayerListener {
                 override fun onPrepare() {
                     loadingState.value = false
+                    errorState.value = null
                 }
 
                 override fun onTracksChanged() = Unit
@@ -198,6 +201,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 },
                 brightnessHint = brightnessHint.value,
                 volumeHint = volumeHint.value,
+                onBrowseVisibleChange = { browseOpen = it },
                 onCast = {
                     val manager = legacy.playerManager
                     if (manager != null) {
@@ -320,6 +324,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     }
 
     override fun startPlayback(result: Result, position: Long, metadata: MediaMetadata) {
+        // 新流开始播放：清掉上一条线路的错误提示
+        errorState.value = null
         val url = result.realUrl?.takeIf { it.isNotBlank() }
         if (url == null) {
             errorState.value = result.msg ?: "直播地址为空"
@@ -373,6 +379,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         if (!isMobile) return super.dispatchTouchEvent(ev)
         val h = window.decorView.height.toFloat().coerceAtLeast(1f)
         val w = window.decorView.width.toFloat().coerceAtLeast(1f)
+        // 频道面板打开时手势全部让出，否则上下滑会被亮度/音量吃掉
+        if (browseOpen) return super.dispatchTouchEvent(ev)
         if (lockedState.value) {
             // 锁屏：只放行右侧「解锁」按钮区域，其余触摸吞掉
             return if (ev.x > w * 0.85f) super.dispatchTouchEvent(ev) else true

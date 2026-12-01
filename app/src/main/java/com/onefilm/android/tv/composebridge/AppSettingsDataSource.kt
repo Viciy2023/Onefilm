@@ -89,12 +89,6 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     override fun load(): SettingsSnapshot {
         ensureWallpaperLoadedIfNeeded()
         return SettingsSnapshot(
-        livePlayerNew = com.github.catvod.utils.Prefers.getBoolean(
-            "live_player_new",
-            (context.resources.configuration.uiMode and
-                android.content.res.Configuration.UI_MODE_TYPE_MASK) !=
-                android.content.res.Configuration.UI_MODE_TYPE_TELEVISION,
-        ),
         engineMpv = PlayerSetting.isMpv(),
         background = PlayerSetting.getBackground(),
         bufferSeconds = PlayerSetting.getBuffer(),
@@ -522,10 +516,6 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun setIncognito(enabled: Boolean) {
         Setting.putIncognito(enabled)
-    }
-
-    override fun setLivePlayerNew(enabled: Boolean) {
-        com.github.catvod.utils.Prefers.put("live_player_new", enabled)
     }
 
     // ---- AI 字幕 ----

@@ -436,7 +436,7 @@
     <string name="pan_confirm">确定</string>
     <string name="pan_refresh">刷新</string>
         <string name="player_ai_subtitle">AI字幕</string>
-    <string name="settings_ai_subtitle">AI 实时影视字幕同步翻译</string>
+    <string name="settings_ai_subtitle">AI字幕-电视直播及电影语音实时同步翻译</string>
             <string name="settings_ai_style_position">字幕位置</string>
     <string name="settings_ai_style_color">字幕颜色</string>
     <string name="settings_ai_style_size">字幕大小</string>
@@ -456,7 +456,7 @@
     <string name="ai_font_serif">衬线</string>
     <string name="ai_style_title">AI 字幕显示</string>
     <string name="ai_style_close">关闭</string>
-    <string name="ai_model_download_hint">识别模型请到「设置 → AI 实时影视字幕同步翻译」中下载</string>
+    <string name="ai_model_download_hint">识别模型请到「设置 → AI字幕-电视直播及电影语音实时同步翻译」中下载</string>
     <string name="settings_ai_language">识别语言</string>
     <string name="settings_ai_subtitle_enabled">实时识别</string>
     <string name="settings_ai_subtitle_enabled_hint">识别播放中的语音并显示为字幕</string>

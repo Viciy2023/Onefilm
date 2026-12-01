@@ -57,14 +57,6 @@
             android:screenOrientation="sensorLandscape" />
 
         <activity
-            android:name=".ui.activity.LiveActivity"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|uiMode|orientation"
-            android:exported="true"
-            android:launchMode="singleTop"
-            android:parentActivityName="com.onefilm.android.tv.compose.host.ComposeMainActivity"
-            android:screenOrientation="sensorLandscape" />
-
-        <activity
             android:name=".ui.activity.LivePlayerActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|uiMode|orientation"
             android:exported="true"

@@ -81,11 +81,16 @@ fun LivePlayerRoute(
     onToggleLock: () -> Unit = {},
     onRotate: () -> Unit = {},
     onCast: () -> Unit = {},
+    /** 频道面板显隐回调：手机手势需要据此让出触摸，避免面板被亮度/音量手势拦截。 */
+    onBrowseVisibleChange: (Boolean) -> Unit = {},
     brightnessHint: Float? = null,
     volumeHint: Int? = null,
     modifier: Modifier = Modifier,
 ) {
     var browseVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(browseVisible) {
+        onBrowseVisibleChange(browseVisible)
+    }
     var epgVisible by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(false) }
     val chromeHost = remember {

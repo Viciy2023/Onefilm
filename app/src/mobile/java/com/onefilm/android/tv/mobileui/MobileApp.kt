@@ -91,7 +91,6 @@ import com.onefilm.android.tv.compose.feature.settings.SettingsScreen
 import com.onefilm.android.tv.mobileui.component.MobileHorizontalGrid
 import com.onefilm.android.tv.mobileui.component.MobileRemoteImage
 import com.onefilm.android.tv.mobileui.player.MobilePlayerScreen
-import com.onefilm.android.tv.ui.activity.LiveActivity
 import com.onefilm.android.tv.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -302,9 +301,8 @@ fun MobileApp() {
 
     fun openLive() {
         val activity = context as? Activity ?: return
-        // Start immediately so the click is never blocked by a slow/unreachable M3U
-        // config; LiveActivity loads the saved live URL itself.
-        LiveActivity.start(activity)
+        // 统一入口：手机包默认新版直播页、TV 包默认旧页（AppLiveLauncher 内部按包名判断）
+        ComposeDependencies.liveLauncher.open(activity)
     }
 
     LaunchedEffect(homeRefresh) {
