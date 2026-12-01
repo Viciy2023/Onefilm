@@ -2,6 +2,8 @@ package com.onefilm.android.tv.api;
 
 import androidx.annotation.NonNull;
 
+import android.util.Log;
+
 import com.onefilm.android.tv.R;
 import com.onefilm.android.tv.api.config.LiveConfig;
 import com.onefilm.android.tv.api.parser.EpgParser;
@@ -42,9 +44,13 @@ public class LiveApi {
 
     @NonNull
     public static Result getUrl(@NonNull Channel item) throws Exception {
+        long startedAt = System.nanoTime();
         Source.get().stop();
         Result result = item.result();
         result.setUrl(Source.get().fetch(result));
+        Log.i("LiveUrl", "channel=" + item.getName()
+                + " url=" + result.getUrl().v()
+                + " cost=" + (System.nanoTime() - startedAt) / 1_000_000 + "ms");
         return result;
     }
 

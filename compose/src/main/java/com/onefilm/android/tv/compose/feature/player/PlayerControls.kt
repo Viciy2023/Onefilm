@@ -171,7 +171,7 @@ fun VideoSurface(modifier: Modifier = Modifier, session: PlayerUiSession = VodUi
                         useController = false
                         setRender(if (textureRender) 1 else 0)
                         this.resizeMode = resizeMode
-                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                     }
                     root.addView(video, FrameLayout.LayoutParams(-1, -1))
                     if (mpv) {

@@ -57,6 +57,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private val groupIndexState = mutableIntStateOf(-1)
     private val channelIndexState = mutableIntStateOf(-1)
     private val epgState = mutableStateOf<List<EpgData>>(emptyList())
+    private var loadLiveStartedAt = 0L
 
     // 手机专属：手势 / 锁屏 / 旋转
     private val isMobile: Boolean by lazy {
@@ -151,14 +152,14 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     groupsState.value.getOrNull(index)?.let { controller.selectGroup(it) }
                 },
                 onSelectChannel = { index ->
-                    groupsState.value.getOrNull(groupIndexState.value)
-                        ?.channel
-                        ?.filterNotNull()
-                        ?.getOrNull(index)
-                        ?.let { channel ->
-                            channel.group(groupsState.value[groupIndexState.value])
-                            controller.selectChannel(channel)
-                        }
+                    val group = groupsState.value.getOrNull(groupIndexState.value)
+                    val channel = group?.channel?.filterNotNull()?.getOrNull(index)
+                    if (group != null && channel != null) {
+                        // 必须同步 group.position，否则上下键切台会从旧索引 +1（跳到错误频道）
+                        group.setPosition(index)
+                        channel.group(group)
+                        controller.selectChannel(channel)
+                    }
                 },
                 onSelectEpg = { index ->
                     epgState.value.getOrNull(index)?.let { controller.selectEpg(it) }
@@ -213,9 +214,16 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         }
 
         loadLive()
+
+        // 直播默认关闭 AI 字幕（每次进入都重置），避免识别占用 CPU 拖慢起播与切台
+        runCatching {
+            com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSubtitle?.setEnabled(false)
+        }
     }
 
     private fun loadLive() {
+        loadLiveStartedAt = System.currentTimeMillis()
+        android.util.Log.i("LiveUrl", "loadLive start")
         // 与 AppLiveLauncher 一致：先按设置里的直播接口加载，避免直接 am start 时 LiveConfig 为空
         try {
             val saved = com.github.catvod.utils.Prefers.getString("compose_live_url")
@@ -261,6 +269,11 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     }
 
     private fun onLiveParsed(live: Live) {
+        android.util.Log.i(
+            "LiveUrl",
+            "onLiveParsed groups=${live.groups?.size ?: 0}"
+                + " cost=${System.currentTimeMillis() - loadLiveStartedAt}ms",
+        )
         this.live = live
         // Java 侧列表可能含 null（解析失败的频道组/频道），必须先滤掉再访问字段
         val visibleGroups = live.groups
@@ -303,8 +316,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     override fun onCatchupRequested() = Unit
 
     override fun stopPlaybackForRefresh() {
-        // 切台不 stop 播放器：旧画面保持到新流起播，避免中间黑屏；
-        // 真正的切换由随后的 startPlayback（替换 media item）完成。
+        // 切台不 stop：旧画面保留到新流首帧，避免中间黑屏
     }
 
     override fun startPlayback(result: Result, position: Long, metadata: MediaMetadata) {
@@ -315,7 +327,12 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             return
         }
         playbackKey = url
+        val startedAt = System.currentTimeMillis()
         legacy.start(url, url, metadata.displayTitle?.toString().orEmpty(), position, result.header)
+        android.util.Log.i(
+            "LiveUrl",
+            "start title=${metadata.displayTitle} url=$url cost=${System.currentTimeMillis() - startedAt}ms",
+        )
     }
 
     override fun resetPlaybackForError(msg: String) {
