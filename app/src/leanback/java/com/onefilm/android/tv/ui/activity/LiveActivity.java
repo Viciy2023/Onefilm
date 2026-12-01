@@ -212,7 +212,12 @@ public class LiveActivity extends LivePlaybackActivity implements GroupAdapter.O
         }
         mBinding.control.action.aiSubtitle.setVisibility(View.VISIBLE);
         mBinding.control.action.aiSubtitle.setOnClickListener(v -> {
-            bridge.setEnabled(!bridge.isEnabled());
+            boolean wantOn = !bridge.isEnabled();
+            if (wantOn) {
+                String msg = com.onefilm.android.tv.composebridge.AiSubtitleLiveGuard.ensurePcmAvailable(player());
+                if (!msg.isEmpty()) Notify.show(msg);
+            }
+            bridge.setEnabled(wantOn);
             updateAiSubtitleAction(bridge);
         });
         updateAiSubtitleAction(bridge);
