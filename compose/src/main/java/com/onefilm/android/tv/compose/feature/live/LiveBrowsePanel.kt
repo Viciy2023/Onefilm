@@ -3,6 +3,7 @@ package com.onefilm.android.tv.compose.feature.live
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,10 +48,9 @@ data class LiveEpgItem(val time: String, val title: String)
  * 直播频道面板：尺寸与信息层级照抄 onetv-iptv 的经典面板。
  *
  * <ul>
- *   <li>频道组列：宽 140dp，项内 8dp 留白，选中亮底；</li>
- *   <li>频道列：宽 280dp，每项左侧 60dp 台标区 + 频道名/节目名两行；</li>
- *   <li>节目单列：宽 268dp；</li>
- *   <li>整块面板：外层 24dp 留白 + 12dp 圆角（由调用方设置）。</li>
+ *   <li>频道组列：140dp，背景 90% 不透明；</li>
+ *   <li>频道列：280dp，背景 80%，左侧 60dp 台标区；</li>
+ *   <li>节目单列：268dp，背景 70%，默认收起为 40dp 竖排提示条，点击展开。</li>
  * </ul>
  */
 @Composable
@@ -58,6 +60,8 @@ fun LiveBrowsePanel(
     groupIndex: Int,
     channelIndex: Int,
     epg: List<LiveEpgItem>,
+    epgVisible: Boolean,
+    onToggleEpg: () -> Unit,
     onSelectGroup: (Int) -> Unit,
     onSelectChannel: (Int) -> Unit,
     onSelectEpg: (Int) -> Unit,
@@ -67,11 +71,10 @@ fun LiveBrowsePanel(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xF0141416)),
+            .clip(RoundedCornerShape(12.dp)),
         horizontalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        // 频道组列
+        // 频道组列（90%）
         val groupState = rememberLazyListState()
         LaunchedEffect(groupState) {
             snapshotFlow { groupState.isScrollInProgress }.collect { if (it) onUserAction() }
@@ -80,7 +83,7 @@ fun LiveBrowsePanel(
             modifier = Modifier
                 .width(140.dp)
                 .fillMaxHeight()
-                .background(Color(0xF01A1A1C)),
+                .background(Color(0xE6141416)),
             state = groupState,
             contentPadding = PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -94,7 +97,7 @@ fun LiveBrowsePanel(
             }
         }
 
-        // 频道列（左侧 60dp 台标）
+        // 频道列（80%，左侧 60dp 台标）
         val channelState = rememberLazyListState()
         LaunchedEffect(channelState) {
             snapshotFlow { channelState.isScrollInProgress }.collect { if (it) onUserAction() }
@@ -108,7 +111,7 @@ fun LiveBrowsePanel(
             modifier = Modifier
                 .width(280.dp)
                 .fillMaxHeight()
-                .background(Color(0xF0202022)),
+                .background(Color(0xCC202022)),
             state = channelState,
             contentPadding = PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -123,26 +126,55 @@ fun LiveBrowsePanel(
             }
         }
 
-        // 节目单列
-        val epgState = rememberLazyListState()
-        LaunchedEffect(epgState) {
-            snapshotFlow { epgState.isScrollInProgress }.collect { if (it) onUserAction() }
-        }
-        LazyColumn(
-            modifier = Modifier
-                .width(268.dp)
-                .fillMaxHeight()
-                .background(Color(0xF01A1A1C)),
-            state = epgState,
-            contentPadding = PaddingValues(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            itemsIndexed(epg) { index, data ->
-                EpgItem(
-                    item = data,
-                    onClick = { onSelectEpg(index) },
-                )
+        // 节目单列（70%）：默认收起，显示竖排提示条
+        if (epgVisible) {
+            val epgState = rememberLazyListState()
+            LaunchedEffect(epgState) {
+                snapshotFlow { epgState.isScrollInProgress }.collect { if (it) onUserAction() }
             }
+            LazyColumn(
+                modifier = Modifier
+                    .width(268.dp)
+                    .fillMaxHeight()
+                    .background(Color(0xB31A1A1C)),
+                state = epgState,
+                contentPadding = PaddingValues(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                itemsIndexed(epg) { index, data ->
+                    EpgItem(
+                        item = data,
+                        onClick = { onSelectEpg(index) },
+                    )
+                }
+            }
+        } else {
+            EpgCollapsedTip(onToggleEpg)
+        }
+    }
+}
+
+/** 收起态的竖排提示条：点击展开节目单（对齐 onetv-iptv 的“向右查看节目单”）。 */
+@Composable
+private fun EpgCollapsedTip(onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(40.dp)
+            .fillMaxHeight()
+            .background(Color(0xB31A1A1C))
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { onClick() })
+            },
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        "节目单".forEach { char ->
+            Text(
+                text = char.toString(),
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -189,7 +221,6 @@ private fun ChannelItem(
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 台标：与 onetv-iptv 一致，60dp 宽、行高内居中
         Box(
             modifier = Modifier
                 .width(60.dp)

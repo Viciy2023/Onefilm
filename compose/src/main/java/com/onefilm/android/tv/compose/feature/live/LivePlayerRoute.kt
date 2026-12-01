@@ -56,6 +56,7 @@ fun LivePlayerRoute(
     modifier: Modifier = Modifier,
 ) {
     var browseVisible by remember { mutableStateOf(false) }
+    var epgVisible by remember { mutableStateOf(false) }
     var lastAction by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
 
     // 参考 onetv-iptv：面板 15 秒无操作自动关闭
@@ -76,6 +77,7 @@ fun LivePlayerRoute(
             session = session,
             onDoubleTapOverride = {
                 browseVisible = !browseVisible
+                if (browseVisible) epgVisible = false
                 lastAction = SystemClock.uptimeMillis()
             },
             initiallyShowControls = false,
@@ -97,6 +99,11 @@ fun LivePlayerRoute(
                     groupIndex = groupIndex,
                     channelIndex = channelIndex,
                     epg = epg,
+                    epgVisible = epgVisible,
+                    onToggleEpg = {
+                        epgVisible = !epgVisible
+                        lastAction = SystemClock.uptimeMillis()
+                    },
                     onSelectGroup = onSelectGroup,
                     onSelectChannel = {
                         browseVisible = false
