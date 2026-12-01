@@ -85,10 +85,6 @@ fun LiveBrowsePanel(
     ) {
         // 频道组列（90%）
         val groupState = rememberLazyListState()
-        val firstFocus = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            runCatching { firstFocus.requestFocus() }
-        }
         LaunchedEffect(groupState) {
             snapshotFlow { groupState.isScrollInProgress }.collect { if (it) onUserAction() }
         }
@@ -107,13 +103,17 @@ fun LiveBrowsePanel(
                     selected = index == groupIndex,
                     onClick = { onSelectGroup(index) },
                     onFocused = { onGroupFocused(index) },
-                    modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                 )
             }
         }
 
         // 频道列（80%，左侧 60dp 台标）
         val channelState = rememberLazyListState()
+        val initialFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            // 面板打开时焦点回到当前正在播放的频道
+            runCatching { initialFocus.requestFocus() }
+        }
         LaunchedEffect(channelState) {
             snapshotFlow { channelState.isScrollInProgress }.collect { if (it) onUserAction() }
         }
@@ -137,6 +137,7 @@ fun LiveBrowsePanel(
                     selected = index == channelIndex,
                     onClick = { onSelectChannel(index) },
                     onLongClick = { onLongPressChannel(index) },
+                    modifier = if (index == channelIndex) Modifier.focusRequester(initialFocus) else Modifier,
                 )
             }
         }
@@ -242,10 +243,11 @@ private fun ChannelItem(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(8.dp))

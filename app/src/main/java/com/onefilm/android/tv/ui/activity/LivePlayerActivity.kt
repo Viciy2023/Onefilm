@@ -303,7 +303,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     override fun onCatchupRequested() = Unit
 
     override fun stopPlaybackForRefresh() {
-        legacy.player?.stop()
+        // 切台不 stop 播放器：旧画面保持到新流起播，避免中间黑屏；
+        // 真正的切换由随后的 startPlayback（替换 media item）完成。
     }
 
     override fun startPlayback(result: Result, position: Long, metadata: MediaMetadata) {
