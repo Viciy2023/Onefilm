@@ -156,6 +156,7 @@ public class LiveActivity extends LivePlaybackActivity implements CustomKeyDown.
         mPiP = new PiP();
         setRecyclerView();
         setVideoView();
+        attachAiSubtitleOverlay();
         setViewModel();
         checkLive();
     }
@@ -205,6 +206,12 @@ public class LiveActivity extends LivePlaybackActivity implements CustomKeyDown.
         mBinding.control.action.across.setSelected(LiveSetting.isAcross());
         mBinding.control.action.change.setSelected(LiveSetting.isChange());
         mBinding.video.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> mPiP.update(this, view));
+    }
+
+    /** AI 字幕：与点播共用同一套 Compose 叠加层；LITE / 未装模型时自动跳过。 */
+    private void attachAiSubtitleOverlay() {
+        boolean attached = com.onefilm.android.tv.composebridge.LiveAiSubtitleOverlay.attach(mBinding.video, 96);
+        android.util.Log.i("AiSubtitle", "live overlay attach=" + attached);
     }
 
     private void setPlaybackMode() {
