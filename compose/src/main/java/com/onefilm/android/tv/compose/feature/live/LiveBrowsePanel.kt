@@ -216,11 +216,11 @@ private fun GroupItem(
                     else -> Color.White.copy(alpha = 0.06f)
                 },
             )
-            .combinedClickable(onClick = onClick)
             .onFocusChanged {
                 focused = it.isFocused || it.hasFocus
                 if (focused) onFocused()
-            },
+            }
+            .combinedClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -256,8 +256,8 @@ private fun ChannelItem(
                     else -> Color.Transparent
                 },
             )
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .onFocusChanged { focused = it.isFocused || it.hasFocus }
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -306,8 +306,8 @@ private fun EpgItem(item: LiveEpgItem, onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
             .background(if (focused) Color.White else Color.Transparent)
-            .combinedClickable(onClick = onClick)
             .onFocusChanged { focused = it.isFocused || it.hasFocus }
+            .combinedClickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
