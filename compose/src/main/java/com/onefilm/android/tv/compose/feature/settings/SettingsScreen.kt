@@ -702,6 +702,16 @@ fun SettingsScreen(
             )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
+                SwitchRow(
+                    "使用新版直播页",
+                    "三列频道面板 / 手机手势；关闭则回到旧直播页",
+                    snapshot.livePlayerNew,
+                ) {
+                    dataSource.setLivePlayerNew(it)
+                    snapshot = dataSource.load()
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
             ConfigBlock(
                 modifier = Modifier.fillMaxWidth().height(34.dp),
                 title = stringResource(R.string.settings_wall_url),

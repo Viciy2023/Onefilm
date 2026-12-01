@@ -49,6 +49,7 @@ data class SettingsSnapshot(
     val updateCheck: Boolean = true,
     val searchThreads: Int = 16,
     val adblock: Boolean = true,
+    val livePlayerNew: Boolean = false,
     val danmakuStyle: Int = 1,
     val danmakuColorMode: Int = 0,
     val danmakuBold: Boolean = true,
@@ -169,6 +170,9 @@ interface SettingsDataSource {
     fun cycleDoh()
     fun cyclePlayTimeout()
     fun setIncognito(enabled: Boolean)
+
+    /** 是否使用新版直播播放页（手机默认开、TV 默认关）。 */
+    fun setLivePlayerNew(enabled: Boolean) {}
     fun setForceUpdate(enabled: Boolean)
 
     /** 「检查更新」总开关：关掉后彻底不再检查版本。 */
