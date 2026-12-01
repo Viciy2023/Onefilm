@@ -65,7 +65,11 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     loadingState.value = false
                 }
 
-                override fun onPlayerRebuild(player: Player?) = Unit
+                override fun onPlayerRebuild(player: Player?) {
+                    if (this@LivePlayerActivity::session.isInitialized) {
+                        session.onPlayerChanged(player)
+                    }
+                }
             }
         }
         viewModel = ViewModelProvider(this)[LiveViewModel::class.java]
@@ -115,10 +119,15 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
     private fun onLiveParsed(live: Live) {
         this.live = live
-        val group = live.groups.firstOrNull { !it.isHidden && !it.channel.isNullOrEmpty() } ?: return
-        val first = group.channel.firstOrNull() ?: return
+        // Java 侧列表可能含 null（解析失败的频道组/频道），必须先滤掉再访问字段
+        val group = live.groups
+            ?.filterNotNull()
+            ?.firstOrNull { !it.isHidden && !it.channel.isNullOrEmpty() }
+            ?: return
+        val first = group.channel?.filterNotNull()?.firstOrNull() ?: return
         controller.selectGroup(group)
-        controller.selectChannel(first)
+        // 必须把频道绑定回所属 Group：LiveConfig.setKeep() 会读 channel.getGroup().isHidden()
+        controller.selectChannel(first.group(group))
     }
 
     // ---- LivePlaybackHost ----

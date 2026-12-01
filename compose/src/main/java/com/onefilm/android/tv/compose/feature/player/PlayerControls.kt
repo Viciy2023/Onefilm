@@ -143,7 +143,7 @@ object TvPlayerKeyState {
 fun VideoSurface(modifier: Modifier = Modifier, session: PlayerUiSession = VodUiSession) {
     val context = LocalContext.current
     val legacy = session.legacyPlayer
-    val player = session.player
+    val player = session.playerState.value
     val textureRender = session.textureRender
     val resizeMode = session.resizeMode
     val mpv = session.engineMpv
@@ -201,14 +201,14 @@ fun VideoSurface(modifier: Modifier = Modifier, session: PlayerUiSession = VodUi
                     val triple = root.tag as? Triple<*, *, *>
                     val video = triple?.first as? PlayerView
                     val danmaku = triple?.second as? DanmakuView
-                    video?.player = session.player
+                    video?.player = session.playerState.value
                     video?.resizeMode = session.resizeMode
                     video?.setRender(if (session.textureRender) 1 else 0)
                     if (danmaku != null) {
                         if (!DanmakuController.attachedTo(danmaku)) {
-                            DanmakuController.attach(danmaku, video, session.player, danmakuKey)
+                            DanmakuController.attach(danmaku, video, session.playerState.value, danmakuKey)
                         } else {
-                            DanmakuController.setPlayer(session.player)
+                            DanmakuController.setPlayer(session.playerState.value)
                         }
                     }
                 },
@@ -241,7 +241,7 @@ fun PlayerControls(
     session: PlayerUiSession = VodUiSession,
     modifier: Modifier = Modifier,
 ) {
-    val player = session.player
+    val player = session.playerState.value
     val context = LocalContext.current
     val useFocus = host?.usesFocus == true
     val danmakuKey = "${session.siteKey}:${session.vodId}:${session.currentEpisode?.url.orEmpty()}"
@@ -1167,7 +1167,7 @@ fun PlayerControls(
                             positionMs = session.positionMs(),
                             headers = emptyMap(),
                         )
-                        session.player?.pause()
+                        session.playerState.value?.pause()
                     }
                     showDlna = false
                 },

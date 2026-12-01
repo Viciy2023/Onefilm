@@ -1,5 +1,7 @@
 package com.onefilm.android.tv.compose.feature.player
 
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.media3.common.Player
 import com.onefilm.android.tv.compose.bridge.LegacyChapter
 import com.onefilm.android.tv.compose.bridge.LegacyEdition
@@ -24,6 +26,10 @@ interface PlayerUiSession {
     val isLive: Boolean get() = false
 
     val player: Player?
+
+    /** 可观察的播放器实例：直播的服务晚于页面创建，UI 必须能感知到变化。 */
+    val playerState: State<Player?>
+
     val legacyPlayer: LegacyPlayer?
 
     val url: String?
@@ -88,6 +94,7 @@ interface PlayerUiSession {
 object VodUiSession : PlayerUiSession {
 
     override val player: Player? get() = PlaybackSession.player
+    override val playerState: State<Player?> = derivedStateOf { PlaybackSession.player }
     override val legacyPlayer: LegacyPlayer? get() = PlaybackSession.legacyPlayer
 
     override val url: String? get() = PlaybackSession.url

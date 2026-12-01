@@ -205,7 +205,8 @@ public class LiveConfig extends BaseConfig {
     }
 
     public void setKeep(Channel channel) {
-        if (home != null && !channel.getGroup().isHidden()) home.keep(channel).save();
+        // channel 可能还没绑定 Group（例如直接取列表第一项），此处判空避免 NPE
+        if (home != null && channel.getGroup() != null && !channel.getGroup().isHidden()) home.keep(channel).save();
     }
 
     public void applyKeepsToGroups(List<Group> items) {

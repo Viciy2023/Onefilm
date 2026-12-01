@@ -1,5 +1,7 @@
 package com.onefilm.android.tv.composebridge
 
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.onefilm.android.tv.bean.Channel
@@ -28,9 +30,18 @@ class LiveUiSession(
     private val channelProvider: () -> Channel?,
 ) : PlayerUiSession {
 
+    private val playerStateImpl = mutableStateOf(legacy.player)
+
     override val isLive: Boolean get() = true
 
-    override val player: Player? get() = legacy.player
+    override val player: Player? get() = playerStateImpl.value
+    override val playerState: State<Player?> get() = playerStateImpl
+
+    /** 播放服务连接 / 播放器重建时由宿主调用，驱动 Compose 重组。 */
+    fun onPlayerChanged(player: Player?) {
+        playerStateImpl.value = player
+    }
+
     override val legacyPlayer: LegacyPlayer get() = legacy
 
     override val url: String? get() = null
