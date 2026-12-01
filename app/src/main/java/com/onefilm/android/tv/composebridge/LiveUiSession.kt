@@ -2,6 +2,7 @@ package com.onefilm.android.tv.composebridge
 
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
+import com.onefilm.android.tv.bean.Channel
 import com.onefilm.android.tv.bean.Keep
 import com.onefilm.android.tv.compose.bridge.LegacyChapter
 import com.onefilm.android.tv.compose.bridge.LegacyEdition
@@ -11,11 +12,9 @@ import com.onefilm.android.tv.compose.bridge.PlayOption
 import com.onefilm.android.tv.compose.feature.player.PlaybackEpisode
 import com.onefilm.android.tv.compose.feature.player.PlayerUiSession
 import com.onefilm.android.tv.playback.live.LivePlaybackController
-import com.onefilm.android.tv.playback.live.LivePlaybackState
-import com.onefilm.android.tv.player.PlayerManager
 
 /**
- * 直播会话：把现有 [LivePlaybackController] / [PlayerManager] 适配成 [PlayerUiSession]。
+ * 直播会话：把现有 [LivePlaybackController] 与 [LegacyPlayer] 适配成 [PlayerUiSession]。
  *
  * <p>与点播的 `VodUiSession` 不同，这里不是单例，必须由直播页面持有并在退出时释放；
  * 禁止写进 `PlaybackSession`。
@@ -24,20 +23,20 @@ import com.onefilm.android.tv.player.PlayerManager
  * 统一返回空值或空实现，菜单层按 [isLive] 裁剪。
  */
 class LiveUiSession(
-    private val manager: PlayerManager,
+    private val legacy: LegacyPlayer,
     private val controller: LivePlaybackController,
-    private val state: LivePlaybackState,
+    private val channelProvider: () -> Channel?,
 ) : PlayerUiSession {
 
     override val isLive: Boolean get() = true
 
-    override val player: Player? get() = manager.player
-    override val legacyPlayer: LegacyPlayer? get() = null
+    override val player: Player? get() = legacy.player
+    override val legacyPlayer: LegacyPlayer get() = legacy
 
     override val url: String? get() = null
     override val siteKey: String get() = "live"
-    override val vodId: String get() = state.channel()?.name.orEmpty()
-    override val title: String get() = state.channel()?.show.orEmpty()
+    override val vodId: String get() = channelProvider()?.name.orEmpty()
+    override val title: String get() = channelProvider()?.show.orEmpty()
     override val description: String get() = ""
 
     override val queue: List<PlaybackEpisode> get() = emptyList()
@@ -47,17 +46,17 @@ class LiveUiSession(
     override val qualityOptions: List<PlayOption> get() = emptyList()
     override val qualityIndex: Int get() = 0
     override val hasAlternatives: Boolean
-        get() = state.channel()?.let { !it.isOnly } ?: false
+        get() = channelProvider()?.let { !it.isOnly } ?: false
 
-    override val isPlaying: Boolean get() = manager.player?.isPlaying == true
-    override val isBuffering: Boolean get() = manager.player?.playbackState == Player.STATE_BUFFERING
+    override val isPlaying: Boolean get() = player?.isPlaying == true
+    override val isBuffering: Boolean get() = player?.playbackState == Player.STATE_BUFFERING
     override val durationMs: Long get() = 0L
     override val speed: Float get() = 1f
     override val error: String? get() = null
     override val parsing: Boolean get() = false
 
     override val resizeMode: Int get() = AspectRatioFrameLayout.RESIZE_MODE_FIT
-    override val engineMpv: Boolean get() = manager.isMpv
+    override val engineMpv: Boolean get() = legacy.isMpv()
     override val textureRender: Boolean get() = false
 
     override val chapters: List<LegacyChapter> get() = emptyList()
@@ -67,23 +66,23 @@ class LiveUiSession(
 
     override fun speedText(value: Float): String = "%.1fx".format(value)
 
-    override fun positionMs(): Long = manager.player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+    override fun positionMs(): Long = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
 
     override fun seekTo(positionMs: Long) {
         // 直播流本身不可 seek；回看（catchup）时媒体会被标记为非 live，才允许拖动
         if (playingLive()) return
-        manager.player?.seekTo(positionMs.coerceAtLeast(0L))
+        player?.seekTo(positionMs.coerceAtLeast(0L))
     }
 
     override fun seekBy(deltaMs: Long) {
         if (playingLive()) return
-        val target = manager.player ?: return
+        val target = player ?: return
         val max = target.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
         target.seekTo((target.currentPosition + deltaMs).coerceIn(0L, max))
     }
 
     override fun toggle() {
-        val target = manager.player ?: return
+        val target = player ?: return
         if (target.isPlaying) target.pause() else target.play()
     }
 
@@ -97,7 +96,7 @@ class LiveUiSession(
 
     /** 直播的“收藏”是收藏频道（Keep），不是点播的影片收藏。 */
     override fun toggleFavorite() {
-        val channel = state.channel() ?: return
+        val channel = channelProvider() ?: return
         val name = channel.name
         if (Keep.exist(name)) {
             Keep.delete(name)
@@ -119,13 +118,13 @@ class LiveUiSession(
 
     override fun selectEdition(index: Int) = Unit
 
-    override fun tracks(): List<LegacyTrack> = emptyList()
+    override fun tracks(): List<LegacyTrack> = legacy.tracks()
 
-    override fun selectTrack(track: LegacyTrack) = Unit
+    override fun selectTrack(track: LegacyTrack) = legacy.selectTrack(track)
 
     override fun addSubtitle(name: String, url: String, lang: String) = Unit
 
     override suspend fun parseAndPlay(engine: String?): Boolean = false
 
-    private fun playingLive(): Boolean = manager.player?.isCurrentMediaItemLive == true
+    private fun playingLive(): Boolean = player?.isCurrentMediaItemLive == true
 }

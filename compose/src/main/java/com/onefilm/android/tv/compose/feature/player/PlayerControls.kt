@@ -178,7 +178,7 @@ fun VideoSurface(modifier: Modifier = Modifier, session: PlayerUiSession = VodUi
                         val surfaceView = SurfaceView(ctx)
                         surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
                             override fun surfaceCreated(holder: SurfaceHolder) {
-                                legacy.attachMpvSurface(holder.surface)
+                                legacy?.attachMpvSurface(holder.surface)
                             }
 
                             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
@@ -191,7 +191,7 @@ fun VideoSurface(modifier: Modifier = Modifier, session: PlayerUiSession = VodUi
                     }
                     val danmaku = DanmakuView(ctx)
                     root.addView(danmaku, FrameLayout.LayoutParams(-1, -1))
-                    legacy.bindPlayerView(video)
+                    legacy?.bindPlayerView(video)
                     video.player = player
                     DanmakuController.attach(danmaku, video, player, danmakuKey)
                     root.tag = Triple(video, danmaku, mpv)

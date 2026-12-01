@@ -70,6 +70,9 @@ android {
             java.exclude 'com/onefilm/android/tv/service/PlaybackService.java'
             java.exclude 'com/onefilm/android/tv/ui/activity/PlaybackActivity.java'
             java.exclude 'com/onefilm/android/tv/ui/activity/WebLoginActivity.java'
+            // 新版直播页使用 activity-compose 的 setContent，LITE 不打包该页面
+            java.exclude 'com/onefilm/android/tv/ui/activity/LivePlayerActivity.kt'
+            kotlin.exclude 'com/onefilm/android/tv/ui/activity/LivePlayerActivity.kt'
             java.exclude 'com/onefilm/android/tv/player/mpv/MpvUtil.java'
             java.exclude 'com/onefilm/android/tv/receiver/BootReceiver.java'
             java.exclude 'com/onefilm/android/tv/dlna/DLNARenderingControlImpl.java'
