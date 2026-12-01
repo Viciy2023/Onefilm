@@ -55,34 +55,41 @@ class PlayerMenuActions(
 )
 
 /** 构建全屏播放器的菜单行（顺序与 0.1.7 保持一致）。 */
-fun buildPlayerMenu(actions: PlayerMenuActions, context: Context): List<PlayerMenuEntry> = buildList {
+fun buildPlayerMenu(
+    actions: PlayerMenuActions,
+    context: Context,
+    session: PlayerUiSession = VodUiSession,
+    isLive: Boolean = false,
+): List<PlayerMenuEntry> = buildList {
     fun s(id: Int, vararg args: Any): String = context.getString(id, *args)
     val defaultLabel = s(R.string.common_default)
     // 第一排固定顺序：上集-下集-片头-片尾-倍速-弹幕设置-刷新-重播，其余按使用频率排列。
-    add(PlayerMenuEntry(s(R.string.player_prev_ep), actions.onPrevious != null) { actions.onPrevious?.invoke() })
-    add(PlayerMenuEntry(s(R.string.player_next_ep), actions.onNext != null) { actions.onNext?.invoke() })
-    add(
-        PlayerMenuEntry(
-            s(R.string.player_opening, formatTime(PlaybackSession.openingMs)),
-            onClick = { PlaybackSession.markOpening() },
-            onLongClick = { PlaybackSession.clearOpening() },
-        ),
-    )
-    add(
-        PlayerMenuEntry(
-            s(R.string.player_ending, formatTime(PlaybackSession.endingMs)),
-            onClick = { PlaybackSession.markEnding() },
-            onLongClick = { PlaybackSession.clearEnding() },
-        ),
-    )
-    add(
-        PlayerMenuEntry(
-            PlaybackSession.speedText(PlaybackSession.speed),
-            onLongClick = { PlaybackSession.toggleBoost() },
-        ) { actions.onOpenSpeed() },
-    )
-    // 弹幕开关移入弹幕设置面板（面板第一项）；菜单行只保留面板入口。
-    add(PlayerMenuEntry(s(R.string.player_danmaku_settings), actions.onOpenDanmaku != null) { actions.onOpenDanmaku?.invoke() })
+    add(PlayerMenuEntry(if (isLive) "上一台" else s(R.string.player_prev_ep), actions.onPrevious != null) { actions.onPrevious?.invoke() })
+    add(PlayerMenuEntry(if (isLive) "下一台" else s(R.string.player_next_ep), actions.onNext != null) { actions.onNext?.invoke() })
+    if (!isLive) {
+        add(
+            PlayerMenuEntry(
+                s(R.string.player_opening, formatTime(session.openingMs)),
+                onClick = { PlaybackSession.markOpening() },
+                onLongClick = { PlaybackSession.clearOpening() },
+            ),
+        )
+        add(
+            PlayerMenuEntry(
+                s(R.string.player_ending, formatTime(session.endingMs)),
+                onClick = { PlaybackSession.markEnding() },
+                onLongClick = { PlaybackSession.clearEnding() },
+            ),
+        )
+        add(
+            PlayerMenuEntry(
+                session.speedText(session.speed),
+                onLongClick = { PlaybackSession.toggleBoost() },
+            ) { actions.onOpenSpeed() },
+        )
+        // 弹幕开关移入弹幕设置面板（面板第一项）；菜单行只保留面板入口。
+        add(PlayerMenuEntry(s(R.string.player_danmaku_settings), actions.onOpenDanmaku != null) { actions.onOpenDanmaku?.invoke() })
+    }
     // AI 字幕：只保留一个入口，打开面板（开关/语种/翻译/显示样式都在面板内，与弹幕设置一致）
     val aiBridge = ComposeDependencies.aiSubtitle
     if (aiBridge != null) {
@@ -93,62 +100,72 @@ fun buildPlayerMenu(actions: PlayerMenuActions, context: Context): List<PlayerMe
             ) { actions.onOpenAiPanel?.invoke() },
         )
     }
-    add(PlayerMenuEntry(s(R.string.player_refresh)) { PlaybackSession.refresh() })
-    add(PlayerMenuEntry(s(R.string.player_replay)) { PlaybackSession.replay() })
+    add(PlayerMenuEntry(s(R.string.player_refresh)) { session.retry() })
+    add(PlayerMenuEntry(s(R.string.player_replay)) { session.replay() })
 
-    add(PlayerMenuEntry(s(R.string.player_select_episode), PlaybackSession.queue.size > 1) { actions.onOpenEpisodes() })
-    add(PlayerMenuEntry(s(R.string.player_chapter), actions.onOpenChapters != null) { actions.onOpenChapters?.invoke() })
-    add(PlayerMenuEntry(s(R.string.player_edition), actions.onOpenEditions != null) { actions.onOpenEditions?.invoke() })
-    add(PlayerMenuEntry(s(R.string.player_description), actions.onOpenDescription != null) { actions.onOpenDescription?.invoke() })
+    if (!isLive) {
+        add(PlayerMenuEntry(s(R.string.player_select_episode), session.queue.size > 1) { actions.onOpenEpisodes() })
+    }
+    if (!isLive) {
+        add(PlayerMenuEntry(s(R.string.player_chapter), actions.onOpenChapters != null) { actions.onOpenChapters?.invoke() })
+        add(PlayerMenuEntry(s(R.string.player_edition), actions.onOpenEditions != null) { actions.onOpenEditions?.invoke() })
+        add(PlayerMenuEntry(s(R.string.player_description), actions.onOpenDescription != null) { actions.onOpenDescription?.invoke() })
+    }
     add(
         PlayerMenuEntry(
-            if (PlaybackSession.favorite) s(R.string.player_favorited) else s(R.string.player_favorite),
-            PlaybackSession.vodId.isNotBlank(),
+            if (session.favorite) s(R.string.player_favorited) else s(R.string.player_favorite),
+            session.vodId.isNotBlank(),
         ) { actions.onToggleFavorite() },
     )
-    add(PlayerMenuEntry(s(R.string.player_parse), actions.onParse != null) { actions.onParse?.invoke() })
+    if (!isLive) {
+        add(PlayerMenuEntry(s(R.string.player_parse), actions.onParse != null) { actions.onParse?.invoke() })
+        add(
+            PlayerMenuEntry(
+                s(R.string.player_quality, session.qualityLabel),
+                actions.onOpenQuality != null,
+            ) { actions.onOpenQuality?.invoke() },
+        )
+    }
     add(
         PlayerMenuEntry(
-            s(R.string.player_quality, PlaybackSession.qualityLabel),
-            actions.onOpenQuality != null,
-        ) { actions.onOpenQuality?.invoke() },
-    )
-    add(
-        PlayerMenuEntry(
-            s(R.string.player_line, PlaybackSession.flagName.ifBlank { defaultLabel }),
+            s(R.string.player_line, session.flagName.ifBlank { defaultLabel }),
             actions.onSwitchLine != null,
         ) { actions.onSwitchLine?.invoke() },
     )
-    add(
-        PlayerMenuEntry(
-            if (PlaybackSession.repeatMode == Player.REPEAT_MODE_ONE) s(R.string.player_loop_on) else s(R.string.player_loop_off),
-        ) { PlaybackSession.toggleRepeat() },
-    )
+    if (!isLive) {
+        add(
+            PlayerMenuEntry(
+                if (session.repeatMode == Player.REPEAT_MODE_ONE) s(R.string.player_loop_on) else s(R.string.player_loop_off),
+            ) { session.toggleRepeat() },
+        )
+    }
     add(PlayerMenuEntry(s(R.string.player_track_panel), actions.onOpenTracks != null) { actions.onOpenTracks?.invoke() })
-    add(PlayerMenuEntry(s(R.string.player_subtitle_search), actions.onSearchSubtitle != null) { actions.onSearchSubtitle?.invoke() })
-    add(PlayerMenuEntry(s(R.string.player_subtitle_import), actions.onImportSubtitle != null) { actions.onImportSubtitle?.invoke() })
+    if (!isLive) {
+        add(PlayerMenuEntry(s(R.string.player_subtitle_search), actions.onSearchSubtitle != null) { actions.onSearchSubtitle?.invoke() })
+        add(PlayerMenuEntry(s(R.string.player_subtitle_import), actions.onImportSubtitle != null) { actions.onImportSubtitle?.invoke() })
+    }
     add(PlayerMenuEntry(s(R.string.player_cast)) { actions.onDlna() })
     add(PlayerMenuEntry(s(R.string.player_pip)) { actions.onPip() })
-    add(PlayerMenuEntry(s(R.string.player_resize, PlaybackSession.resizeLabel)) { PlaybackSession.cycleResizeMode() })
-    add(PlayerMenuEntry(s(R.string.player_engine, if (PlaybackSession.engineMpv) "MPV" else "Exo")) {
-        PlaybackSession.setEngine(!PlaybackSession.engineMpv)
+    add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel)) { session.cycleResizeMode() })
+    add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo")) {
+        session.setEngine(!session.engineMpv)
     })
-    add(PlayerMenuEntry(s(R.string.player_decode, PlaybackSession.decodeLabel)) { PlaybackSession.toggleDecode() })
-    add(PlayerMenuEntry(s(R.string.player_render, PlaybackSession.renderLabel)) { PlaybackSession.toggleRenderMode() })
-    add(PlayerMenuEntry(s(R.string.player_subtitle, PlaybackSession.subtitleLabel.ifBlank { defaultLabel })) { PlaybackSession.cycleSubtitle() })
-    add(PlayerMenuEntry(s(R.string.player_subtitle_size, PlaybackSession.subtitleScale)) {
-        PlaybackSession.cycleSubtitleScale()
+    add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel)) { session.toggleDecode() })
+    add(PlayerMenuEntry(s(R.string.player_render, session.renderLabel)) { session.toggleRenderMode() })
+    add(PlayerMenuEntry(s(R.string.player_subtitle, session.subtitleLabel.ifBlank { defaultLabel })) { session.cycleSubtitle() })
+    add(PlayerMenuEntry(s(R.string.player_subtitle_size, session.subtitleScale)) {
+        session.cycleSubtitleScale()
     })
-    add(PlayerMenuEntry(s(R.string.player_subtitle_pos, PlaybackSession.subtitlePosition.toInt())) {
-        PlaybackSession.cycleSubtitlePosition()
+    add(PlayerMenuEntry(s(R.string.player_subtitle_pos, session.subtitlePosition.toInt())) {
+        session.cycleSubtitlePosition()
     })
-    add(PlayerMenuEntry(s(R.string.player_subtitle_color, PlaybackSession.subtitleColor)) {
-        PlaybackSession.cycleSubtitleColor()
+    add(PlayerMenuEntry(s(R.string.player_subtitle_color, session.subtitleColor)) {
+        session.cycleSubtitleColor()
     })
-    add(PlayerMenuEntry(s(R.string.player_audio_track, PlaybackSession.audioLabel.ifBlank { defaultLabel })) { PlaybackSession.cycleAudio() })
-    add(PlayerMenuEntry(s(R.string.player_video_track, PlaybackSession.videoLabel.ifBlank { defaultLabel })) { PlaybackSession.cycleVideo() })
-    add(PlayerMenuEntry(s(R.string.player_subtitle_offset, PlaybackSession.textOffsetMs)) { PlaybackSession.shiftTextOffset(100L) })
-    add(PlayerMenuEntry(s(R.string.player_av_offset, PlaybackSession.audioOffsetMs)) { PlaybackSession.shiftAudioOffset(100L) })
+    add(PlayerMenuEntry(s(R.string.player_audio_track, session.audioLabel.ifBlank { defaultLabel })) { session.cycleAudio() })
+    add(PlayerMenuEntry(s(R.string.player_video_track, session.videoLabel.ifBlank { defaultLabel })) { session.cycleVideo() })
+    add(PlayerMenuEntry(s(R.string.player_subtitle_offset, session.textOffsetMs)) { session.shiftTextOffset(100L) })
+    add(PlayerMenuEntry(s(R.string.player_av_offset, session.audioOffsetMs)) { session.shiftAudioOffset(100L) })
 }
 
 /** 时间格式化：菜单与进度标签共用。 */

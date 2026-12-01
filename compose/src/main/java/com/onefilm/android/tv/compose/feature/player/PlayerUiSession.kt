@@ -83,6 +83,40 @@ interface PlayerUiSession {
     fun selectTrack(track: LegacyTrack)
     fun addSubtitle(name: String, url: String, lang: String = "")
 
+    // ---- 播放器控制（直播与点播共用菜单）----
+    val decodeLabel: String
+    val renderLabel: String
+    val resizeLabel: String
+    val subtitleLabel: String
+    val audioLabel: String
+    val videoLabel: String
+    val subtitleScale: Float
+    val subtitlePosition: Float
+    val subtitleColor: String
+    val textOffsetMs: Long
+    val audioOffsetMs: Long
+    val repeatMode: Int
+    val openingMs: Long
+    val endingMs: Long
+    val favorite: Boolean
+    val qualityLabel: String
+    val flagName: String
+
+    fun setEngine(mpv: Boolean)
+    fun toggleDecode()
+    fun cycleResizeMode()
+    fun cycleSubtitle()
+    fun cycleSubtitleScale()
+    fun cycleSubtitlePosition()
+    fun cycleSubtitleColor()
+    fun cycleAudio()
+    fun cycleVideo()
+    fun toggleRepeat()
+    fun replay()
+    fun toggleRenderMode()
+    fun shiftTextOffset(deltaMs: Long)
+    fun shiftAudioOffset(deltaMs: Long)
+
     suspend fun parseAndPlay(engine: String?): Boolean
 }
 
@@ -148,6 +182,39 @@ object VodUiSession : PlayerUiSession {
     override fun selectTrack(track: LegacyTrack) = PlaybackSession.selectTrack(track)
     override fun addSubtitle(name: String, url: String, lang: String) =
         PlaybackSession.addSubtitle(name, url, lang)
+
+    override val decodeLabel: String get() = PlaybackSession.decodeLabel
+    override val renderLabel: String get() = PlaybackSession.renderLabel
+    override val resizeLabel: String get() = PlaybackSession.resizeLabel
+    override val subtitleLabel: String get() = PlaybackSession.subtitleLabel
+    override val audioLabel: String get() = PlaybackSession.audioLabel
+    override val videoLabel: String get() = PlaybackSession.videoLabel
+    override val subtitleScale: Float get() = PlaybackSession.subtitleScale
+    override val subtitlePosition: Float get() = PlaybackSession.subtitlePosition
+    override val subtitleColor: String get() = PlaybackSession.subtitleColor
+    override val textOffsetMs: Long get() = PlaybackSession.textOffsetMs
+    override val audioOffsetMs: Long get() = PlaybackSession.audioOffsetMs
+    override val repeatMode: Int get() = PlaybackSession.repeatMode
+    override val openingMs: Long get() = PlaybackSession.openingMs
+    override val endingMs: Long get() = PlaybackSession.endingMs
+    override val favorite: Boolean get() = PlaybackSession.favorite
+    override val qualityLabel: String get() = PlaybackSession.qualityLabel
+    override val flagName: String get() = PlaybackSession.flagName
+
+    override fun setEngine(mpv: Boolean) = PlaybackSession.setEngine(mpv)
+    override fun toggleDecode() = PlaybackSession.toggleDecode()
+    override fun cycleResizeMode() = PlaybackSession.cycleResizeMode()
+    override fun cycleSubtitle() = PlaybackSession.cycleSubtitle()
+    override fun cycleSubtitleScale() = PlaybackSession.cycleSubtitleScale()
+    override fun cycleSubtitlePosition() = PlaybackSession.cycleSubtitlePosition()
+    override fun cycleSubtitleColor() = PlaybackSession.cycleSubtitleColor()
+    override fun cycleAudio() = PlaybackSession.cycleAudio()
+    override fun cycleVideo() = PlaybackSession.cycleVideo()
+    override fun toggleRepeat() = PlaybackSession.toggleRepeat()
+    override fun replay() = PlaybackSession.replay()
+    override fun toggleRenderMode() = PlaybackSession.toggleRenderMode()
+    override fun shiftTextOffset(deltaMs: Long) = PlaybackSession.shiftTextOffset(deltaMs)
+    override fun shiftAudioOffset(deltaMs: Long) = PlaybackSession.shiftAudioOffset(deltaMs)
 
     override suspend fun parseAndPlay(engine: String?): Boolean = PlaybackSession.parseAndPlay(engine)
 }

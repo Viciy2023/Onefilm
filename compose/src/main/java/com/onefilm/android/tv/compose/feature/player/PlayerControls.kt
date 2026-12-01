@@ -509,6 +509,8 @@ fun PlayerControls(
             },
         ),
         resContext,
+        session,
+        session.isLive,
     )
 
     LaunchedEffect(player, controlsVisible, session.isPlaying, showEpisodes, showMore, showDlna, showParse, showQuality, showTracks, showDanmakuPanel, showSubtitlePanel, showChapters, showEditions, showDescription, showSpeed) {

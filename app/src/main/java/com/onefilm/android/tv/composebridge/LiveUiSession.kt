@@ -135,6 +135,40 @@ class LiveUiSession(
 
     override fun addSubtitle(name: String, url: String, lang: String) = Unit
 
+    override val decodeLabel: String get() = legacy.decodeText()
+    override val renderLabel: String get() = "Surface"
+    override val resizeLabel: String get() = "适应"
+    override val subtitleLabel: String get() = "关"
+    override val audioLabel: String get() = "默认"
+    override val videoLabel: String get() = "默认"
+    override val subtitleScale: Float get() = 1f
+    override val subtitlePosition: Float get() = 0f
+    override val subtitleColor: String get() = "白"
+    override val textOffsetMs: Long get() = legacy.textOffset()
+    override val audioOffsetMs: Long get() = legacy.audioOffset()
+    override val repeatMode: Int get() = Player.REPEAT_MODE_OFF
+    override val openingMs: Long get() = 0L
+    override val endingMs: Long get() = 0L
+    override val favorite: Boolean
+        get() = channelProvider()?.let { Keep.exist(it.name) } ?: false
+    override val qualityLabel: String get() = "默认"
+    override val flagName: String get() = channelProvider()?.line.orEmpty()
+
+    override fun setEngine(mpv: Boolean) = legacy.setEngine(mpv)
+    override fun toggleDecode() = legacy.toggleDecode()
+    override fun cycleResizeMode() = Unit
+    override fun cycleSubtitle() = Unit
+    override fun cycleSubtitleScale() = Unit
+    override fun cycleSubtitlePosition() = Unit
+    override fun cycleSubtitleColor() = Unit
+    override fun cycleAudio() = Unit
+    override fun cycleVideo() = Unit
+    override fun toggleRepeat() = Unit
+    override fun replay() = Unit
+    override fun toggleRenderMode() = Unit
+    override fun shiftTextOffset(deltaMs: Long) = legacy.setTextOffset(deltaMs)
+    override fun shiftAudioOffset(deltaMs: Long) = legacy.setAudioOffset(deltaMs)
+
     override suspend fun parseAndPlay(engine: String?): Boolean = false
 
     private fun playingLive(): Boolean = player?.isCurrentMediaItemLive == true
