@@ -211,23 +211,23 @@ private fun GroupItem(
             .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    selected -> Color.White
-                    focused -> Color.White.copy(alpha = 0.22f)
+                    focused -> Color.White
+                    selected -> Color.White.copy(alpha = 0.18f)
                     else -> Color.White.copy(alpha = 0.06f)
                 },
             )
             .combinedClickable(onClick = onClick)
             .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
+                focused = it.isFocused || it.hasFocus
+                if (focused) onFocused()
             },
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = name,
-            color = if (selected) Color.Black else Color.White,
+            color = if (focused) Color.Black else Color.White,
             fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 6.dp),
@@ -251,13 +251,13 @@ private fun ChannelItem(
             .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    selected -> Color.White
-                    focused -> Color.White.copy(alpha = 0.22f)
+                    focused -> Color.White
+                    selected -> Color.White.copy(alpha = 0.18f)
                     else -> Color.Transparent
                 },
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged { focused = it.isFocused || it.hasFocus }
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -280,16 +280,16 @@ private fun ChannelItem(
         // 序号在频道名左侧，单行，避免占两行高度
         Text(
             text = channel.number,
-            color = if (selected) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.6f),
+            color = if (focused) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.6f),
             fontSize = 12.sp,
             maxLines = 1,
             modifier = Modifier.width(34.dp),
         )
         Text(
             text = channel.name,
-            color = if (selected) Color.Black else Color.White,
+            color = if (focused) Color.Black else Color.White,
             fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -305,21 +305,21 @@ private fun EpgItem(item: LiveEpgItem, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
-            .background(if (focused) Color.White.copy(alpha = 0.15f) else Color.Transparent)
+            .background(if (focused) Color.White else Color.Transparent)
             .combinedClickable(onClick = onClick)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged { focused = it.isFocused || it.hasFocus }
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = item.time,
-            color = Color.White.copy(alpha = 0.6f),
+            color = if (focused) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.6f),
             fontSize = 11.sp,
             modifier = Modifier.width(56.dp),
         )
         Text(
             text = item.title,
-            color = Color.White,
+            color = if (focused) Color.Black else Color.White,
             fontSize = 13.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
