@@ -43,11 +43,11 @@
     <style name="Control">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:background">@drawable/selector_chip</item>
+        <item name="android:background">@drawable/selector_control_chip</item>
         <item name="android:focusable">true</item>
         <item name="android:focusableInTouchMode">true</item>
         <item name="android:nextFocusUp">@id/exo_progress</item>
-        <item name="android:textColor">@color/text</item>
+        <item name="android:textColor">@color/control_text</item>
         <item name="android:textSize">14sp</item>
     </style>
 

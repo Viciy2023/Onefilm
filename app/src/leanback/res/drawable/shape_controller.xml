@@ -2,7 +2,11 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
 
-    <solid android:color="?attr/colorSurface" />
+    <!-- 底部黑色渐变：保证按钮在亮画面上也有对比度（参考点播播放器控制条） -->
+    <gradient
+        android:angle="90"
+        android:endColor="#CC000000"
+        android:startColor="#00000000" />
 
     <corners
         android:topLeftRadius="20dp"
