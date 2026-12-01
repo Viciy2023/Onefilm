@@ -54,6 +54,10 @@ class AppLegacyPlayer : LegacyPlayer {
     override val player: Player?
         get() = manager?.player
 
+    /** 供共享直播页反射创建 CastDialog（CastDialog 只在 mobile 源集）。 */
+    val playerManager: PlayerManager?
+        get() = manager
+
     private val standaloneCallback = object : PlayerManager.Callback {
         override fun onPrepare() = listener?.onPrepare() ?: Unit
         override fun onTracksChanged() = listener?.onTracksChanged() ?: Unit

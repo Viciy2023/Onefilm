@@ -197,6 +197,18 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 },
                 brightnessHint = brightnessHint.value,
                 volumeHint = volumeHint.value,
+                onCast = {
+                    val manager = legacy.playerManager
+                    if (manager != null) {
+                        runCatching {
+                            val clazz = Class.forName("com.onefilm.android.tv.ui.dialog.CastDialog")
+                            val dialog = clazz
+                                .getMethod("create", com.onefilm.android.tv.player.PlayerManager::class.java)
+                                .invoke(null, manager) as? android.app.Dialog
+                            dialog?.show()
+                        }
+                    }
+                },
             )
         }
 

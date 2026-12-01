@@ -56,8 +56,20 @@ class AppLiveLauncher : LiveLauncher {
 
     private fun start(context: Context) {
         try {
-            val clazz = Class.forName("com.onefilm.android.tv.ui.activity.LiveActivity")
-            clazz.getMethod("start", Context::class.java).invoke(null, context)
+            val isTv = (context.resources.configuration.uiMode and
+                    android.content.res.Configuration.UI_MODE_TYPE_MASK) ==
+                    android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+            // 手机默认新版直播页；TV 默认旧版（新页 D-pad 尚未验收），可用设置项覆盖
+            val useNew = Prefers.getBoolean("live_player_new", !isTv)
+            if (useNew) {
+                context.startActivity(
+                    android.content.Intent(context, com.onefilm.android.tv.ui.activity.LivePlayerActivity::class.java)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            } else {
+                val clazz = Class.forName("com.onefilm.android.tv.ui.activity.LiveActivity")
+                clazz.getMethod("start", Context::class.java).invoke(null, context)
+            }
         } catch (t: Throwable) {
             // 反射入口被混淆裁掉时会走到这里，必须能在 logcat 里看到
             Log.e(TAG, "start LiveActivity failed", t)

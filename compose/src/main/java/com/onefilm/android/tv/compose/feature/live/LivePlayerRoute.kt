@@ -7,10 +7,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,6 +69,7 @@ fun LivePlayerRoute(
     isLocked: Boolean = false,
     onToggleLock: () -> Unit = {},
     onRotate: () -> Unit = {},
+    onCast: () -> Unit = {},
     brightnessHint: Float? = null,
     volumeHint: Int? = null,
     modifier: Modifier = Modifier,
@@ -150,12 +154,14 @@ fun LivePlayerRoute(
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(end = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 FuncButton(if (isLocked) "解锁" else "锁屏") { onToggleLock() }
                 FuncButton("旋转") { onRotate() }
+                FuncButton("投屏") { onCast() }
             }
         }
         brightnessHint?.let { HintOsd("亮度", "${(it * 100).toInt()}%") }
