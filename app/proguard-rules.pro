@@ -11,6 +11,10 @@
 -keep class com.onefilm.android.tv.ui.activity.LiveActivity {
     public static void start(android.content.Context);
 }
+# 新版直播页（共享源集）同样通过反射启动，必须保留 start(Context)
+-keep class com.onefilm.android.tv.ui.activity.LivePlayerActivity {
+    public static void start(android.content.Context);
+}
 -keep class com.onefilm.android.tv.bean.** { *; }
 
 # Gson
