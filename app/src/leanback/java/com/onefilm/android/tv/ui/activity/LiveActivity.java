@@ -139,6 +139,7 @@ public class LiveActivity extends LivePlaybackActivity implements GroupAdapter.O
         mR4 = this::hideUI;
         setRecyclerView();
         setVideoView();
+        attachAiSubtitleOverlay();
         setViewModel();
         checkLive();
     }
@@ -190,6 +191,12 @@ public class LiveActivity extends LivePlaybackActivity implements GroupAdapter.O
         mBinding.control.action.invert.setSelected(LiveSetting.isInvert());
         mBinding.control.action.across.setSelected(LiveSetting.isAcross());
         mBinding.control.action.change.setSelected(LiveSetting.isChange());
+    }
+
+    /** AI 字幕：与点播共用同一套 Compose 叠加层；LITE / 未装模型时自动跳过。 */
+    private void attachAiSubtitleOverlay() {
+        boolean attached = com.onefilm.android.tv.composebridge.LiveAiSubtitleOverlay.attach(mBinding.video, 48);
+        android.util.Log.i("AiSubtitle", "live overlay attach=" + attached);
     }
 
     private void setPlaybackMode() {
