@@ -3,6 +3,7 @@ package com.onefilm.android.tv.compose.feature.live
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -93,6 +96,10 @@ fun LivePlayerRoute(
         }
     }
     val tvHost = remember { if (isMobile) null else TvPlayerChromeHost() }
+    val rootFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (!isMobile) runCatching { rootFocus.requestFocus() }
+    }
     DisposableEffect(tvHost) {
         if (tvHost != null) TvPlayerKeyState.fullscreenActive = true
         onDispose {
@@ -110,7 +117,11 @@ fun LivePlayerRoute(
     }
 
     Box(
-        modifier = modifier.background(Color.Black).onPreviewKeyEvent { event ->
+        modifier = modifier
+            .background(Color.Black)
+            .focusRequester(rootFocus)
+            .focusable()
+            .onPreviewKeyEvent { event ->
             if (isMobile || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when {
                 event.key == Key.Back -> {
