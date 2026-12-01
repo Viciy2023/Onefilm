@@ -32,6 +32,16 @@ public class LivePlaybackState {
         return group;
     }
 
+    /** 直播会话读取当前频道用（对 app 内其它包可见）。 */
+    public Channel channel() {
+        return channel;
+    }
+
+    /** 直播会话读取当前分组用（对 app 内其它包可见）。 */
+    public Group group() {
+        return group;
+    }
+
     void setGroup(Group group) {
         this.group = group;
     }

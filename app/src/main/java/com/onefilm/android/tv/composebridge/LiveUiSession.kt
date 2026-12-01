@@ -1,0 +1,131 @@
+package com.onefilm.android.tv.composebridge
+
+import androidx.media3.common.Player
+import androidx.media3.ui.AspectRatioFrameLayout
+import com.onefilm.android.tv.bean.Keep
+import com.onefilm.android.tv.compose.bridge.LegacyChapter
+import com.onefilm.android.tv.compose.bridge.LegacyEdition
+import com.onefilm.android.tv.compose.bridge.LegacyPlayer
+import com.onefilm.android.tv.compose.bridge.LegacyTrack
+import com.onefilm.android.tv.compose.bridge.PlayOption
+import com.onefilm.android.tv.compose.feature.player.PlaybackEpisode
+import com.onefilm.android.tv.compose.feature.player.PlayerUiSession
+import com.onefilm.android.tv.playback.live.LivePlaybackController
+import com.onefilm.android.tv.playback.live.LivePlaybackState
+import com.onefilm.android.tv.player.PlayerManager
+
+/**
+ * 直播会话：把现有 [LivePlaybackController] / [PlayerManager] 适配成 [PlayerUiSession]。
+ *
+ * <p>与点播的 `VodUiSession` 不同，这里不是单例，必须由直播页面持有并在退出时释放；
+ * 禁止写进 `PlaybackSession`。
+ *
+ * <p>直播不支持的 VOD 能力（选集、清晰度、章节、版次、片头片尾、倍速、解析、导入字幕）
+ * 统一返回空值或空实现，菜单层按 [isLive] 裁剪。
+ */
+class LiveUiSession(
+    private val manager: PlayerManager,
+    private val controller: LivePlaybackController,
+    private val state: LivePlaybackState,
+) : PlayerUiSession {
+
+    override val isLive: Boolean get() = true
+
+    override val player: Player? get() = manager.player
+    override val legacyPlayer: LegacyPlayer? get() = null
+
+    override val url: String? get() = null
+    override val siteKey: String get() = "live"
+    override val vodId: String get() = state.channel()?.name.orEmpty()
+    override val title: String get() = state.channel()?.show.orEmpty()
+    override val description: String get() = ""
+
+    override val queue: List<PlaybackEpisode> get() = emptyList()
+    override val currentIndex: Int get() = -1
+    override val currentEpisode: PlaybackEpisode? get() = null
+
+    override val qualityOptions: List<PlayOption> get() = emptyList()
+    override val qualityIndex: Int get() = 0
+    override val hasAlternatives: Boolean
+        get() = state.channel()?.let { !it.isOnly } ?: false
+
+    override val isPlaying: Boolean get() = manager.player?.isPlaying == true
+    override val isBuffering: Boolean get() = manager.player?.playbackState == Player.STATE_BUFFERING
+    override val durationMs: Long get() = 0L
+    override val speed: Float get() = 1f
+    override val error: String? get() = null
+    override val parsing: Boolean get() = false
+
+    override val resizeMode: Int get() = AspectRatioFrameLayout.RESIZE_MODE_FIT
+    override val engineMpv: Boolean get() = manager.isMpv
+    override val textureRender: Boolean get() = false
+
+    override val chapters: List<LegacyChapter> get() = emptyList()
+    override val editions: List<LegacyEdition> get() = emptyList()
+
+    override val speedPresets: List<Float> get() = listOf(1f)
+
+    override fun speedText(value: Float): String = "%.1fx".format(value)
+
+    override fun positionMs(): Long = manager.player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+
+    override fun seekTo(positionMs: Long) {
+        // 直播流本身不可 seek；回看（catchup）时媒体会被标记为非 live，才允许拖动
+        if (playingLive()) return
+        manager.player?.seekTo(positionMs.coerceAtLeast(0L))
+    }
+
+    override fun seekBy(deltaMs: Long) {
+        if (playingLive()) return
+        val target = manager.player ?: return
+        val max = target.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+        target.seekTo((target.currentPosition + deltaMs).coerceIn(0L, max))
+    }
+
+    override fun toggle() {
+        val target = manager.player ?: return
+        if (target.isPlaying) target.pause() else target.play()
+    }
+
+    override fun retry() = controller.refresh()
+
+    override fun saveHistory() = Unit
+
+    override fun enforceMarkers() = Unit
+
+    override fun updateSpeed(value: Float) = Unit
+
+    /** 直播的“收藏”是收藏频道（Keep），不是点播的影片收藏。 */
+    override fun toggleFavorite() {
+        val channel = state.channel() ?: return
+        val name = channel.name
+        if (Keep.exist(name)) {
+            Keep.delete(name)
+        } else {
+            Keep().apply {
+                key = name
+                type = 1
+                save()
+            }
+        }
+    }
+
+    override fun selectQuality(index: Int) = Unit
+
+    /** 切到当前频道的下一条线路。 */
+    override fun switchLine() = controller.nextLine(false)
+
+    override fun selectChapter(index: Int) = Unit
+
+    override fun selectEdition(index: Int) = Unit
+
+    override fun tracks(): List<LegacyTrack> = emptyList()
+
+    override fun selectTrack(track: LegacyTrack) = Unit
+
+    override fun addSubtitle(name: String, url: String, lang: String) = Unit
+
+    override suspend fun parseAndPlay(engine: String?): Boolean = false
+
+    private fun playingLive(): Boolean = manager.player?.isCurrentMediaItemLive == true
+}

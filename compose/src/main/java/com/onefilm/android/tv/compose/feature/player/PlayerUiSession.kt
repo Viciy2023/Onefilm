@@ -20,6 +20,9 @@ import com.onefilm.android.tv.compose.bridge.PlayOption
  */
 interface PlayerUiSession {
 
+    /** 直播会话：菜单裁剪与行为分支用。点播默认 false。 */
+    val isLive: Boolean get() = false
+
     val player: Player?
     val legacyPlayer: LegacyPlayer?
 
