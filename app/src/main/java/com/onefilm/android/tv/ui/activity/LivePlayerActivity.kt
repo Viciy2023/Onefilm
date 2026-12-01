@@ -1,7 +1,10 @@
 package com.onefilm.android.tv.ui.activity
 
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.media.AudioManager
 import android.os.Bundle
+import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.mutableIntStateOf
@@ -9,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import kotlin.math.abs
 import com.onefilm.android.tv.api.config.LiveConfig
 import com.onefilm.android.tv.api.config.VodConfig
 import com.onefilm.android.tv.bean.Channel
@@ -53,6 +57,19 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private val groupIndexState = mutableIntStateOf(-1)
     private val channelIndexState = mutableIntStateOf(-1)
     private val epgState = mutableStateOf<List<EpgData>>(emptyList())
+
+    // 手机专属：手势 / 锁屏 / 旋转
+    private val isMobile: Boolean by lazy {
+        (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) !=
+            Configuration.UI_MODE_TYPE_TELEVISION
+    }
+    private val lockedState = mutableStateOf(false)
+    private var gestureStartX = 0f
+    private var gestureStartY = 0f
+    private var gestureMode = 0 // 0 无 / 1 亮度 / 2 音量 / 3 切台
+    private var startBrightness = 1f
+    private var startVolume = 0
+    private val audioManager by lazy { getSystemService(AudioManager::class.java) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -153,6 +170,17 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 onBack = { finish() },
                 onPreviousChannel = { controller.prevChannel() },
                 onNextChannel = { controller.nextChannel() },
+                isMobile = isMobile,
+                isLocked = lockedState.value,
+                onToggleLock = { lockedState.value = !lockedState.value },
+                onRotate = {
+                    requestedOrientation =
+                        if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                        } else {
+                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        }
+                },
             )
         }
 
@@ -292,6 +320,68 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
     override fun showProgress() {
         loadingState.value = true
+    }
+
+    /** 手机手势：左侧上下=亮度，右侧上下=音量，左右滑=切台；锁屏时吞掉全部触摸。 */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (!isMobile) return super.dispatchTouchEvent(ev)
+        val h = window.decorView.height.toFloat().coerceAtLeast(1f)
+        val w = window.decorView.width.toFloat().coerceAtLeast(1f)
+        if (lockedState.value) {
+            // 锁屏：只放行右侧「解锁」按钮区域，其余触摸吞掉
+            return if (ev.x > w * 0.85f) super.dispatchTouchEvent(ev) else true
+        }
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                // 底部控制条区域交给 Compose，避免滑动误触按钮
+                if (ev.y > h * 0.82f) return super.dispatchTouchEvent(ev)
+                gestureStartX = ev.x
+                gestureStartY = ev.y
+                gestureMode = 0
+                startBrightness = window.attributes.screenBrightness.let { if (it < 0f) 1f else it }
+                startVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val dx = ev.x - gestureStartX
+                val dy = ev.y - gestureStartY
+                if (gestureMode == 0 && (abs(dx) > 40f || abs(dy) > 40f)) {
+                    gestureMode = when {
+                        abs(dx) > abs(dy) * 1.5f -> 3
+                        ev.x < w / 2f -> 1
+                        else -> 2
+                    }
+                }
+                when (gestureMode) {
+                    1 -> {
+                        val next = (startBrightness - dy / h).coerceIn(0.02f, 1f)
+                        window.attributes = window.attributes.apply { screenBrightness = next }
+                        return true
+                    }
+
+                    2 -> {
+                        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        val next = (startVolume - dy / h * max).toInt().coerceIn(0, max)
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
+                        return true
+                    }
+
+                    3 -> return true
+                }
+            }
+
+            MotionEvent.ACTION_UP -> {
+                if (gestureMode == 3) {
+                    if (ev.x - gestureStartX > 0f) controller.prevChannel() else controller.nextChannel()
+                    gestureMode = 0
+                    return true
+                }
+                gestureMode = 0
+            }
+
+            MotionEvent.ACTION_CANCEL -> gestureMode = 0
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onDestroy() {

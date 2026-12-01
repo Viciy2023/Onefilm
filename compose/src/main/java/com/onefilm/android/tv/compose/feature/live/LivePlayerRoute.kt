@@ -2,11 +2,16 @@ package com.onefilm.android.tv.compose.feature.live
 
 import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -53,6 +59,10 @@ fun LivePlayerRoute(
     onBack: () -> Unit,
     onPreviousChannel: () -> Unit,
     onNextChannel: () -> Unit,
+    isMobile: Boolean = false,
+    isLocked: Boolean = false,
+    onToggleLock: () -> Unit = {},
+    onRotate: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var browseVisible by remember { mutableStateOf(false) }
@@ -122,6 +132,18 @@ fun LivePlayerRoute(
                 )
             }
         }
+        if (isMobile) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                FuncButton(if (isLocked) "解锁" else "锁屏") { onToggleLock() }
+                FuncButton("旋转") { onRotate() }
+            }
+        }
         if (loading) {
             CircularProgressIndicator(
                 color = Color.White,
@@ -139,5 +161,20 @@ fun LivePlayerRoute(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
+    }
+}
+
+/** 手机侧边功能按钮（锁屏 / 旋转）。 */
+@Composable
+private fun FuncButton(label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.5f))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = label, color = Color.White, fontSize = 11.sp)
     }
 }
