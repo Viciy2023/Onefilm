@@ -71,6 +71,7 @@ fun LiveBrowsePanel(
     epgVisible: Boolean,
     onToggleEpg: () -> Unit,
     onSelectGroup: (Int) -> Unit,
+    onGroupFocused: (Int) -> Unit = {},
     onSelectChannel: (Int) -> Unit,
     onSelectEpg: (Int) -> Unit,
     onLongPressChannel: (Int) -> Unit,
@@ -105,6 +106,7 @@ fun LiveBrowsePanel(
                     name = group.name,
                     selected = index == groupIndex,
                     onClick = { onSelectGroup(index) },
+                    onFocused = { onGroupFocused(index) },
                     modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                 )
             }
@@ -198,6 +200,7 @@ private fun GroupItem(
     name: String,
     selected: Boolean,
     onClick: () -> Unit,
+    onFocused: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -213,9 +216,11 @@ private fun GroupItem(
                     else -> Color.White.copy(alpha = 0.06f)
                 },
             )
-            .focusable()
-            .onFocusChanged { focused = it.isFocused }
-            .combinedClickable(onClick = onClick),
+            .combinedClickable(onClick = onClick)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -251,9 +256,8 @@ private fun ChannelItem(
                     else -> Color.Transparent
                 },
             )
-            .focusable()
-            .onFocusChanged { focused = it.isFocused }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .onFocusChanged { focused = it.isFocused }
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -302,9 +306,8 @@ private fun EpgItem(item: LiveEpgItem, onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
             .background(if (focused) Color.White.copy(alpha = 0.15f) else Color.Transparent)
-            .focusable()
-            .onFocusChanged { focused = it.isFocused }
             .combinedClickable(onClick = onClick)
+            .onFocusChanged { focused = it.isFocused }
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

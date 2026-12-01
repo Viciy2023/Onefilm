@@ -138,8 +138,21 @@ fun LivePlayerRoute(
                     true
                 }
 
+                event.key == Key.DirectionUp && !browseVisible &&
+                    tvHost?.controlsVisible != true && tvHost?.overlayOpen != true -> {
+                    onPreviousChannel()
+                    true
+                }
+
+                event.key == Key.DirectionDown && !browseVisible &&
+                    tvHost?.controlsVisible != true && tvHost?.overlayOpen != true -> {
+                    onNextChannel()
+                    true
+                }
+
                 (event.key == Key.DirectionCenter || event.key == Key.Enter) &&
-                    !browseVisible && tvHost?.controlsVisible != true -> {
+                    !browseVisible && tvHost?.controlsVisible != true &&
+                    tvHost?.overlayOpen != true -> {
                     browseVisible = true
                     lastAction = SystemClock.uptimeMillis()
                     true
@@ -188,6 +201,7 @@ fun LivePlayerRoute(
                         lastAction = SystemClock.uptimeMillis()
                     },
                     onSelectGroup = onSelectGroup,
+                    onGroupFocused = onSelectGroup,
                     onSelectChannel = {
                         browseVisible = false
                         onSelectChannel(it)

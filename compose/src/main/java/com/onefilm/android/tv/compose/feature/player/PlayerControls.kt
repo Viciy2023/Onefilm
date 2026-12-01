@@ -383,7 +383,13 @@ fun PlayerControls(
 
     // 触摸端：返回键关闭最上层图层；TV 端由 Activity 的 dispatchKeyEvent 先行处理。
     BackHandler(enabled = !inline) {
-        if (!closeTopOverlay()) onBack?.invoke()
+        if (closeTopOverlay()) return@BackHandler
+        // 控制条显示时返回先收起控制条，再按才退出（与频道面板一致）
+        if (controlsVisible && !hideControls) {
+            controlsVisible = false
+        } else {
+            onBack?.invoke()
+        }
     }
 
     SideEffect {
