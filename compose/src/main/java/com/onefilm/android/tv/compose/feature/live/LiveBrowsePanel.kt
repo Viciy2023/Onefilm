@@ -214,7 +214,7 @@ private fun ChannelItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(48.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(if (selected) Color.White else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -232,27 +232,28 @@ private fun ChannelItem(
                     model = channel.logo,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().padding(vertical = 6.dp),
+                    modifier = Modifier.fillMaxSize().padding(vertical = 5.dp),
                 )
             }
         }
         Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = channel.name,
-                color = if (selected) Color.Black else Color.White,
-                fontSize = 14.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = channel.number,
-                color = if (selected) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.6f),
-                fontSize = 11.sp,
-                maxLines = 1,
-            )
-        }
+        // 序号在频道名左侧，单行，避免占两行高度
+        Text(
+            text = channel.number,
+            color = if (selected) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.6f),
+            fontSize = 12.sp,
+            maxLines = 1,
+            modifier = Modifier.width(34.dp),
+        )
+        Text(
+            text = channel.name,
+            color = if (selected) Color.Black else Color.White,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
