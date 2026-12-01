@@ -242,6 +242,12 @@ fun PlayerControls(
     onNext: (() -> Unit)? = null,
     host: PlayerChromeHost? = null,
     session: PlayerUiSession = VodUiSession,
+    /** 直播页用：双击切换频道面板，避免与控制条的单击行为冲突。 */
+    onDoubleTapOverride: (() -> Unit)? = null,
+    /** 直播页进入时先隐藏控制条，保持画面干净。 */
+    initiallyShowControls: Boolean = true,
+    /** 频道面板打开时强制隐藏控制条，避免两层叠加。 */
+    hideControls: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val player = session.playerState.value
@@ -251,7 +257,7 @@ fun PlayerControls(
     val configuration = LocalConfiguration.current
     val isTv = (configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) ==
         android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
-    var controlsVisible by remember { mutableStateOf(!inline) }
+    var controlsVisible by remember { mutableStateOf(initiallyShowControls && !inline) }
     var position by remember { mutableLongStateOf(session.positionMs()) }
     var dragging by remember { mutableStateOf(false) }
     var showEpisodes by remember { mutableStateOf(false) }
@@ -629,7 +635,10 @@ fun PlayerControls(
                             else -> controlsVisible = !controlsVisible
                         }
                     },
-                    onDoubleTap = { if (inline) onToggleFullscreen() },
+                    onDoubleTap = {
+                        if (onDoubleTapOverride != null) onDoubleTapOverride()
+                        else if (inline) onToggleFullscreen()
+                    },
                 )
             },
     ) {
@@ -666,7 +675,7 @@ fun PlayerControls(
             }
         }
 
-        if (controlsVisible && !overlayOpen) {
+        if (controlsVisible && !hideControls && !overlayOpen) {
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(

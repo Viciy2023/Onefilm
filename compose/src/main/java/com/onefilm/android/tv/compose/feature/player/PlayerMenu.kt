@@ -64,8 +64,8 @@ fun buildPlayerMenu(
     fun s(id: Int, vararg args: Any): String = context.getString(id, *args)
     val defaultLabel = s(R.string.common_default)
     // 第一排固定顺序：上集-下集-片头-片尾-倍速-弹幕设置-刷新-重播，其余按使用频率排列。
-    add(PlayerMenuEntry(if (isLive) "上一台" else s(R.string.player_prev_ep), actions.onPrevious != null) { actions.onPrevious?.invoke() })
-    add(PlayerMenuEntry(if (isLive) "下一台" else s(R.string.player_next_ep), actions.onNext != null) { actions.onNext?.invoke() })
+    add(PlayerMenuEntry(if (isLive) "上一频道" else s(R.string.player_prev_ep), actions.onPrevious != null) { actions.onPrevious?.invoke() })
+    add(PlayerMenuEntry(if (isLive) "下一频道" else s(R.string.player_next_ep), actions.onNext != null) { actions.onNext?.invoke() })
     if (!isLive) {
         add(
             PlayerMenuEntry(
@@ -139,32 +139,36 @@ fun buildPlayerMenu(
             ) { session.toggleRepeat() },
         )
     }
-    add(PlayerMenuEntry(s(R.string.player_track_panel), actions.onOpenTracks != null) { actions.onOpenTracks?.invoke() })
     if (!isLive) {
+        add(PlayerMenuEntry(s(R.string.player_track_panel), actions.onOpenTracks != null) { actions.onOpenTracks?.invoke() })
+        add(PlayerMenuEntry(s(R.string.player_pip)) { actions.onPip() })
+        add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel)) { session.cycleResizeMode() })
         add(PlayerMenuEntry(s(R.string.player_subtitle_search), actions.onSearchSubtitle != null) { actions.onSearchSubtitle?.invoke() })
         add(PlayerMenuEntry(s(R.string.player_subtitle_import), actions.onImportSubtitle != null) { actions.onImportSubtitle?.invoke() })
     }
     add(PlayerMenuEntry(s(R.string.player_cast)) { actions.onDlna() })
-    add(PlayerMenuEntry(s(R.string.player_pip)) { actions.onPip() })
-    add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel)) { session.cycleResizeMode() })
     add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo")) {
         session.setEngine(!session.engineMpv)
     })
     add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel)) { session.toggleDecode() })
     add(PlayerMenuEntry(s(R.string.player_render, session.renderLabel)) { session.toggleRenderMode() })
-    add(PlayerMenuEntry(s(R.string.player_subtitle, session.subtitleLabel.ifBlank { defaultLabel })) { session.cycleSubtitle() })
-    add(PlayerMenuEntry(s(R.string.player_subtitle_size, session.subtitleScale)) {
-        session.cycleSubtitleScale()
-    })
-    add(PlayerMenuEntry(s(R.string.player_subtitle_pos, session.subtitlePosition.toInt())) {
-        session.cycleSubtitlePosition()
-    })
-    add(PlayerMenuEntry(s(R.string.player_subtitle_color, session.subtitleColor)) {
-        session.cycleSubtitleColor()
-    })
+    if (!isLive) {
+        add(PlayerMenuEntry(s(R.string.player_subtitle, session.subtitleLabel.ifBlank { defaultLabel })) { session.cycleSubtitle() })
+        add(PlayerMenuEntry(s(R.string.player_subtitle_size, session.subtitleScale)) {
+            session.cycleSubtitleScale()
+        })
+        add(PlayerMenuEntry(s(R.string.player_subtitle_pos, session.subtitlePosition.toInt())) {
+            session.cycleSubtitlePosition()
+        })
+        add(PlayerMenuEntry(s(R.string.player_subtitle_color, session.subtitleColor)) {
+            session.cycleSubtitleColor()
+        })
+    }
     add(PlayerMenuEntry(s(R.string.player_audio_track, session.audioLabel.ifBlank { defaultLabel })) { session.cycleAudio() })
     add(PlayerMenuEntry(s(R.string.player_video_track, session.videoLabel.ifBlank { defaultLabel })) { session.cycleVideo() })
-    add(PlayerMenuEntry(s(R.string.player_subtitle_offset, session.textOffsetMs)) { session.shiftTextOffset(100L) })
+    if (!isLive) {
+        add(PlayerMenuEntry(s(R.string.player_subtitle_offset, session.textOffsetMs)) { session.shiftTextOffset(100L) })
+    }
     add(PlayerMenuEntry(s(R.string.player_av_offset, session.audioOffsetMs)) { session.shiftAudioOffset(100L) })
 }
 

@@ -101,7 +101,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             val currentGroup = groupsState.value.getOrNull(groupIndexState.value)
             val channelItems = currentGroup?.channel
                 ?.filterNotNull()
-                ?.map { com.onefilm.android.tv.compose.feature.live.LiveChannelItem(it.number, it.name) }
+                ?.map { com.onefilm.android.tv.compose.feature.live.LiveChannelItem(it.number, it.name, it.logo) }
                 .orEmpty()
             val epgItems = epgState.value.map {
                 com.onefilm.android.tv.compose.feature.live.LiveEpgItem(it.time, it.title)

@@ -1,6 +1,8 @@
 package com.onefilm.android.tv.compose.feature.live
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,11 +10,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.onefilm.android.tv.compose.feature.player.PlayerControls
 import com.onefilm.android.tv.compose.feature.player.PlayerUiSession
 import com.onefilm.android.tv.compose.feature.player.VideoSurface
@@ -20,11 +30,11 @@ import com.onefilm.android.tv.compose.feature.player.VideoSurface
 /**
  * 新版直播播放页。
  *
- * <p>目标：直播与点播共用同一套 Compose 播放器壳（[PlayerControls]），
- * AI 字幕、引擎、解码、缩放、轨道等能力自动继承。
- *
- * <p>三列导航（[LiveBrowsePanel]）当前常显在左侧；选中即切台、长按收藏、EPG 回看。
- * D-pad 焦点链在 M2.5 补齐，手机手势在 M3 补齐。
+ * <p>交互参考 onetv-iptv：控制条与频道面板是两个独立层，不会同时出现。
+ * <ul>
+ *   <li><b>单击画面</b>：显示/隐藏底部控制条；</li>
+ *   <li><b>双击画面</b>：打开/关闭三列频道面板（全屏遮罩，点击背景关闭）。</li>
+ * </ul>
  */
 @Composable
 fun LivePlayerRoute(
@@ -45,6 +55,16 @@ fun LivePlayerRoute(
     onNextChannel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var browseVisible by remember { mutableStateOf(false) }
+    var lastAction by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
+
+    // 参考 onetv-iptv：面板 15 秒无操作自动关闭
+    LaunchedEffect(browseVisible, lastAction) {
+        if (!browseVisible) return@LaunchedEffect
+        delay(15_000L)
+        browseVisible = false
+    }
+
     Box(modifier.background(Color.Black)) {
         VideoSurface(session = session, modifier = Modifier.fillMaxSize())
         PlayerControls(
@@ -54,24 +74,46 @@ fun LivePlayerRoute(
             onPrevious = onPreviousChannel,
             onNext = onNextChannel,
             session = session,
+            onDoubleTapOverride = {
+                browseVisible = !browseVisible
+                lastAction = SystemClock.uptimeMillis()
+            },
+            initiallyShowControls = false,
+            hideControls = browseVisible,
             modifier = Modifier.fillMaxSize(),
         )
-        if (groups.isNotEmpty()) {
-            LiveBrowsePanel(
-                groups = groups,
-                channels = channels,
-                groupIndex = groupIndex,
-                channelIndex = channelIndex,
-                epg = epg,
-                onSelectGroup = onSelectGroup,
-                onSelectChannel = onSelectChannel,
-                onSelectEpg = onSelectEpg,
-                onLongPressChannel = onLongPressChannel,
+        if (browseVisible) {
+            Box(
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxHeight(0.76f)
-                    .padding(top = 8.dp),
-            )
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .pointerInput(Unit) {
+                        detectTapGestures { browseVisible = false }
+                    },
+            ) {
+                LiveBrowsePanel(
+                    groups = groups,
+                    channels = channels,
+                    groupIndex = groupIndex,
+                    channelIndex = channelIndex,
+                    epg = epg,
+                    onSelectGroup = onSelectGroup,
+                    onSelectChannel = {
+                        browseVisible = false
+                        onSelectChannel(it)
+                    },
+                    onSelectEpg = {
+                        browseVisible = false
+                        onSelectEpg(it)
+                    },
+                    onLongPressChannel = onLongPressChannel,
+                    onUserAction = { lastAction = SystemClock.uptimeMillis() },
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .padding(24.dp),
+                )
+            }
         }
         if (loading) {
             CircularProgressIndicator(
