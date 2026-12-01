@@ -140,6 +140,7 @@ public class LiveActivity extends LivePlaybackActivity implements GroupAdapter.O
         setRecyclerView();
         setVideoView();
         attachAiSubtitleOverlay();
+        setupAiSubtitleAction();
         setViewModel();
         checkLive();
     }
@@ -199,6 +200,28 @@ public class LiveActivity extends LivePlaybackActivity implements GroupAdapter.O
         // 直播缓冲由网络决定，预读改用实测值平滑（点播保持固定 6s）
         if (attached) com.onefilm.android.tv.aisubtitle.AiSubtitleEngine.get().setLiveMode(true);
         android.util.Log.i("AiSubtitle", "live overlay attach=" + attached);
+    }
+
+    /** 直播控制条 AI 字幕开关：与设置页共用同一份状态。 */
+    private void setupAiSubtitleAction() {
+        com.onefilm.android.tv.compose.bridge.AiSubtitleBridge bridge =
+                com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.getAiSubtitle();
+        if (bridge == null || !bridge.getAvailable()) {
+            mBinding.control.action.aiSubtitle.setVisibility(View.GONE);
+            return;
+        }
+        mBinding.control.action.aiSubtitle.setVisibility(View.VISIBLE);
+        mBinding.control.action.aiSubtitle.setOnClickListener(v -> {
+            bridge.setEnabled(!bridge.isEnabled());
+            updateAiSubtitleAction(bridge);
+        });
+        updateAiSubtitleAction(bridge);
+    }
+
+    private void updateAiSubtitleAction(com.onefilm.android.tv.compose.bridge.AiSubtitleBridge bridge) {
+        boolean on = bridge.isEnabled();
+        mBinding.control.action.aiSubtitle.setText(
+                getString(com.onefilm.android.tv.compose.R.string.player_ai_subtitle) + (on ? " 开" : " 关"));
     }
 
     private void setPlaybackMode() {

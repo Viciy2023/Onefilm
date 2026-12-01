@@ -46,6 +46,14 @@
             android:text="@string/play_exo" />
 
         <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/aiSubtitle"
+            style="@style/Control"
+            android:layout_marginEnd="8dp"
+            android:text="@string/player_ai_subtitle"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/decode"
             style="@style/Control"
             android:layout_marginEnd="8dp"
