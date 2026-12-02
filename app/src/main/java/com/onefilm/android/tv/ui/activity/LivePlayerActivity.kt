@@ -61,8 +61,9 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
     // 手机专属：手势 / 锁屏 / 旋转
     private val isMobile: Boolean by lazy {
-        (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) !=
-            Configuration.UI_MODE_TYPE_TELEVISION
+        // 投影仪/平板类设备常把 uiMode 报成 NORMAL，不能据此判断端；
+        // 手机包 applicationId 带 .mobile 后缀，和 AppLiveLauncher 的规则保持一致。
+        packageName.endsWith(".mobile")
     }
     private val lockedState = mutableStateOf(false)
     /** 频道面板是否打开：打开时手势不接管触摸，交给 Compose 面板。 */

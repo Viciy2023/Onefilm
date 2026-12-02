@@ -1677,7 +1677,7 @@ fun SettingsScreen(
             if (settingsExpanded[10] == true) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
-                InfoRow(stringResource(R.string.settings_version_title), "${snapshot.version} · GPL-3.0")
+                InfoRow(stringResource(R.string.settings_version_title), snapshot.version)
             }
             }
             item(span = { GridItemSpan(1) }) {

@@ -70,9 +70,7 @@ android {
             java.exclude 'com/onefilm/android/tv/service/PlaybackService.java'
             java.exclude 'com/onefilm/android/tv/ui/activity/PlaybackActivity.java'
             java.exclude 'com/onefilm/android/tv/ui/activity/WebLoginActivity.java'
-            // 新版直播页使用 activity-compose 的 setContent，LITE 不打包该页面
-            java.exclude 'com/onefilm/android/tv/ui/activity/LivePlayerActivity.kt'
-            kotlin.exclude 'com/onefilm/android/tv/ui/activity/LivePlayerActivity.kt'
+            // 新版直播页：LITE 与 TV 共用，需要 activity-compose，已在依赖里显式声明
             java.exclude 'com/onefilm/android/tv/player/mpv/MpvUtil.java'
             java.exclude 'com/onefilm/android/tv/receiver/BootReceiver.java'
             java.exclude 'com/onefilm/android/tv/dlna/DLNARenderingControlImpl.java'
@@ -138,6 +136,8 @@ dependencies {
     implementation project(':compose-lite')
     // composebridge/*.kt 会经过 Compose 编译器，插件要求 classpath 上有 runtime
     implementation 'androidx.compose.runtime:runtime:1.6.8'
+    // 直播页 LivePlayerActivity 通过 setContent 承载 Compose
+    implementation libs.activity.compose
 
     implementation("androidx.media3:media3-session:1.8.0") { exclude group: "androidx.media3" }
     implementation("androidx.media3:media3-effect:1.8.0") { exclude group: "androidx.media3" }

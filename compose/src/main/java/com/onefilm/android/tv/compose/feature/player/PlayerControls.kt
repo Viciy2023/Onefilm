@@ -254,9 +254,8 @@ fun PlayerControls(
     val context = LocalContext.current
     val useFocus = host?.usesFocus == true
     val danmakuKey = "${session.siteKey}:${session.vodId}:${session.currentEpisode?.url.orEmpty()}"
-    val configuration = LocalConfiguration.current
-    val isTv = (configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) ==
-        android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+    // 投影仪/平板可能把 uiMode 报成 NORMAL，用包名判断端更可靠
+    val isTv = !context.packageName.endsWith(".mobile")
     var controlsVisible by remember { mutableStateOf(initiallyShowControls && !inline) }
     var position by remember { mutableLongStateOf(session.positionMs()) }
     var dragging by remember { mutableStateOf(false) }

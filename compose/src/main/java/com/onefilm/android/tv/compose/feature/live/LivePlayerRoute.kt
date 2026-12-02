@@ -88,6 +88,9 @@ fun LivePlayerRoute(
     modifier: Modifier = Modifier,
 ) {
     var browseVisible by remember { mutableStateOf(false) }
+    // OK 键按下打开面板后，同一次按键的抬起会落到刚获得焦点的频道项上，
+    // 被当作一次点击，导致面板闪一下就消失并顺带切台。这里标记后吞掉那次抬起。
+    var swallowCenterUp by remember { mutableStateOf(false) }
     LaunchedEffect(browseVisible) {
         onBrowseVisibleChange(browseVisible)
     }
@@ -127,7 +130,15 @@ fun LivePlayerRoute(
             .focusRequester(rootFocus)
             .focusable()
             .onPreviewKeyEvent { event ->
-            if (isMobile || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            if (isMobile) return@onPreviewKeyEvent false
+            if (swallowCenterUp &&
+                event.type == KeyEventType.KeyUp &&
+                (event.key == Key.DirectionCenter || event.key == Key.Enter)
+            ) {
+                swallowCenterUp = false
+                return@onPreviewKeyEvent true
+            }
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when {
                 event.key == Key.Back -> {
                     if (browseVisible) {
@@ -158,6 +169,7 @@ fun LivePlayerRoute(
                 (event.key == Key.DirectionCenter || event.key == Key.Enter) &&
                     !browseVisible && tvHost?.controlsVisible != true &&
                     tvHost?.overlayOpen != true -> {
+                    swallowCenterUp = true
                     browseVisible = true
                     lastAction = SystemClock.uptimeMillis()
                     true
