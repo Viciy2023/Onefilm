@@ -1,4 +1,4 @@
-﻿const icDir = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23F5A623'><path d='M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z'/></svg>`;
+const icDir = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23F5A623'><path d='M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z'/></svg>`;
 const icFile = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23717970'><path d='M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z'/></svg>`;
 let currentRoot = '';
 let currentFile = '';
@@ -48,9 +48,9 @@ function showDanmakuModeDialog() {
     openDialog('danmakuModeDialog');
 }
 
-function setDanmakuMode(val, label) {
+function setDanmakuMode(val, key) {
     danmakuMode = val;
-    $('#danmaku_mode_label').text(label);
+    $('#danmaku_mode_label').text(t('danmaku.mode.' + key));
     closeDialog('danmakuModeDialog');
 }
 
@@ -60,9 +60,9 @@ function showDanmakuSizeDialog() {
     openDialog('danmakuSizeDialog');
 }
 
-function setDanmakuSize(val, label) {
+function setDanmakuSize(val, key) {
     danmakuSize = val;
-    $('#danmaku_size_label').text(label);
+    $('#danmaku_size_label').text(t('danmaku.size.' + key));
     closeDialog('danmakuSizeDialog');
 }
 
@@ -148,14 +148,14 @@ function listFile(path, addHistory = false) {
             info = JSON.parse(res);
         } catch (e) {
             $('#loadingToast').hide();
-            warnToast('回應格式錯誤');
+            warnToast(t('err.badResponse'));
             return;
         }
         const parent = info.parent;
         currentRoot = path;
         currentParent = parent;
         const array = info.files;
-        if (path === '' && array.length === 0) warnToast('可能沒有存儲權限');
+        if (path === '' && array.length === 0) warnToast(t('err.noStorage'));
         $('#file_list').html('');
         if (parent !== '.') addFile(buildParentItem());
         array.forEach(node => {
@@ -167,7 +167,7 @@ function listFile(path, addHistory = false) {
     }).fail(function () {
         clearTimeout(loadingTimer);
         $('#loadingToast').hide();
-        warnToast('載入失敗');
+        warnToast(t('err.loadFailed'));
     });
 }
 
@@ -202,7 +202,7 @@ function confirmUpload(yes) {
             listFile(currentRoot);
         },
         error: function () {
-            warnToast('上傳失敗');
+            warnToast(t('err.uploadFailed'));
         },
         complete: function () {
             $('#loadingToast').hide();
@@ -226,13 +226,13 @@ function confirmNewFolder(yes) {
         listFile(currentRoot);
     }).fail(function () {
         $('#loadingToast').hide();
-        warnToast('新增失敗');
+        warnToast(t('err.createFailed'));
     });
 }
 
 function showDelFolderDialog(path, refreshPath) {
     pendingDelFolder = { path, refreshPath };
-    $('#delFolderContent').text('是否刪除 ' + path);
+    $('#delFolderContent').text(t('file.confirmDelete') + path);
     openDialog('delFolder');
 }
 
@@ -247,13 +247,13 @@ function confirmDelFolder(yes) {
         listFile(refreshPath);
     }).fail(function () {
         $('#loadingToast').hide();
-        warnToast('刪除失敗');
+        warnToast(t('err.deleteFailed'));
     });
 }
 
 function showDelFileDialog(path) {
     currentFile = path;
-    $('#delFileContent').text('是否刪除 ' + path);
+    $('#delFileContent').text(t('file.confirmDelete') + path);
     openDialog('delFile');
 }
 
@@ -266,7 +266,7 @@ function confirmDelFile(yes) {
         listFile(currentRoot);
     }).fail(function () {
         $('#loadingToast').hide();
-        warnToast('刪除失敗');
+        warnToast(t('err.deleteFailed'));
     });
 }
 
