@@ -83,10 +83,13 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     }
     private var firstFramePlayer: Player? = null
     private var playerReady = false
+    /** 当前是否在回放，以及回放的节目名（右上角提示用）。 */
+    private val replayTitle = mutableStateOf<String?>(null)
 
     /** 每条线路 8 秒还没 READY 就当作失败，交给控制器换下一条线路（比 PlayerManager 的 15 秒更快）。 */
     private val playWatchdog = Runnable {
-        if (!playerReady) {
+        // 回放中不做线路切换
+        if (!playerReady && replayTitle.value == null) {
             Log.i("LiveUrl", "watchdog timeout, request line fallback")
             if (this::controller.isInitialized) controller.playbackError("连接超时")
         }
@@ -128,6 +131,47 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             format.format(java.util.Date(data.endTime))
         val url = channel.current.replace("PLTV", "tvod").replace("pltv", "tvod")
         return if (url.contains("?")) "$url&$seek" else "$url?$seek"
+    }
+
+    /**
+     * 回放前先探一次地址：PLTV 线路并不都支持 tvod，
+     * 直接起播会在「加载中」里无限等，这里先验证再切。
+     */
+    private fun startReplay(channel: Channel, data: com.onefilm.android.tv.bean.EpgData, url: String) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ok = runCatching {
+                val request = okhttp3.Request.Builder()
+                    .url(url)
+                    .header("Range", "bytes=0-2048")
+                    .build()
+                com.github.catvod.net.OkHttp.client(4_000L)
+                    .newCall(request)
+                    .execute()
+                    .use { response ->
+                        response.isSuccessful &&
+                            response.body?.string().orEmpty().contains("#EXT", true)
+                    }
+            }.getOrDefault(false)
+            withContext(Dispatchers.Main) {
+                if (!ok) {
+                    android.widget.Toast.makeText(
+                        this@LivePlayerActivity,
+                        getString(com.onefilm.android.tv.compose.R.string.live_epg_replay_unavailable),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                    return@withContext
+                }
+                // 交给控制器起播，界面缓冲状态才会同步；直接 legacy.start 会让「加载中」一直挂着
+                channel.catchup = com.onefilm.android.tv.bean.Catchup.create().apply {
+                    type = "append"
+                    regex = "/PLTV/"
+                    replace = "/PLTV/,/tvod/"
+                    source = "?playseek=\${(b)yyyyMMddHHmmss}-\${(e)yyyyMMddHHmmss}"
+                }
+                replayTitle.value = data.title
+                controller.selectEpg(data)
+            }
+        }
     }
     private val groupsState = mutableStateOf<List<Group>>(emptyList())
     private val groupIndexState = mutableIntStateOf(-1)
@@ -188,7 +232,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     // 不能在播放器自己的错误回调里同步重建播放（会触发 media3 内部状态错乱），
                     // post 到主线程队列，等回调返回后再换源。
                     splashHandler.post {
-                        if (this@LivePlayerActivity::controller.isInitialized) {
+                        if (this@LivePlayerActivity::controller.isInitialized && replayTitle.value == null) {
                             controller.playbackError(message)
                         }
                     }
@@ -260,6 +304,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 channelIndex = channelIndexState.value,
                 epg = epgItems,
                 canReplay = channel?.let { supportsReplay(it) } ?: false,
+                replayTitle = replayTitle.value,
                 onSelectGroup = { index ->
                     groupsState.value.getOrNull(index)?.let { controller.selectGroup(it) }
                 },
@@ -277,23 +322,14 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     val target = channel
                     val data = epgState.value.getOrNull(index)
                     val replayUrl = if (target != null && data != null) buildReplayUrl(target, data) else null
-                    if (replayUrl == null) {
+                    if (replayUrl == null || target == null || data == null) {
                         android.widget.Toast.makeText(
                             this@LivePlayerActivity,
                             getString(com.onefilm.android.tv.compose.R.string.live_epg_replay_unavailable),
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     } else {
-                        errorState.value = null
-                        loadingState.value = true
-                        playbackKey = replayUrl
-                        legacy.start(
-                            replayUrl,
-                            replayUrl,
-                            target?.name.orEmpty(),
-                            0L,
-                            emptyMap(),
-                        )
+                        startReplay(target, data, replayUrl)
                     }
                 },
                 onLongPressChannel = { index ->
@@ -500,6 +536,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         channelIndexState.value = channel.group?.channel?.indexOf(channel) ?: -1
         errorState.value = null
         loadingState.value = true
+        replayTitle.value = null
         // 切台后刷新该频道的节目单（XML EPG 已在解析阶段写入 dataList，这里取当天数据）
         viewModel.getEpg(channel)
     }

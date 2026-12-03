@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.stringResource
+import com.onefilm.android.tv.compose.R
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -90,6 +92,8 @@ fun LivePlayerRoute(
     onBrowseVisibleChange: (Boolean) -> Unit = {},
     /** 当前频道是否真的支持回放（已通过探测），只有为 true 时节目单才显示「回放」。 */
     canReplay: Boolean = false,
+    /** 正在回放的节目名；非空时右上角显示「正在回放：xxx」。 */
+    replayTitle: String? = null,
     brightnessHint: Float? = null,
     volumeHint: Int? = null,
     modifier: Modifier = Modifier,
@@ -293,6 +297,19 @@ fun LivePlayerRoute(
                     .align(Alignment.Center)
                     .background(Color.Black.copy(alpha = 0.6f))
                     .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        if (!replayTitle.isNullOrBlank()) {
+            Text(
+                text = stringResource(R.string.live_replay_now, replayTitle),
+                color = Color.White,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 16.dp, end = 16.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
     }

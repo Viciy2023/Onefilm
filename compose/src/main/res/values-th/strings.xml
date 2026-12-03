@@ -515,4 +515,5 @@
     <string name="live_epg_failed">โหลดผังรายการไม่สำเร็จ</string>
     <string name="live_epg_replay">เล่นย้อนหลัง</string>
     <string name="live_epg_replay_unavailable">ช่องนี้ไม่รองรับการเล่นย้อนหลัง</string>
+    <string name="live_replay_now">กำลังเล่นย้อนหลัง: %1$s</string>
 </resources>

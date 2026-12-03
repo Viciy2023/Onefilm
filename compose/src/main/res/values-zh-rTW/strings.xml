@@ -515,4 +515,5 @@
     <string name="live_epg_failed">節目表取得失敗</string>
     <string name="live_epg_replay">回放</string>
     <string name="live_epg_replay_unavailable">該頻道不支援回放</string>
+    <string name="live_replay_now">正在回放：%1$s</string>
 </resources>

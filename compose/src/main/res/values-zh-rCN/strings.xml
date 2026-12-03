@@ -516,4 +516,5 @@
     <string name="live_epg_failed">节目单获取失败</string>
     <string name="live_epg_replay">回放</string>
     <string name="live_epg_replay_unavailable">该频道不支持回放</string>
+    <string name="live_replay_now">正在回放：%1$s</string>
 </resources>

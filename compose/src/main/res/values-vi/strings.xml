@@ -515,4 +515,5 @@
     <string name="live_epg_failed">Tải lịch phát sóng thất bại</string>
     <string name="live_epg_replay">Phát lại</string>
     <string name="live_epg_replay_unavailable">Kênh này không hỗ trợ phát lại</string>
+    <string name="live_replay_now">Đang phát lại: %1$s</string>
 </resources>

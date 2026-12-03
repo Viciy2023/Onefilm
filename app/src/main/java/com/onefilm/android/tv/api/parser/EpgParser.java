@@ -157,8 +157,8 @@ public class EpgParser {
     }
 
     private static File cacheFile(File xmlFile) {
-        // v2：key 改为归一化（兼容超清/高清变体），旧缓存自动失效
-        return Path.epg(xmlFile.getName() + ".v2.json");
+        // v3：key 归一化加强（去空格/短横线、统一大写），旧缓存自动失效
+        return Path.epg(xmlFile.getName() + ".v3.json");
     }
 
     private static String today() {
@@ -292,9 +292,16 @@ public class EpgParser {
         if (key == null) return "";
         String value = key.trim();
         if (value.isEmpty()) return "";
-        value = value.replaceAll("(?i)(超高清|高清|标清|超清|蓝光|4K|8K|UHD|HD|SD)$", "");
-        value = value.replaceAll("(综合|频道|台)$", "");
-        return value.trim();
+        // 统一去掉空格、短横线、中点等分隔符（CCTV-1 / CCTV 1 / CCTV·1 → CCTV1）
+        value = value.replaceAll("[\\s\\-_·•.]", "");
+        // 循环剥离，处理「CCTV1高清综合」这类叠加后缀
+        String previous;
+        do {
+            previous = value;
+            value = value.replaceAll("(?i)(超高清|高清|标清|超清|蓝光|4K|8K|UHD|HD|SD)$", "");
+            value = value.replaceAll("(综合|频道|台)$", "");
+        } while (!value.equals(previous));
+        return value.trim().toUpperCase(java.util.Locale.US);
     }
 
     private static XmlData parseXmlData(File file) throws Exception {

@@ -516,4 +516,5 @@
     <string name="live_epg_failed">Failed to load EPG</string>
     <string name="live_epg_replay">Replay</string>
     <string name="live_epg_replay_unavailable">Replay is not available for this channel</string>
+    <string name="live_replay_now">Replaying: %1$s</string>
 </resources>
