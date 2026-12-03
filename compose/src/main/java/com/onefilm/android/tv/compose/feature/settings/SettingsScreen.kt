@@ -488,6 +488,25 @@ fun SettingsScreen(
                     runCatching { dataSource.deleteConfigLine(type, line.url) }
                     editLines = runCatching { dataSource.configLines(type) }.getOrDefault(emptyList())
                     snapshot = dataSource.load()
+                    // 删掉的是当前接口：自动切到剩余列表的第一条，避免直接变成「无接口」
+                    if (line.current) {
+                        val next = editLines.firstOrNull()
+                        if (next != null) {
+                            configLoading = true
+                            configError = null
+                            dataSource.loadConfig(type, next.url, next.name) { ok, message ->
+                                configLoading = false
+                                if (ok) {
+                                    onConfigChanged()
+                                    snapshot = dataSource.load()
+                                    editLines = runCatching { dataSource.configLines(type) }
+                                        .getOrDefault(emptyList())
+                                } else {
+                                    configError = message
+                                }
+                            }
+                        }
+                    }
                 },
                 onLoadDepot = { line ->
                     configLoading = true
@@ -1965,6 +1984,7 @@ private fun ConfigEditPanel(
                     url = line.url,
                     enabled = !loading,
                     current = line.current,
+                    deleteOnCurrent = true,
                     onLoad = { onLoadSaved(line) },
                     onDelete = { onDeleteSaved(line) },
                 )
