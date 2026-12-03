@@ -504,4 +504,6 @@
     <string name="settings_ai_subtitle_off">ปิด</string>
     <string name="settings_ai_subtitle_enabling">ONEFILM: กำลังเปิดเอนจินซับ AI โปรดรอสักครู่ หากกระตุกอาจเกี่ยวกับฮาร์ดแวร์ของอุปกรณ์ ปิดซับ AI แล้วจะกลับมาปกติ</string>
     <string name="ai_font_serif">มีเชิง</string>
+    <string name="live_splash_loading">กำลังเริ่มต้นทีวีสด โปรดรอสักครู่</string>
+    <string name="settings_official_site">เว็บไซต์ทางการ</string>
 </resources>

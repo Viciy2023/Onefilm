@@ -505,4 +505,6 @@
     <string name="settings_ai_saved">翻译服务已保存</string>
     <string name="settings_ai_unavailable">翻译服务不可用</string>
     <string name="settings_ai_endpoint_hint">地址与密钥在「网络接口」里配置，可扫码推送</string>
+    <string name="live_splash_loading">正在启动直播，请稍候</string>
+    <string name="settings_official_site">官方网址</string>
 </resources>

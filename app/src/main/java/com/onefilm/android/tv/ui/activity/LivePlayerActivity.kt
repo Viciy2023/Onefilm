@@ -4,6 +4,10 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -53,6 +57,21 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
     private val loadingState = mutableStateOf(true)
     private val errorState = mutableStateOf<String?>(null)
+    /** 首次进入直播且还没出现画面时显示的启动页；切台不会重新置位。 */
+    private val splashState = mutableStateOf(true)
+    private val splashShownAt = SystemClock.elapsedRealtime()
+    private val splashHandler = Handler(Looper.getMainLooper())
+    private val firstFrameListener = object : Player.Listener {
+        override fun onRenderedFirstFrame() {
+            hideSplash("first-frame")
+        }
+    }
+
+    private fun hideSplash(reason: String) {
+        if (!splashState.value) return
+        splashState.value = false
+        Log.i("LiveSplash", "hide reason=$reason cost=${SystemClock.elapsedRealtime() - splashShownAt}ms")
+    }
     private val groupsState = mutableStateOf<List<Group>>(emptyList())
     private val groupIndexState = mutableIntStateOf(-1)
     private val channelIndexState = mutableIntStateOf(-1)
@@ -113,6 +132,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     if (this@LivePlayerActivity::session.isInitialized) {
                         session.onPlayerChanged(player)
                     }
+                    // 首帧回调只挂在直播用的这个 Player 上，点播链路不参与
+                    player?.addListener(firstFrameListener)
                 }
             }
         }
@@ -146,6 +167,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             LivePlayerRoute(
                 session = session,
                 loading = loadingState.value,
+                showSplash = splashState.value && errorState.value.isNullOrBlank(),
                 error = errorState.value,
                 groups = groupItems,
                 channels = channelItems,
@@ -219,6 +241,9 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         }
 
         loadLive()
+
+        // 兜底：10 秒还没出首帧就收起启动页，避免一直停在启动页
+        splashHandler.postDelayed({ hideSplash("timeout") }, 10_000L)
 
         // 直播默认关闭 AI 字幕（每次进入都重置），避免识别占用 CPU 拖慢起播与切台
         runCatching {
@@ -444,6 +469,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     }
 
     override fun onDestroy() {
+        splashHandler.removeCallbacksAndMessages(null)
+        runCatching { legacy.player?.removeListener(firstFrameListener) }
         legacy.release()
         super.onDestroy()
     }

@@ -505,4 +505,6 @@
     <string name="settings_ai_saved">Translation service saved</string>
     <string name="settings_ai_unavailable">Translation service unavailable</string>
     <string name="settings_ai_endpoint_hint">Configure the address and key in Network; QR push is supported</string>
+    <string name="live_splash_loading">Starting live TV, please wait…</string>
+    <string name="settings_official_site">Official site</string>
 </resources>

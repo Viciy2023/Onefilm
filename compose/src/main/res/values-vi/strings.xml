@@ -504,4 +504,6 @@
     <string name="settings_ai_subtitle_off">Tắt</string>
     <string name="settings_ai_subtitle_enabling">ONEFILM: đang bật bộ máy phụ đề AI, vui lòng chờ. Nếu bị giật, có thể do phần cứng thiết bị; tắt phụ đề AI sẽ trở lại bình thường.</string>
     <string name="ai_font_serif">Có chân</string>
+    <string name="live_splash_loading">Đang khởi động truyền hình trực tiếp, vui lòng đợi…</string>
+    <string name="settings_official_site">Trang web chính thức</string>
 </resources>

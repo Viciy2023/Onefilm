@@ -504,4 +504,6 @@
     <string name="settings_ai_subtitle_off">關</string>
     <string name="settings_ai_subtitle_enabling">ONEFILM 提示您：正在啟用 AI 字幕引擎，請稍候。如出現卡頓現象，可能與您播放裝置的硬體有關，將 AI 字幕關閉即可恢復正常。</string>
     <string name="ai_font_serif">襯線</string>
+    <string name="live_splash_loading">正在啟動直播，請稍候</string>
+    <string name="settings_official_site">官方網址</string>
 </resources>

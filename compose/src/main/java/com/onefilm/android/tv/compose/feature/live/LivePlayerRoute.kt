@@ -1,6 +1,8 @@
 package com.onefilm.android.tv.compose.feature.live
 
 import android.os.SystemClock
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -33,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -63,6 +66,8 @@ import com.onefilm.android.tv.compose.feature.player.VideoSurface
 fun LivePlayerRoute(
     session: PlayerUiSession,
     loading: Boolean,
+    /** 首次进入且还没出首帧时显示直播启动页；切台不重新显示。 */
+    showSplash: Boolean = false,
     error: String?,
     groups: List<LiveGroupItem>,
     channels: List<LiveChannelItem>,
@@ -88,6 +93,12 @@ fun LivePlayerRoute(
     modifier: Modifier = Modifier,
 ) {
     var browseVisible by remember { mutableStateOf(false) }
+    // 启动页淡出：首帧到达后 220ms 内消隐，避免画面突然跳出来
+    val splashAlpha by animateFloatAsState(
+        targetValue = if (showSplash) 1f else 0f,
+        animationSpec = tween(durationMillis = 220),
+        label = "liveSplashAlpha",
+    )
     // OK 键按下打开面板后，同一次按键的抬起会落到刚获得焦点的频道项上，
     // 被当作一次点击，导致面板闪一下就消失并顺带切台。这里标记后吞掉那次抬起。
     var swallowCenterUp by remember { mutableStateOf(false) }
@@ -252,7 +263,7 @@ fun LivePlayerRoute(
         }
         brightnessHint?.let { HintOsd("亮度", "${(it * 100).toInt()}%") }
         volumeHint?.let { HintOsd("音量", "$it%") }
-        if (loading) {
+        if (loading && splashAlpha < 0.01f) {
             CircularProgressIndicator(
                 color = Color.White,
                 modifier = Modifier.align(Alignment.Center),
@@ -267,6 +278,14 @@ fun LivePlayerRoute(
                     .align(Alignment.Center)
                     .background(Color.Black.copy(alpha = 0.6f))
                     .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        // 启动页盖在最上层，首帧到达后淡出
+        if (splashAlpha > 0.01f) {
+            LiveSplash(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = splashAlpha },
             )
         }
     }

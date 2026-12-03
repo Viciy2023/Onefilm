@@ -1682,6 +1682,11 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
+                InfoRowFull(stringResource(R.string.settings_official_site), "https://film.onetv.de5.net/")
+            }
+            }
+            item(span = { GridItemSpan(1) }) {
+            SettingsPanelRow {
                 InfoRow(
                     stringResource(R.string.settings_latest_version),
                     latestVersion?.takeIf { it.isNotBlank() } ?: "—",
@@ -2908,6 +2913,21 @@ private fun InfoRow(title: String, value: String) {
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
             modifier = Modifier.widthIn(max = 110.dp),
+        )
+    }
+}
+
+@Composable
+private fun InfoRowFull(title: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "$title：$value",
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
