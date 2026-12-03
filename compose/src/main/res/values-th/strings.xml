@@ -47,6 +47,7 @@
     <string name="settings_startup_hint">หน้าที่เปิดเมื่อเริ่มต้น</string>
     <string name="live_back_title">หยุดเล่น</string>
     <string name="live_back_message">เริ่มในโหมดถ่ายทอดสด ต้องการทำอะไรต่อ?</string>
+    <string name="live_back_message_vod">หยุดถ่ายทอดสดและกลับไป VOD หรือไม่?</string>
     <string name="live_back_exit_app">ออกจากแอป</string>
     <string name="live_back_to_vod">กลับไป VOD</string>
     <string name="live_start_fail_title">ไม่สามารถเริ่มถ่ายทอดสด</string>

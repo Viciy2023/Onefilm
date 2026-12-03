@@ -183,7 +183,7 @@ fun LiveBackDialog(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = stringResource(R.string.live_back_message),
+                        text = stringResource(if (startupLive) R.string.live_back_message else R.string.live_back_message_vod),
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

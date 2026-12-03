@@ -47,6 +47,7 @@
     <string name="settings_startup_hint">Trang mở khi khởi động nguội</string>
     <string name="live_back_title">Dừng phát</string>
     <string name="live_back_message">Đã khởi động ở chế độ Live. Bạn muốn làm gì?</string>
+    <string name="live_back_message_vod">Dừng phát trực tiếp và quay lại VOD?</string>
     <string name="live_back_exit_app">Thoát ứng dụng</string>
     <string name="live_back_to_vod">Về VOD</string>
     <string name="live_start_fail_title">Không thể khởi động Live</string>

@@ -47,6 +47,7 @@
     <string name="settings_startup_hint">Page shown on cold start</string>
     <string name="live_back_title">Stop playback</string>
     <string name="live_back_message">Started in Live. What should happen next?</string>
+    <string name="live_back_message_vod">Stop the live playback and go back to VOD?</string>
     <string name="live_back_exit_app">Exit app</string>
     <string name="live_back_to_vod">Back to VOD</string>
     <string name="live_start_fail_title">Cannot start Live</string>

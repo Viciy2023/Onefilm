@@ -47,6 +47,7 @@
     <string name="settings_startup_hint">冷启动进入的页面</string>
     <string name="live_back_title">退出播放</string>
     <string name="live_back_message">当前以直播启动，结束后要做什么？</string>
+    <string name="live_back_message_vod">要结束当前直播并返回点播吗？</string>
     <string name="live_back_exit_app">退出应用</string>
     <string name="live_back_to_vod">返回到点播</string>
     <string name="live_start_fail_title">无法启动直播</string>
