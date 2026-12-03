@@ -544,7 +544,7 @@ internal fun PanelScrim(onDismiss: () -> Unit, content: @Composable () -> Unit) 
         // 否则方向键会把焦点从面板移到遮罩上。
         Modifier
             .fillMaxSize()
-            .background(Color(0xCC000000))
+            .background(Color.Transparent)
             .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
         contentAlignment = Alignment.Center,
     ) {

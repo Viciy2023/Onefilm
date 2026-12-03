@@ -98,6 +98,8 @@ fun LivePlayerRoute(
     onSelectChannel: (Int) -> Unit,
     onSelectEpg: (Int) -> Unit,
     onLongPressChannel: (Int) -> Unit,
+    /** 焦点落到频道时预览该频道节目单。 */
+    onChannelFocused: (Int) -> Unit = {},
     onBack: () -> Unit,
     onPreviousChannel: () -> Unit,
     onNextChannel: () -> Unit,
@@ -288,6 +290,7 @@ fun LivePlayerRoute(
                         onSelectEpg(it)
                     },
                     onLongPressChannel = onLongPressChannel,
+                    onChannelFocused = onChannelFocused,
                     onUserAction = { lastAction = SystemClock.uptimeMillis() },
                     modifier = Modifier
                         .align(Alignment.CenterStart)
@@ -356,7 +359,7 @@ fun LivePlayerRoute(
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
                     state = lineListState,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     itemsIndexed(lines) { index, line ->
                         LiveLineRow(
@@ -432,7 +435,7 @@ private fun LiveLineRow(
     val borderColor = when {
         focused -> MaterialTheme.colorScheme.primary
         current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.outline
     }
     Row(
         Modifier
@@ -463,7 +466,8 @@ private fun LiveLineRow(
         Text(
             text = if (line.replay) "支持回放" else "不支持回放",
             fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.primary,
+            color = if (line.replay) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             text = if (line.ipv6) "IPV6" else "IPV4",

@@ -92,6 +92,8 @@ fun LiveBrowsePanel(
     onSelectChannel: (Int) -> Unit,
     onSelectEpg: (Int) -> Unit,
     onLongPressChannel: (Int) -> Unit,
+    /** 焦点落到某个频道时回调（用于立即预览该频道节目单）。 */
+    onChannelFocused: (Int) -> Unit = {},
     onUserAction: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -134,6 +136,10 @@ fun LiveBrowsePanel(
         LaunchedEffect(channelState) {
             snapshotFlow { channelState.isScrollInProgress }.collect { if (it) onUserAction() }
         }
+        LaunchedEffect(channels, channelIndex) {
+            // 组切换后频道列表立即刷新：同步预览当前频道的节目单，不必先点一次频道。
+            if (channelIndex in channels.indices) onChannelFocused(channelIndex)
+        }
         LaunchedEffect(channelIndex) {
             if (channelIndex in channels.indices) {
                 channelState.animateScrollToItem(channelIndex)
@@ -154,6 +160,7 @@ fun LiveBrowsePanel(
                     selected = index == channelIndex,
                     onClick = { onSelectChannel(index) },
                     onLongClick = { onLongPressChannel(index) },
+                    onFocus = { onChannelFocused(index) },
                     modifier = if (index == channelIndex) Modifier.focusRequester(initialFocus) else Modifier,
                 )
             }
@@ -291,6 +298,7 @@ private fun ChannelItem(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onFocus: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -306,7 +314,10 @@ private fun ChannelItem(
                     else -> Color.Transparent
                 },
             )
-            .onFocusChanged { focused = it.isFocused || it.hasFocus }
+            .onFocusChanged {
+                focused = it.isFocused || it.hasFocus
+                if (it.isFocused) onFocus()
+            }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

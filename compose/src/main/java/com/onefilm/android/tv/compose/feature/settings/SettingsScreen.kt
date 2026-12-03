@@ -211,21 +211,21 @@ fun SettingsScreen(
      * <p>三种关闭路径（弹窗「知道了」、弹窗的返回/点外部、二屏返回）都必须走这里，
      * 否则会出现「只有某一条路能恢复焦点」的问题。
      */
+    fun rowFocusFor(type: Int): FocusRequester? = when (type) {
+        3 -> danmakuApiFocus
+        4, 5 -> aiEndpointFocus.getOrNull(type - 4)
+        8 -> epgRowFocus
+        else -> configRowFocus.getOrNull(type)
+    }
+
     fun restoreConfigRowFocus(type: Int) {
-        when (type) {
-            3 -> scope.launch {
-                delay(150)
-                runCatching { danmakuApiFocus.requestFocus() }
-            }
-            4, 5 -> scope.launch {
-                // 与点播/直播/壁纸/弹幕完全一致：只重新要焦点，不滚动列表
-                delay(150)
-                runCatching { aiEndpointFocus[type - 4].requestFocus() }
-            }
-            else -> scope.launch {
-                delay(150)
-                configRowFocus.getOrNull(type)?.let { runCatching { it.requestFocus() } }
-            }
+        val target = rowFocusFor(type) ?: return
+        scope.launch {
+            // 面板刚移除时目标行还没完成组合，先等一帧再要焦点，失败再补一次。
+            delay(160)
+            runCatching { target.requestFocus() }
+            delay(120)
+            runCatching { target.requestFocus() }
         }
     }
     BackHandler(enabled = panelMode) {
@@ -244,6 +244,16 @@ fun SettingsScreen(
                 panelPage = 0
                 restoreConfigRowFocus(type)
             }
+            panelPage == 1 -> {
+                val type = editType
+                editType = null
+                panelPage = 0
+                if (type != null) restoreConfigRowFocus(type)
+            }
+            panelPage == 8 -> {
+                panelPage = 0
+                restoreConfigRowFocus(8)
+            }
             panelPage != 0 -> panelPage = 0
             else -> onRequestClose()
         }
@@ -257,12 +267,7 @@ fun SettingsScreen(
         // 系统返回从二级编辑页回到列表时，把焦点还给原来的接口行。
         if (panelPage == 0) {
             val type = editType ?: return@LaunchedEffect
-            delay(150)
-            if (type in configRowFocus.indices) {
-                runCatching { listState.scrollToItem(type + 1) }
-                delay(60)
-                runCatching { configRowFocus[type].requestFocus() }
-            }
+            restoreConfigRowFocus(type)
         }
     }
     LaunchedEffect(showContact) {
@@ -459,12 +464,7 @@ fun SettingsScreen(
                             editType = null
                             panelPage = 0
                             reportConfig(type, line.name.ifBlank { line.url }, true, message)
-                            scope.launch {
-                                delay(120)
-                                runCatching { listState.scrollToItem(type + 1) }
-                                delay(80)
-                                runCatching { configRowFocus.getOrNull(type)?.requestFocus() }
-                            }
+                            restoreConfigRowFocus(type)
                         } else {
                             configError = message
                         }
@@ -486,12 +486,7 @@ fun SettingsScreen(
                             editType = null
                             panelPage = 0
                             reportConfig(0, line.name.ifBlank { line.url }, true, message)
-                            scope.launch {
-                                delay(120)
-                                runCatching { listState.scrollToItem(1) }
-                                delay(80)
-                                runCatching { configRowFocus[0].requestFocus() }
-                            }
+                            restoreConfigRowFocus(0)
                         } else {
                             configError = message
                         }
@@ -512,10 +507,7 @@ fun SettingsScreen(
                             resContext.getString(R.string.settings_danmaku_saved),
                             resContext.getString(R.string.settings_saved),
                         )
-                        scope.launch {
-                            delay(200)
-                            runCatching { danmakuApiFocus.requestFocus() }
-                        }
+                        restoreConfigRowFocus(3)
                     } else {
                         configLoading = true
                         dataSource.loadConfig(type, editUrl.trim(), editName.trim()) { ok, message ->
@@ -525,12 +517,7 @@ fun SettingsScreen(
                                 snapshot = dataSource.load()
                                 editType = null
                                 panelPage = 0
-                                scope.launch {
-                                    delay(120)
-                                    runCatching { listState.scrollToItem(type + 1) }
-                                    delay(80)
-                                    runCatching { configRowFocus[type].requestFocus() }
-                                }
+                                restoreConfigRowFocus(type)
                             } else {
                                 configError = message
                             }
@@ -541,18 +528,7 @@ fun SettingsScreen(
                     if (!configLoading) {
                         editType = null
                         panelPage = 0
-                        scope.launch {
-                            delay(160)
-                            if (type == 3) {
-                                runCatching { listState.scrollToItem(4) }
-                                delay(80)
-                                runCatching { danmakuApiFocus.requestFocus() }
-                            } else if (type in configRowFocus.indices) {
-                                runCatching { listState.scrollToItem(type + 1) }
-                                delay(80)
-                                runCatching { configRowFocus[type].requestFocus() }
-                            }
-                        }
+                        restoreConfigRowFocus(type)
                     }
                 },
             )
@@ -578,6 +554,7 @@ fun SettingsScreen(
             panelPage == 8 -> EpgEditPanel(
                 value = epgDraft,
                 onValueChange = { epgDraft = it },
+                qrBitmap = qrBitmap,
                 onSave = {
                     dataSource.setEpgUrl(epgDraft.trim())
                     snapshot = dataSource.load()
@@ -587,11 +564,11 @@ fun SettingsScreen(
                         resContext.getString(R.string.settings_saved),
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
-                    runCatching { epgRowFocus.requestFocus() }
+                    restoreConfigRowFocus(8)
                 },
                 onBack = {
                     panelPage = 0
-                    runCatching { epgRowFocus.requestFocus() }
+                    restoreConfigRowFocus(8)
                 },
             )
             panelPage == 2 -> BlockWordsEditPanel(
@@ -643,6 +620,7 @@ fun SettingsScreen(
                         if (applyAiEndpoint(aiPage)) {
                             aiEdError = null
                             panelPage = 0
+                            restoreConfigRowFocus(if (aiPage == 6) 4 else 5)
                             reportConfig(
                                 if (aiPage == 6) 4 else 5,
                                 if (aiPage == 6) aiMtranTitle else aiLlmTitle,
@@ -737,6 +715,7 @@ fun SettingsScreen(
                 initialFocus = epgRowFocus,
                 onEdit = {
                     epgDraft = snapshot.epgUrl
+                    qrBitmap = dataSource.qrBitmap(dataSource.configPushUrl(), 720)
                     panelPage = 8
                 },
                 onReload = {
@@ -2239,6 +2218,7 @@ private fun SavedLineRow(
 private fun EpgEditPanel(
     value: String,
     onValueChange: (String) -> Unit,
+    qrBitmap: android.graphics.Bitmap?,
     onSave: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -2250,7 +2230,7 @@ private fun EpgEditPanel(
         runCatching { fieldFocus.requestFocus() }
     }
     Column(
-        Modifier.fillMaxSize().padding(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         ConfigTextField(
@@ -2264,6 +2244,20 @@ private fun EpgEditPanel(
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        qrBitmap?.let { bitmap ->
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = stringResource(R.string.settings_config_qr),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(140.dp).align(Alignment.CenterHorizontally),
+            )
+            Text(
+                stringResource(R.string.settings_scan_hint),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,

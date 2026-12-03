@@ -32,6 +32,7 @@ import com.onefilm.android.tv.bean.Live
 import com.onefilm.android.tv.bean.Result
 import com.onefilm.android.tv.compose.bridge.LegacyPlayerListener
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
+import com.onefilm.android.tv.compose.design.OneFilmTheme
 import com.onefilm.android.tv.compose.feature.live.LivePlayerRoute
 import com.onefilm.android.tv.composebridge.AppLegacyPlayer
 import com.onefilm.android.tv.composebridge.LiveUiSession
@@ -359,6 +360,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 com.onefilm.android.tv.compose.feature.live.LiveEpgItem(it.time, it.title, it.startTime, it.endTime)
             }
 
+            OneFilmTheme(darkTheme = true) {
             LivePlayerRoute(
                 session = session,
                 loading = loadingState.value,
@@ -399,6 +401,15 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                         ).show()
                     } else {
                         startReplay(target, data, replayUrl)
+                    }
+                },
+                onChannelFocused = { index ->
+                    val target = groupsState.value.getOrNull(groupIndexState.value)
+                        ?.channel
+                        ?.filterNotNull()
+                        ?.getOrNull(index)
+                    if (target != null) {
+                        viewModel.getEpg(target)
                     }
                 },
                 onLongPressChannel = { index ->
@@ -449,6 +460,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     }
                 },
             )
+            }
         }
 
         loadLive()
