@@ -364,11 +364,15 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             val themeMode = runCatching {
                 com.onefilm.android.tv.compose.bridge.ComposeDependencies.settingsDataSource.load().themeMode
             }.getOrDefault(0)
+            // 用资源里的 uiMode 判断系统深浅色：appcore 不依赖 compose-foundation
+            val systemDark = (resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
             OneFilmTheme(
                 darkTheme = when (themeMode) {
                     0 -> false
                     1 -> true
-                    else -> androidx.compose.foundation.isSystemInDarkTheme()
+                    else -> systemDark
                 },
             ) {
             LivePlayerRoute(
