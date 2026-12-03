@@ -157,8 +157,8 @@ public class EpgParser {
     }
 
     private static File cacheFile(File xmlFile) {
-        // v3：key 归一化加强（去空格/短横线、统一大写），旧缓存自动失效
-        return Path.epg(xmlFile.getName() + ".v3.json");
+        // v4：增加前缀匹配（CCTV2超清 ↔ CCTV2财经），旧缓存自动失效
+        return Path.epg(xmlFile.getName() + ".v4.json");
     }
 
     private static String today() {
@@ -360,6 +360,9 @@ public class EpgParser {
         if (targetChannel != null) return targetChannel;
         targetChannel = liveChannelMap.get(normalize(xmlChannelId));
         if (targetChannel != null) return targetChannel;
+        // 前缀匹配：CCTV2超清 → CCTV2，而 XML 是 CCTV2财经，归一化后仍不等，用前缀兜底
+        targetChannel = findByPrefix(xmlChannelId, liveChannelMap);
+        if (targetChannel != null) return targetChannel;
         List<Tv.Channel> channels = xmlChannelIdMap.get(xmlChannelId);
         if (channels == null) return null;
         return channels.stream()
@@ -368,10 +371,41 @@ public class EpgParser {
                 .filter(name -> !name.isEmpty())
                 .map(name -> {
                     Channel byName = liveChannelMap.get(name);
-                    return byName != null ? byName : liveChannelMap.get(normalize(name));
+                    if (byName != null) return byName;
+                    Channel byNormalized = liveChannelMap.get(normalize(name));
+                    return byNormalized != null ? byNormalized : findByPrefix(name, liveChannelMap);
                 })
                 .filter(channel -> channel != null)
                 .findFirst().orElse(null);
+    }
+
+    private static Channel findByPrefix(String xmlChannelId, Map<String, Channel> map) {
+        String want = normalize(xmlChannelId);
+        if (want.isEmpty()) return null;
+        Channel best = null;
+        int bestLength = -1;
+        for (Map.Entry<String, Channel> entry : map.entrySet()) {
+            String key = entry.getKey();
+            if (key.isEmpty()) continue;
+            String shorter;
+            String longer;
+            if (want.startsWith(key)) {
+                shorter = key;
+                longer = want;
+            } else if (key.startsWith(want)) {
+                shorter = want;
+                longer = key;
+            } else {
+                continue;
+            }
+            // 数字边界：CCTV1 不能匹配 CCTV10
+            if (longer.length() > shorter.length() && Character.isDigit(longer.charAt(shorter.length()))) continue;
+            if (key.length() > bestLength) {
+                bestLength = key.length();
+                best = entry.getValue();
+            }
+        }
+        return best;
     }
 
     private static void bindResultsToLive(Live live, ProgrammeResult result) {

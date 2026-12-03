@@ -121,7 +121,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         return url.contains("pltv") || url.contains("tvod")
     }
 
-    /** 回放地址：PLTV → tvod，追加 playseek=开始-结束（yyyyMMddHHmmss）。 */
+    /** 回放地址：路径里的 /PLTV/ → /TVOD/（大写，主流实现一致），追加 playseek。 */
     private fun buildReplayUrl(channel: Channel, data: com.onefilm.android.tv.bean.EpgData): String? {
         if (!supportsReplay(channel)) return null
         if (data.startTime <= 0L || data.endTime <= data.startTime) return null
@@ -129,7 +129,10 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         val seek = "playseek=" +
             format.format(java.util.Date(data.startTime)) + "-" +
             format.format(java.util.Date(data.endTime))
-        val url = channel.current.replace("PLTV", "tvod").replace("pltv", "tvod")
+        val url = channel.current.replaceFirst(
+            Regex("/pltv/", RegexOption.IGNORE_CASE),
+            "/TVOD/",
+        )
         return if (url.contains("?")) "$url&$seek" else "$url?$seek"
     }
 
@@ -165,7 +168,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 channel.catchup = com.onefilm.android.tv.bean.Catchup.create().apply {
                     type = "append"
                     regex = "/PLTV/"
-                    replace = "/PLTV/,/tvod/"
+                    replace = "/PLTV/,/TVOD/"
                     source = "?playseek=\${(b)yyyyMMddHHmmss}-\${(e)yyyyMMddHHmmss}"
                 }
                 replayTitle.value = data.title

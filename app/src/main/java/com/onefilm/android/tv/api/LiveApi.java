@@ -63,7 +63,14 @@ public class LiveApi {
     @NonNull
     public static Result getUrl(@NonNull Channel item, @NonNull EpgData data) throws Exception {
         Result result = getUrl(item);
-        result.setUrl(item.getCatchup().format(result.getRealUrl(), data));
+        // catchup 必须基于“原始频道地址”拼装：realUrl 可能已被代理/请求头改写，
+        // 在改写后的地址上追加 playseek 会被代理忽略，表现为“点回放还是直播”。
+        String original = result.getUrl().v();
+        String replay = item.getCatchup().format(original, data);
+        if (!replay.equals(original)) {
+            result.setUrl(replay);
+            result.setUrl(Source.get().fetch(result));
+        }
         if (item.isRtsp()) result.getHeader().put("rtsp_range", data.getRange());
         return result;
     }
