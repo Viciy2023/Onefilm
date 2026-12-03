@@ -28,21 +28,21 @@
 
         <activity
             android:name=".ui.activity.EntryActivity"
-            android:exported="false"
+            android:exported="true"
             android:screenOrientation="sensorLandscape"
-            android:theme="@style/Theme.Splash" />
-
-        <!-- 启动直接进 Compose 主界面：外壳（侧栏/品牌行/分类栏）先渲染，加载占位只在内容区 -->
-        <activity
-            android:name="com.onefilm.android.tv.compose.host.ComposeMainActivity"
-            android:screenOrientation="sensorLandscape"
-            android:theme="@style/Theme.ComposeMain">
+            android:theme="@style/Theme.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- DIAG: 临时改回原生启动页入口，用于测量原生首帧时间 -->
+        <activity
+            android:name="com.onefilm.android.tv.compose.host.ComposeMainActivity"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.ComposeMain" />
 
 
         <activity

@@ -240,11 +240,9 @@ class ComposeMainActivity : ComponentActivity() {
             recreate()
         }
         handleExternalIntent(intent)
-        val isTv = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-            (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
-            Configuration.UI_MODE_TYPE_TELEVISION ||
-            !packageName.endsWith(".mobile")
-        if (isTv) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        // TV/LITE 只会启动本 Activity，方向由清单固定为 sensorLandscape；
+        // 手机端走 MobileComposeActivity（清单 portrait），这里不再做设备类型/方向判断。
+        val isTv = !packageName.endsWith(".mobile")
         val dataSource = ComposeDependencies.homeDataSource
         val detailDataSource = ComposeDependencies.detailDataSource
         val categoryDataSource = ComposeDependencies.categoryDataSource
