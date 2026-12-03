@@ -50,6 +50,7 @@
     <string name="live_back_exit_app">Exit app</string>
     <string name="live_back_to_vod">Back to VOD</string>
     <string name="live_start_fail_title">Cannot start Live</string>
+    <string name="live_error_title">Live message</string>
     <string name="live_start_fail_no_config">No live source configured</string>
     <string name="settings_screen">Screen</string>
     <string name="settings_playback">Playback</string>
@@ -97,6 +98,7 @@
     <string name="settings_adblock">Ad blocking</string>
     <string name="settings_adblock_desc">Remove pre-roll ads from HLS streams</string>
     <string name="ad_filter_success_tip">ONEFILM: Ads were skipped for this video. Enjoy!</string>
+    <string name="app_tip_prefix">ONEFILM: </string>
     <string name="settings_player_engine">Player engine</string>
     <string name="settings_preload_next">Preload next episode</string>
     <string name="settings_preload_threads">Preload threads</string>

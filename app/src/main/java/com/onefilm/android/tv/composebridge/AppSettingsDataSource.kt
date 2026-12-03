@@ -501,6 +501,8 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         if (name.isNotBlank()) config.setName(name)
         val callback = object : Callback() {
             override fun success() {
+                // 用户重新保存点播/直播接口：恢复「自动补齐直播线路」
+                if (type == 0 || type == 1) Config.setLiveImportDisabled(false)
                 config.update()
                 if (type == 0) {
                     // 换接口后必须丢掉首页与它的分类，否则会停留在上一份接口的分类上。
@@ -599,6 +601,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
             else -> WallConfig.getUrl()
         }.orEmpty()
         Config.delete(url, type)
+        if (type == 1 && Config.getAll(1).isEmpty()) Config.setLiveImportDisabled(true)
         if (activeUrl == url || Config.getAll(type).isEmpty()) clearActiveConfig(type)
     }
 

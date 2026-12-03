@@ -50,6 +50,7 @@
     <string name="live_back_exit_app">退出應用</string>
     <string name="live_back_to_vod">返回隨選</string>
     <string name="live_start_fail_title">無法啟動直播</string>
+    <string name="live_error_title">直播提示</string>
     <string name="live_start_fail_no_config">未設定直播介面</string>
     <string name="settings_screen">螢幕</string>
     <string name="settings_playback">播放</string>
@@ -97,6 +98,7 @@
     <string name="settings_adblock">廣告過濾</string>
     <string name="settings_adblock_desc">播放時自動跳過 m3u8 貼片廣告</string>
     <string name="ad_filter_success_tip">ONEFILM提示您：本片廣告過濾成功，祝您觀影愉快！</string>
+    <string name="app_tip_prefix">ONEFILM 提示您：</string>
     <string name="settings_player_engine">播放引擎</string>
     <string name="settings_preload_next">預載下一集</string>
     <string name="settings_preload_threads">預載執行緒</string>

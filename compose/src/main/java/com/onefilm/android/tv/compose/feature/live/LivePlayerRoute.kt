@@ -121,6 +121,7 @@ fun LivePlayerRoute(
     /** 启动即直播失败原因；非空时显示提示，确认后回退点播。 */
     startupError: String? = null,
     onStartupErrorConfirm: () -> Unit = {},
+    onStartupErrorDismiss: () -> Unit = {},
     onExitApp: () -> Unit = {},
     onBackToVod: () -> Unit = {},
     /** 线路面板数据。 */
@@ -340,17 +341,6 @@ fun LivePlayerRoute(
                     .graphicsLayer { alpha = splashAlpha },
             )
         }
-        if (!error.isNullOrBlank()) {
-            Text(
-                text = error,
-                color = Color.White,
-                fontSize = 16.sp,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .background(Color.Black.copy(alpha = 0.6f))
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
         if (!replayTitle.isNullOrBlank()) {
             Text(
                 text = stringResource(R.string.live_replay_now, replayTitle),
@@ -403,7 +393,8 @@ fun LivePlayerRoute(
         if (startupError != null) {
             LiveStartupErrorDialog(
                 message = startupError,
-                onConfirm = onStartupErrorConfirm,
+                onBackToVod = onStartupErrorConfirm,
+                onCancel = onStartupErrorDismiss,
             )
         }
     }

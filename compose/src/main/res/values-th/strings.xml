@@ -50,6 +50,7 @@
     <string name="live_back_exit_app">ออกจากแอป</string>
     <string name="live_back_to_vod">กลับไป VOD</string>
     <string name="live_start_fail_title">ไม่สามารถเริ่มถ่ายทอดสด</string>
+    <string name="live_error_title">แจ้งเตือนไลฟ์</string>
     <string name="live_start_fail_no_config">ยังไม่ได้ตั้งค่าแหล่งถ่ายทอดสด</string>
     <string name="settings_screen">หน้าจอ</string>
     <string name="settings_playback">การเล่น</string>
@@ -97,6 +98,7 @@
     <string name="settings_adblock">บล็อกโฆษณา</string>
     <string name="settings_adblock_desc">ข้ามโฆษณาในสตรีม HLS อัตโนมัติเมื่อเล่น</string>
     <string name="ad_filter_success_tip">ONEFILM แจ้งเตือน: ข้ามโฆษณาในเรื่องนี้แล้ว ขอให้รับชมอย่างมีความสุข!</string>
+    <string name="app_tip_prefix">ONEFILM แจ้ง: </string>
     <string name="settings_player_engine">เอนจินเล่น</string>
     <string name="settings_preload_next">โหลดตอนถัดไปล่วงหน้า</string>
     <string name="settings_preload_threads">เธรดโหลดล่วงหน้า</string>

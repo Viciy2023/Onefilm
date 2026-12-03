@@ -38,6 +38,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.onefilm.android.tv.compose.design.component.AppDialogAction
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.compose.ui.res.stringResource
 import com.onefilm.android.tv.compose.R
@@ -137,6 +147,7 @@ fun LiveBackDialog(
     onCancel: () -> Unit,
 ) {
     val cancelFocus = remember { FocusRequester() }
+    val backFocus = remember { FocusRequester() }
     Dialog(
         onDismissRequest = onCancel,
         properties = DialogProperties(
@@ -159,7 +170,7 @@ fun LiveBackDialog(
                     1.dp,
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
                 ),
-                modifier = Modifier.widthIn(min = 420.dp, max = 560.dp),
+                modifier = Modifier.widthIn(min = 380.dp, max = 480.dp),
             ) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
                     Text(
@@ -182,24 +193,26 @@ fun LiveBackDialog(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        DialogAction(
+                            label = stringResource(R.string.live_back_to_vod),
+                            focusRequester = if (startupLive) backFocus else null,
+                            modifier = Modifier.weight(1f),
+                            onClick = onBackToVod,
+                        )
                         if (startupLive) {
                             DialogAction(
                                 label = stringResource(R.string.live_back_exit_app),
                                 modifier = Modifier.weight(1f),
                                 onClick = onExitApp,
                             )
+                        } else {
+                            DialogAction(
+                                label = stringResource(R.string.settings_cancel),
+                                focusRequester = cancelFocus,
+                                modifier = Modifier.weight(1f),
+                                onClick = onCancel,
+                            )
                         }
-                        DialogAction(
-                            label = stringResource(R.string.live_back_to_vod),
-                            modifier = Modifier.weight(1f),
-                            onClick = onBackToVod,
-                        )
-                        DialogAction(
-                            label = stringResource(R.string.settings_cancel),
-                            focusRequester = cancelFocus,
-                            modifier = Modifier.weight(1f),
-                            onClick = onCancel,
-                        )
                     }
                 }
             }
@@ -207,19 +220,21 @@ fun LiveBackDialog(
     }
     LaunchedEffect(Unit) {
         delay(60)
-        runCatching { cancelFocus.requestFocus() }
+        // 冷启动默认焦点在「返回点播」，避免误按退出；从点播进入默认在「取消」
+        runCatching { (if (startupLive) backFocus else cancelFocus).requestFocus() }
     }
 }
 
-/** 启动即直播失败：显示具体原因，确认后进入点播主界面。 */
+/** 启动即直播失败：显示具体原因，按钮为「取消 / 返回点播」，样式与退出弹窗一致。 */
 @Composable
 fun LiveStartupErrorDialog(
     message: String,
-    onConfirm: () -> Unit,
+    onBackToVod: () -> Unit,
+    onCancel: () -> Unit,
 ) {
-    val confirmFocus = remember { FocusRequester() }
+    val cancelFocus = remember { FocusRequester() }
     Dialog(
-        onDismissRequest = {},
+        onDismissRequest = onCancel,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             dismissOnClickOutside = false,
@@ -242,7 +257,7 @@ fun LiveStartupErrorDialog(
             ) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
                     Text(
-                        text = stringResource(R.string.live_start_fail_title),
+                        text = stringResource(R.string.live_error_title),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -251,7 +266,7 @@ fun LiveStartupErrorDialog(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = message,
+                        text = stringResource(R.string.app_tip_prefix) + message,
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -259,12 +274,18 @@ fun LiveStartupErrorDialog(
                     Spacer(Modifier.height(16.dp))
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         DialogAction(
-                            label = stringResource(R.string.settings_got_it),
-                            focusRequester = confirmFocus,
-                            onClick = onConfirm,
+                            label = stringResource(R.string.settings_cancel),
+                            focusRequester = cancelFocus,
+                            modifier = Modifier.weight(1f),
+                            onClick = onCancel,
+                        )
+                        DialogAction(
+                            label = stringResource(R.string.live_back_to_vod),
+                            modifier = Modifier.weight(1f),
+                            onClick = onBackToVod,
                         )
                     }
                 }
@@ -273,7 +294,7 @@ fun LiveStartupErrorDialog(
     }
     LaunchedEffect(Unit) {
         delay(60)
-        runCatching { confirmFocus.requestFocus() }
+        runCatching { cancelFocus.requestFocus() }
     }
 }
 
@@ -365,6 +386,9 @@ fun UpdatePromptDialog(
     val cancelFocus = remember { FocusRequester() }
     val confirmFocus = remember { FocusRequester() }
     val autoStarted = remember { mutableStateOf(false) }
+    val notesFocus = remember { FocusRequester() }
+    val notesScroll = rememberScrollState()
+    val notesScope = rememberCoroutineScope()
     val downloading = progress >= 0
     Dialog(
         onDismissRequest = { if (!force && !downloading) onDismiss() },
@@ -414,7 +438,25 @@ fun UpdatePromptDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .heightIn(max = 170.dp)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(notesScroll)
+                            .focusRequester(notesFocus)
+                            .focusable()
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (event.key) {
+                                    Key.DirectionUp -> {
+                                        notesScope.launch { notesScroll.scrollBy(-70f) }
+                                        true
+                                    }
+
+                                    Key.DirectionDown -> {
+                                        notesScope.launch { notesScroll.scrollBy(70f) }
+                                        true
+                                    }
+
+                                    else -> false
+                                }
+                            },
                     )
                     if (downloading) {
                         Spacer(Modifier.height(12.dp))

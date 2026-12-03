@@ -121,9 +121,20 @@ public class Config {
         return one(2);
     }
 
+    /** 用户清空全部直播线路后置为 true：启动时不再从点播接口的 lives 自动补齐。 */
+    private static final String LIVE_IMPORT_DISABLED = "live_import_disabled";
+
+    public static boolean isLiveImportDisabled() {
+        return Prefers.getBoolean(LIVE_IMPORT_DISABLED, false);
+    }
+
+    public static void setLiveImportDisabled(boolean disabled) {
+        Prefers.put(LIVE_IMPORT_DISABLED, disabled);
+    }
     private static Config one(int type) {
         Config item = AppDatabase.get().getConfigDao().findOne(type);
         if (item != null && !item.isEmpty()) return item;
+        if (type == 1 && isLiveImportDisabled()) return create(type);
         Config restored = restoreFromPrefers(type);
         return restored != null ? restored : create(type);
     }

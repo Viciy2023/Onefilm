@@ -299,6 +299,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
                 override fun onError(message: String) {
                     errorState.value = message
+                    startupErrorState.value = message
                     loadingState.value = false
                     // 不能在播放器自己的错误回调里同步重建播放（会触发 media3 内部状态错乱），
                     // post 到主线程队列，等回调返回后再换源。
@@ -326,13 +327,9 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         viewModel.playback().observe(this) { it?.let { result -> controller.onPlaybackResult(result) } }
         viewModel.error().observe(this) { message ->
             if (!message.isNullOrBlank()) {
-                if (startupLive) {
-                    startupErrorState.value = message
-                    loadingState.value = false
-                } else {
-                    errorState.value = message
-                    loadingState.value = false
-                }
+                startupErrorState.value = message
+                errorState.value = message
+                loadingState.value = false
             }
         }
         viewModel.epg().observe(this) { epg ->
@@ -393,8 +390,9 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 startupError = startupErrorState.value,
                 onStartupErrorConfirm = {
                     startupErrorState.value = null
-                    goToVod()
+                    if (startupLive) goToVod() else finish()
                 },
+                onStartupErrorDismiss = { startupErrorState.value = null },
                 onExitApp = { finishAffinity() },
                 onBackToVod = { if (startupLive) goToVod() else finish() },
                 groups = groupItems,
@@ -505,16 +503,15 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         }
     }
 
-    /** 直播失败：启动即直播时记录原因并弹窗回退点播；普通进入仍用页面错误提示。 */
+    /** 直播失败：启动与从点播进入都弹窗提示具体原因。 */
     private fun handleLiveError(msg: String?) {
         loadingState.value = false
-        if (startupLive) {
-            startupErrorState.value = msg?.takeIf { it.isNotBlank() }
-                ?: getString(com.onefilm.android.tv.compose.R.string.live_start_fail_no_config)
-        } else {
-            errorState.value = msg
-        }
+        val reason = msg?.takeIf { it.isNotBlank() }
+            ?: getString(com.onefilm.android.tv.compose.R.string.live_start_fail_no_config)
+        startupErrorState.value = reason
+        errorState.value = reason
     }
+
     private fun loadLive() {
         loadLiveStartedAt = System.currentTimeMillis()
         android.util.Log.i("LiveUrl", "loadLive start")
@@ -640,6 +637,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
     override fun resetPlaybackForError(msg: String) {
         errorState.value = msg
+        startupErrorState.value = msg
         loadingState.value = false
     }
 
