@@ -256,6 +256,7 @@ fun LivePlayerRoute(
             },
             initiallyShowControls = false,
             hideControls = browseVisible,
+            extraOverlayOpen = linePanelVisible,
             modifier = Modifier.fillMaxSize(),
         )
         if (browseVisible) {

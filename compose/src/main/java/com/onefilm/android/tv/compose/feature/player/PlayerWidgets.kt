@@ -226,6 +226,9 @@ internal fun MenuRow(
     onFullscreen: () -> Unit,
     fullscreenFocusRequester: FocusRequester? = null,
     firstItemFocusRequester: FocusRequester? = null,
+    /** 每个菜单项独立的焦点请求器，用于关闭面板后回到原来那一项。 */
+    itemFocusRequesters: List<FocusRequester>? = null,
+    onItemFocused: ((Int) -> Unit)? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
@@ -286,7 +289,13 @@ internal fun MenuRow(
                 } else {
                     null
                 }
-                MenuText(entry, widths[index], requester)
+                MenuText(
+                    entry = entry,
+                    width = widths[index],
+                    focusRequester = requester,
+                    extraFocusRequester = itemFocusRequesters?.getOrNull(index),
+                    onFocused = { onItemFocused?.invoke(index) },
+                )
             }
             if (hasOverflow) {
                 MenuText(
@@ -294,6 +303,8 @@ internal fun MenuRow(
                         onMore(entries.drop(latestVisible.value.coerceIn(0, entries.size)))
                     },
                     moreWidth,
+                    focusRequester = itemFocusRequesters?.getOrNull(entries.size),
+                    onFocused = { onItemFocused?.invoke(entries.size) },
                 )
             }
             Spacer(Modifier.weight(1f))
@@ -358,13 +369,21 @@ internal fun longPressKey(enabled: Boolean, onLongClick: (() -> Unit)?): Modifie
 }
 
 @Composable
-internal fun MenuText(entry: PlayerMenuEntry, width: Dp, focusRequester: FocusRequester? = null) {
+internal fun MenuText(
+    entry: PlayerMenuEntry,
+    width: Dp,
+    focusRequester: FocusRequester? = null,
+    extraFocusRequester: FocusRequester? = null,
+    onFocused: (() -> Unit)? = null,
+) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .then(if (extraFocusRequester != null) Modifier.focusRequester(extraFocusRequester) else Modifier)
+            .onFocusChanged { if (it.isFocused) onFocused?.invoke() }
             .then(longPressKey(entry.enabled, entry.onLongClick))
             .width(width)
             .heightIn(min = 22.dp)

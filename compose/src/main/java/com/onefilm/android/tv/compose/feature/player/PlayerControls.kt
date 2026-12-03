@@ -250,6 +250,8 @@ fun PlayerControls(
     initiallyShowControls: Boolean = true,
     /** 频道面板打开时强制隐藏控制条，避免两层叠加。 */
     hideControls: Boolean = false,
+    /** 直播页的线路面板在路由层渲染，这里传入以便共用「关闭面板后焦点回到菜单项」逻辑。 */
+    extraOverlayOpen: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val player = session.playerState.value
@@ -301,6 +303,9 @@ fun PlayerControls(
     val playFocus = remember { FocusRequester() }
     val fullscreenFocus = remember { FocusRequester() }
     val menuFirstFocus = remember { FocusRequester() }
+    // 菜单行每个条目一个 FocusRequester：面板关闭后把焦点还给「打开面板的那一项」。
+    val menuItemFocus = remember { List(24) { FocusRequester() } }
+    var lastMenuIndex by remember { mutableIntStateOf(-1) }
     val episodesFirstFocus = remember { FocusRequester() }
     val parseFirstFocus = remember { FocusRequester() }
     val qualityFirstFocus = remember { FocusRequester() }
@@ -319,9 +324,10 @@ fun PlayerControls(
     // 用上下键唤出控制栏时，焦点直接落到菜单行第一项。
     var revealToMenu by remember { mutableStateOf(false) }
     // 任一弹层打开时，底层播放器控件不再参与焦点遍历（避免焦点跑到左上/中间/右上）。
-    val overlayOpen = showEpisodes || showMore || showDlna || showParse || showQuality ||
+    val internalOverlayOpen = showEpisodes || showMore || showDlna || showParse || showQuality ||
         showTracks || showDanmakuPanel || showSubtitlePanel || showChapters ||
         showEditions || showDescription || showSpeed || showAiPanel
+    val overlayOpen = internalOverlayOpen || extraOverlayOpen
 
     val resContext = LocalContext.current
 
@@ -527,7 +533,7 @@ fun PlayerControls(
         session.isLive,
     )
 
-    LaunchedEffect(player, controlsVisible, session.isPlaying, showEpisodes, showMore, showDlna, showParse, showQuality, showTracks, showDanmakuPanel, showSubtitlePanel, showChapters, showEditions, showDescription, showSpeed) {
+    LaunchedEffect(player, controlsVisible, session.isPlaying, overlayOpen) {
         if (!controlsVisible) return@LaunchedEffect
         // 菜单打开或暂停时不自动隐藏；播放中则 10 秒无操作才隐藏。
         if (!session.isPlaying || overlayOpen) return@LaunchedEffect
@@ -544,11 +550,10 @@ fun PlayerControls(
     // 不要再在“暂停时自动显示控制栏”：seek 引起的瞬时 isPlaying=false 会把
     // 控制栏弹出来，导致隐藏态按左右键既快进又显示控制栏。用户主动暂停时，
     // 按键处理本身就会唤出控制栏。
-    // 面板打开时把焦点移进去，关闭后还给菜单行；否则遥控器焦点会留在已移除的节点上。
-    LaunchedEffect(showEpisodes, showParse, showQuality, showTracks, showDanmakuPanel, showSubtitlePanel, showChapters, showEditions, showDescription, showSpeed) {
+    // 面板打开时把焦点移进去，关闭后还给「打开面板的那一项」菜单条；否则遥控器焦点会留在已移除的节点上。
+    LaunchedEffect(overlayOpen) {
         if (!useFocus) return@LaunchedEffect
-        val open = overlayOpen
-        if (open) {
+        if (overlayOpen) {
             panelWasOpen = true
             delay(80)
             val first = when {
@@ -561,13 +566,19 @@ fun PlayerControls(
                 showDanmakuPanel -> danmakuFirstFocus
                 showQuality -> qualityFirstFocus
                 showParse -> parseFirstFocus
-                else -> episodesFirstFocus
+                showAiPanel -> aiPanelFirstFocus
+                showMore -> moreFirstFocus
+                else -> null
             }
-            runCatching { first.requestFocus() }
+            if (first != null) runCatching { first.requestFocus() }
         } else if (panelWasOpen) {
             panelWasOpen = false
             delay(80)
-            runCatching { menuFirstFocus.requestFocus() }
+            val target = menuItemFocus.getOrNull(lastMenuIndex) ?: menuFirstFocus
+            val restored = runCatching { target.requestFocus() }.isSuccess
+            if (!restored) runCatching { menuFirstFocus.requestFocus() }
+            // 面板关闭后重新开始计时，控制栏仍然由用户再按一次返回才收起。
+            lastInteractionAt = SystemClock.uptimeMillis()
         }
     }
     // 弹幕面板有根页/选项页/屏蔽词页三级，翻页后要重新把焦点放到第一项。
@@ -811,6 +822,8 @@ fun PlayerControls(
                     onFullscreen = onToggleFullscreen,
                     fullscreenFocusRequester = if (inline) fullscreenFocus else null,
                     firstItemFocusRequester = if (inline) null else menuFirstFocus,
+                    itemFocusRequesters = if (inline) null else menuItemFocus,
+                    onItemFocused = { if (!inline) lastMenuIndex = it },
                 )
             }
         }
