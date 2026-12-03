@@ -43,7 +43,7 @@ fun AppDialogAction(
     val internal = remember { FocusRequester() }
     val requester = focusRequester ?: internal
     var focused by remember { mutableStateOf(false) }
-    val highlighted = enabled && (focused || primary)
+    val highlighted = enabled && focused
     val brush = when {
         !enabled -> androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceVariant)
         highlighted -> androidx.compose.ui.graphics.Brush.horizontalGradient(

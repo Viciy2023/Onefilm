@@ -260,8 +260,6 @@ public class EpgParser {
                 hit++;
             }
         }
-        Log.i(TAG, "cache hit=" + hit + " miss=" + miss);
-        if (!missing.isEmpty()) Log.i(TAG, "cache missing: " + String.join(", ", missing));
     }
 
     private static Map<String, Channel> prepareLiveChannels(Live live) {
@@ -470,7 +468,6 @@ public class EpgParser {
                     }
                 });
         Log.i(TAG, "bindResultsToLive with-epg=" + counts[0] + " without-epg=" + counts[1]);
-        if (!missing.isEmpty()) Log.i(TAG, "epg missing: " + String.join(", ", missing));
     }
 
     private static EpgData getEpgData(Tv.Programme programme, ZoneId zoneId) {

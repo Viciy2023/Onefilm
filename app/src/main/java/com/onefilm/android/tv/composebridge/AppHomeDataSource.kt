@@ -53,10 +53,6 @@ class AppHomeDataSource : HomeDataSource {
             val cached = runCatching { DiskCache.read<HomeFeed>(cacheKey(), CACHE_TTL_MS) }.getOrNull()
             if (cached != null && HomeFeedCache.feed == null) {
                 HomeFeedCache.feed = cached
-                android.util.Log.d(
-                    "ComposeHome",
-                    "preload hit hero=${cached.hero.size} sections=${cached.sections.size}",
-                )
             }
         }.start()
     }
@@ -70,11 +66,6 @@ class AppHomeDataSource : HomeDataSource {
     override suspend fun cachedFeed(): HomeFeed? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val cached = runCatching { DiskCache.read<HomeFeed>(cacheKey(), CACHE_TTL_MS) }.getOrNull()
         HomeFeedCache.feed = cached
-        android.util.Log.d(
-            "ComposeHome",
-            if (cached != null) "cache hit hero=${cached.hero.size} sections=${cached.sections.size}"
-            else "cache miss key=${cacheKey()}",
-        )
         cached
     }
 

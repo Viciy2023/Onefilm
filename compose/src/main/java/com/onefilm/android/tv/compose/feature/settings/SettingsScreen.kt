@@ -1837,6 +1837,11 @@ fun SettingsScreen(
     }
 
     if (showClearCacheConfirm) {
+        val clearCancelFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            delay(60)
+            runCatching { clearCancelFocus.requestFocus() }
+        }
         SettingsDialog(
             onDismiss = { showClearCacheConfirm = false },
             width = 380.dp,
@@ -1854,7 +1859,11 @@ fun SettingsScreen(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             ) {
-                SettingsButton(text = stringResource(R.string.settings_cancel), onClick = { showClearCacheConfirm = false })
+                SettingsButton(
+                    text = stringResource(R.string.settings_cancel),
+                    onClick = { showClearCacheConfirm = false },
+                    modifier = Modifier.focusRequester(clearCancelFocus),
+                )
                 SettingsButton(
                     text = stringResource(R.string.settings_clear),
                     onClick = {
@@ -1887,6 +1896,11 @@ fun SettingsScreen(
     }
 
     configMessage?.let { message ->
+        val messageFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            delay(60)
+            runCatching { messageFocus.requestFocus() }
+        }
         SettingsDialog(
             onDismiss = {
                 configMessage = null
@@ -1915,6 +1929,7 @@ fun SettingsScreen(
                         configMessage = null
                         restoreConfigRowFocus(messageType)
                     },
+                    modifier = Modifier.focusRequester(messageFocus),
                 )
             }
         }
@@ -2432,8 +2447,9 @@ private fun SettingsButton(
     onClick: () -> Unit,
     primary: Boolean = false,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
-    TvTagButton(text = text, enabled = enabled, onClick = onClick)
+    TvTagButton(text = text, modifier = modifier, enabled = enabled, onClick = onClick)
 }
 
 @Composable
