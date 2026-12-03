@@ -1682,15 +1682,15 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
-                InfoRowFull(stringResource(R.string.settings_official_site), "https://film.onetv.de5.net/")
-            }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
                 InfoRow(
                     stringResource(R.string.settings_latest_version),
                     latestVersion?.takeIf { it.isNotBlank() } ?: "—",
                 )
+            }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+            SettingsPanelRow {
+                InfoRowFull(stringResource(R.string.settings_official_site), "https://film.onetv.de5.net/")
             }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
