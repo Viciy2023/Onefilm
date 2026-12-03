@@ -3,6 +3,17 @@ package com.onefilm.android.tv.compose.feature.live
 import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -10,9 +21,12 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -36,6 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -48,6 +64,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import com.onefilm.android.tv.compose.feature.player.FlatTile
+import com.onefilm.android.tv.compose.feature.player.PanelScrim
 import com.onefilm.android.tv.compose.feature.player.PlayerChromeHost
 import com.onefilm.android.tv.compose.feature.player.PlayerControls
 import com.onefilm.android.tv.compose.feature.player.PlayerUiSession
@@ -117,6 +135,13 @@ fun LivePlayerRoute(
     }
     var epgVisible by remember { mutableStateOf(false) }
     var linePanelVisible by remember { mutableStateOf(false) }
+    val lineFirstFocus = remember { FocusRequester() }
+    LaunchedEffect(linePanelVisible) {
+        if (linePanelVisible) {
+            delay(80)
+            runCatching { lineFirstFocus.requestFocus() }
+        }
+    }
     // 面板打开且当前频道有节目单时自动展开第三列（用户仍可手动收起）
     LaunchedEffect(browseVisible, epg) {
         if (browseVisible && epg.isNotEmpty()) epgVisible = true
@@ -326,21 +351,25 @@ fun LivePlayerRoute(
             )
         }
         if (linePanelVisible) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .pointerInput(Unit) { detectTapGestures { linePanelVisible = false } },
-                contentAlignment = Alignment.Center,
-            ) {
-                LiveLinePanel(
-                    lines = lines,
-                    currentIndex = lineIndex,
-                    onSelect = {
-                        onSelectLine(it)
-                        linePanelVisible = false
-                    },
-                )
+            PanelScrim(onDismiss = { linePanelVisible = false }) {
+                val lineListState = rememberLazyListState()
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                    state = lineListState,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(lines) { index, line ->
+                        LiveLineRow(
+                            line = line,
+                            current = index == lineIndex,
+                            focusRequester = if (index == 0) lineFirstFocus else null,
+                            onClick = {
+                                onSelectLine(index)
+                                linePanelVisible = false
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -380,5 +409,73 @@ private fun HintOsd(label: String, value: String) {
             Text(text = label, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
             Text(text = value, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
+    }
+}
+
+/** 与「线路导航」LineRow 同一套视觉：26dp 高、8dp 圆角、主题色描边。 */
+@Composable
+private fun LiveLineRow(
+    line: LiveLineItem,
+    current: Boolean,
+    focusRequester: FocusRequester?,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val shape = RoundedCornerShape(8.dp)
+    val background = when {
+        current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+        focused -> MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    }
+    val borderColor = when {
+        focused -> MaterialTheme.colorScheme.primary
+        current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(26.dp)
+            .clip(shape)
+            .background(background)
+            .border(width = if (focused) 2.dp else 1.dp, color = borderColor, shape = shape)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .bringIntoViewRequester(bringIntoView)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) scope.launch { bringIntoView.bringIntoView() }
+            }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "第${line.number}条线路",
+            fontSize = 13.sp,
+            fontWeight = if (current) FontWeight.SemiBold else FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = if (line.replay) "支持回放" else "不支持回放",
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = if (line.ipv6) "IPV6" else "IPV4",
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+        Text(
+            text = line.delayMs?.let { "${it}ms" } ?: "—",
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp).width(50.dp),
+        )
     }
 }

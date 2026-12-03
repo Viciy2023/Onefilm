@@ -222,13 +222,22 @@ public class EpgParser {
         ZoneId zoneId = live.getZoneId();
         int hit = 0;
         int miss = 0;
+        List<String> missing = new ArrayList<>();
         for (Group group : live.getGroups()) {
             if (group.getChannel() == null) continue;
             for (Channel channel : group.getChannel()) {
                 String key = epgKey(channel);
                 CacheChannel cached = map.get(key);
                 if (cached == null || cached.days == null || cached.days.length == 0) {
+                    // 旧缓存可能只有「CCTV2财经」这类 XML 键，用前缀兜底命中
+                    cached = findCacheByPrefix(key, map);
+                }
+                if (cached == null || cached.days == null || cached.days.length == 0) {
                     miss++;
+                    if (missing.size() < 20
+                            && (channel.getName().contains("超清") || channel.getName().contains("高清"))) {
+                        missing.add(channel.getName() + "→" + key);
+                    }
                     continue;
                 }
                 List<Epg> list = new ArrayList<>();
@@ -252,6 +261,7 @@ public class EpgParser {
             }
         }
         Log.i(TAG, "cache hit=" + hit + " miss=" + miss);
+        if (!missing.isEmpty()) Log.i(TAG, "cache missing: " + String.join(", ", missing));
     }
 
     private static Map<String, Channel> prepareLiveChannels(Live live) {
@@ -380,8 +390,34 @@ public class EpgParser {
                 .findFirst().orElse(null);
     }
 
-    private static Channel findByPrefix(String xmlChannelId, Map<String, Channel> map) {
-        String want = normalize(xmlChannelId);
+    private static CacheChannel findCacheByPrefix(String key, Map<String, CacheChannel> map) {
+        if (key == null || key.isEmpty()) return null;
+        CacheChannel best = null;
+        int bestLength = -1;
+        for (Map.Entry<String, CacheChannel> entry : map.entrySet()) {
+            String candidate = entry.getKey();
+            if (candidate == null || candidate.isEmpty()) continue;
+            String shorter;
+            String longer;
+            if (key.startsWith(candidate)) {
+                shorter = candidate;
+                longer = key;
+            } else if (candidate.startsWith(key)) {
+                shorter = key;
+                longer = candidate;
+            } else {
+                continue;
+            }
+            if (longer.length() > shorter.length() && Character.isDigit(longer.charAt(shorter.length()))) continue;
+            if (candidate.length() > bestLength) {
+                bestLength = candidate.length();
+                best = entry.getValue();
+            }
+        }
+        return best;
+    }
+
+    private static Channel findByPrefix(String xmlChannelId, Map<String, Channel> map) {        String want = normalize(xmlChannelId);
         if (want.isEmpty()) return null;
         Channel best = null;
         int bestLength = -1;
