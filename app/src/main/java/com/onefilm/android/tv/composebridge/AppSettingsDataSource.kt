@@ -24,6 +24,7 @@ import com.onefilm.android.tv.compose.bridge.HomeFeedCache
 import com.onefilm.android.tv.compose.bridge.DetailCache
 import com.onefilm.android.tv.compose.bridge.ConfigLine
 import com.onefilm.android.tv.compose.bridge.DanmakuProbeResult
+import com.onefilm.android.tv.compose.bridge.EpgEntry
 import com.github.catvod.net.OkHttp
 import okhttp3.FormBody
 import okhttp3.Request
@@ -43,6 +44,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val EPG_KEY = "live_epg_url"
+private const val EPG_NAME_KEY = "live_epg_name"
+private const val EPG_SAVED_KEY = "live_epg_saved"
 
 class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
@@ -67,6 +70,80 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun setEpgUrl(url: String) {
         com.github.catvod.utils.Prefers.put(EPG_KEY, url.trim())
+    }
+
+    override fun setEpgName(name: String) {
+        com.github.catvod.utils.Prefers.put(EPG_NAME_KEY, name.trim())
+    }
+
+    /** 已保存的 EPG 列表（name to url），存成 JSON 数组。 */
+    private fun epgEntries(): MutableList<Pair<String, String>> {
+        val raw = com.github.catvod.utils.Prefers.getString(EPG_SAVED_KEY, "")
+        val list = mutableListOf<Pair<String, String>>()
+        if (raw.isBlank()) return list
+        runCatching {
+            val arr = org.json.JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val url = obj.optString("url").trim()
+                if (url.isEmpty()) continue
+                list.add(obj.optString("name").trim() to url)
+            }
+        }
+        return list
+    }
+
+    private fun saveEpgEntries(list: List<Pair<String, String>>) {
+        val arr = org.json.JSONArray()
+        list.forEach { (name, url) ->
+            arr.put(org.json.JSONObject().put("name", name).put("url", url))
+        }
+        com.github.catvod.utils.Prefers.put(EPG_SAVED_KEY, arr.toString())
+    }
+
+    override fun saveEpg(name: String, url: String) {
+        val target = url.trim()
+        if (target.isEmpty()) return
+        val n = name.trim()
+        val list = epgEntries()
+        // 首次升级或旧版只存了当前地址：先把旧接口补进列表，保存新接口后它会显示「删除」
+        val prevUrl = com.github.catvod.utils.Prefers.getString(EPG_KEY, "").trim()
+        val prevName = com.github.catvod.utils.Prefers.getString(EPG_NAME_KEY, "").trim()
+        if (prevUrl.isNotEmpty() && prevUrl != target && list.none { it.second == prevUrl }) {
+            list.add(0, prevName to prevUrl)
+        }
+        val index = list.indexOfFirst { it.second == target }
+        if (index >= 0) list[index] = n to target else list.add(n to target)
+        saveEpgEntries(list)
+        setEpgName(n)
+        setEpgUrl(target)
+    }
+
+    override fun selectEpg(url: String) {
+        val target = url.trim()
+        if (target.isEmpty()) return
+        val entry = epgEntries().firstOrNull { it.second == target } ?: return
+        setEpgName(entry.first)
+        setEpgUrl(entry.second)
+    }
+
+    override fun deleteEpg(url: String) {
+        val target = url.trim()
+        if (target.isEmpty()) return
+        val list = epgEntries()
+        val removed = list.removeAll { it.second == target }
+        if (removed) saveEpgEntries(list)
+        // 删的是当前项：有其它已保存接口就自动切过去，否则回到「跟随直播接口」
+        if (target == com.github.catvod.utils.Prefers.getString(EPG_KEY, "")) {
+            val next = list.firstOrNull()
+            if (next != null) {
+                setEpgName(next.first)
+                setEpgUrl(next.second)
+            } else {
+                setEpgName("")
+                setEpgUrl("")
+            }
+        }
     }
 
     override suspend fun probeEpg(url: String): DanmakuProbeResult = withContext(Dispatchers.IO) {
@@ -158,6 +235,16 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         liveConfigUrl = LiveConfig.getUrl().orEmpty(),
         wallConfigUrl = WallConfig.getUrl().orEmpty(),
         epgUrl = com.github.catvod.utils.Prefers.getString(EPG_KEY, ""),
+        epgName = com.github.catvod.utils.Prefers.getString(EPG_NAME_KEY, ""),
+        epgSaved = run {
+            val current = com.github.catvod.utils.Prefers.getString(EPG_KEY, "").trim()
+            val saved = epgEntries().map { EpgEntry(it.first, it.second, it.second == current) }
+            if (current.isNotEmpty() && saved.none { it.current }) {
+                listOf(EpgEntry(com.github.catvod.utils.Prefers.getString(EPG_NAME_KEY, ""), current, true)) + saved
+            } else {
+                saved
+            }
+        },
         incognito = Setting.isIncognito(),
         aiSubtitleEnabled = com.github.catvod.utils.Prefers.getBoolean("ai_subtitle_enabled", false),
         dohLabel = runCatching { Doh.objectFrom(Setting.getDoh()).getName() }.getOrNull().orEmpty(),

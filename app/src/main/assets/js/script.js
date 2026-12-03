@@ -19,25 +19,35 @@ function push() {
     doAction('push', { url: $('#push_url').val() });
 }
 
-function setting() {
-    doAction('setting', { text: $('#setting_text').val(), name: $('#setting_name').val() });
+// 接口推送：一次可推多个字段，统一给出成功/失败提示
+function pushSettings(pairs) {
+    const reqs = pairs.map(function (pair) {
+        return $.post('/action', { do: 'setting', name: pair[0], text: pair[1] });
+    });
+    $.when.apply($, reqs)
+        .done(function () { warnToast(t('push.ok')); })
+        .fail(function () { warnToast(t('push.fail')); });
 }
 
-// EPG 接口：name=epg_url，留空表示跟随直播接口
-function pushEpg() {
-    doAction('setting', { name: 'epg_url', text: $('#epg_url').val() });
+function setting() {
+    pushSettings([[$('#setting_name').val(), $('#setting_text').val()]]);
 }
+
 
 // AI 字幕翻译：MTranServer / 大模型。服务端按 name 分发（见 SettingsScreen 的 ServerEventBridge 处理）。
 function pushAiMtran() {
-    doAction('setting', { name: 'mtran_url', text: $('#ai_mtran_url').val() });
-    doAction('setting', { name: 'mtran_key', text: $('#ai_mtran_key').val() });
+    pushSettings([
+        ['mtran_url', $('#ai_mtran_url').val()],
+        ['mtran_key', $('#ai_mtran_key').val()]
+    ]);
 }
 
 function pushAiLlm() {
-    doAction('setting', { name: 'llm_url', text: $('#ai_llm_url').val() });
-    doAction('setting', { name: 'llm_key', text: $('#ai_llm_key').val() });
-    doAction('setting', { name: 'llm_model', text: $('#ai_llm_model').val() });
+    pushSettings([
+        ['llm_url', $('#ai_llm_url').val()],
+        ['llm_key', $('#ai_llm_key').val()],
+        ['llm_model', $('#ai_llm_model').val()]
+    ]);
 }
 
 function sendDanmaku() {

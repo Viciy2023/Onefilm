@@ -507,6 +507,8 @@
     <string name="live_splash_loading">กำลังเริ่มต้นทีวีสด โปรดรอสักครู่</string>
     <string name="settings_official_site">เว็บไซต์ทางการ</string>
     <string name="settings_epg_url">แหล่ง EPG</string>
+    <string name="settings_epg_name">ชื่อ EPG</string>
+    <string name="settings_push_received">ได้รับข้อมูลแล้ว: %1$s</string>
     <string name="settings_epg_follow">ตามแหล่งทีวีสด</string>
     <string name="settings_epg_hint">เว้นว่างเพื่อใช้ EPG จากแหล่งทีวีสด (x-tvg-url) หากกรอกจะใช้ที่อยู่นี้ก่อน รองรับ .xml / .xml.gz</string>
     <string name="settings_epg_probe_ok">ที่อยู่ EPG ใช้งานได้</string>

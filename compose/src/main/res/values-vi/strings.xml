@@ -507,6 +507,8 @@
     <string name="live_splash_loading">Đang khởi động truyền hình trực tiếp, vui lòng đợi…</string>
     <string name="settings_official_site">Trang web chính thức</string>
     <string name="settings_epg_url">Nguồn EPG</string>
+    <string name="settings_epg_name">Tên EPG</string>
+    <string name="settings_push_received">Đã nhận: %1$s</string>
     <string name="settings_epg_follow">Theo nguồn trực tiếp</string>
     <string name="settings_epg_hint">Để trống để dùng EPG của nguồn trực tiếp (x-tvg-url). Khi có giá trị sẽ ưu tiên địa chỉ này. Hỗ trợ .xml / .xml.gz</string>
     <string name="settings_epg_probe_ok">Địa chỉ EPG dùng được</string>

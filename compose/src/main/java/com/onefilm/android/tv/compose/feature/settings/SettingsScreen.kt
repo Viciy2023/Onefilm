@@ -90,6 +90,7 @@ import com.onefilm.android.tv.compose.bridge.SettingsDataSource
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.bridge.SettingsSnapshot
 import com.onefilm.android.tv.compose.bridge.ConfigLine
+import com.onefilm.android.tv.compose.bridge.EpgEntry
 import com.onefilm.android.tv.compose.design.component.TvTagButton
 import com.onefilm.android.tv.compose.design.component.PanTextField
 import com.onefilm.android.tv.compose.bridge.ServerEventBridge
@@ -131,6 +132,7 @@ fun SettingsScreen(
     var reloadingDanmaku by remember { mutableStateOf(false) }
     var reloadingEpg by remember { mutableStateOf(false) }
     var epgDraft by remember { mutableStateOf("") }
+    var epgNameDraft by remember { mutableStateOf("") }
     var panelPage by remember { mutableStateOf(0) }
     var uaDraft by remember { mutableStateOf("") }
     /** 进入 UA 编辑页时记录的列表下标，返回时用它把该行滚回可视区域。 */
@@ -303,9 +305,10 @@ fun SettingsScreen(
                     dataSource.setDanmakuApi(text)
                     snapshot = dataSource.load()
                 }
-                // EPG 地址：扫码推送（见 assets/index.html 的「接口配置」区）
+                // EPG 地址：旧版网页直接推送（兼容 name=epg_url），同时同步编辑页草稿
                 pushed.name == "epg_url" || pushed.name == "epg" -> {
                     dataSource.setEpgUrl(text)
+                    if (panelPage == 8) epgDraft = text
                     snapshot = dataSource.load()
                 }
                 // AI 翻译端点：网页扫码推送（见 assets/index.html 的「AI 翻译」区）
@@ -335,8 +338,19 @@ fun SettingsScreen(
                     editName = pushed.name
                     editUrl = pushed.text
                     configError = null
+                    // 扫「EPG 接口」二屏的二维码时，把推送值写进当前编辑页（与点播/直播一致）
+                    if (panelPage == 8) {
+                        epgNameDraft = pushed.name
+                        epgDraft = pushed.text
+                    }
                 }
             }
+            // TV 端也给出收到推送的反馈
+            android.widget.Toast.makeText(
+                resContext,
+                resContext.getString(R.string.settings_push_received, pushed.name),
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 
@@ -552,11 +566,27 @@ fun SettingsScreen(
                 },
             )
             panelPage == 8 -> EpgEditPanel(
+                name = epgNameDraft,
+                onNameChange = { epgNameDraft = it },
                 value = epgDraft,
                 onValueChange = { epgDraft = it },
+                saved = snapshot.epgSaved,
                 qrBitmap = qrBitmap,
+                onSelectSaved = { entry ->
+                    dataSource.selectEpg(entry.url)
+                    snapshot = dataSource.load()
+                    epgNameDraft = entry.name
+                    epgDraft = entry.url
+                },
+                onDeleteSaved = { entry ->
+                    dataSource.deleteEpg(entry.url)
+                    val next = dataSource.load()
+                    snapshot = next
+                    epgNameDraft = next.epgName
+                    epgDraft = next.epgUrl
+                },
                 onSave = {
-                    dataSource.setEpgUrl(epgDraft.trim())
+                    dataSource.saveEpg(epgNameDraft.trim(), epgDraft.trim())
                     snapshot = dataSource.load()
                     panelPage = 0
                     android.widget.Toast.makeText(
@@ -714,6 +744,7 @@ fun SettingsScreen(
                 loading = reloadingEpg,
                 initialFocus = epgRowFocus,
                 onEdit = {
+                    epgNameDraft = snapshot.epgName
                     epgDraft = snapshot.epgUrl
                     qrBitmap = dataSource.qrBitmap(dataSource.configPushUrl(), 720)
                     panelPage = 8
@@ -727,6 +758,7 @@ fun SettingsScreen(
                                 resContext.getString(R.string.settings_epg_probe_fail),
                                 android.widget.Toast.LENGTH_SHORT,
                             ).show()
+                            restoreConfigRowFocus(8)
                         } else {
                             reloadingEpg = true
                             scope.launch {
@@ -740,6 +772,8 @@ fun SettingsScreen(
                                 )
                                 val text = if (result.detail.isBlank()) base else "$base · ${result.detail}"
                                 android.widget.Toast.makeText(resContext, text, android.widget.Toast.LENGTH_SHORT).show()
+                                // Toast 之后焦点不会自动回来，显式还给 EPG 行
+                                restoreConfigRowFocus(8)
                             }
                         }
                     }
@@ -2152,6 +2186,8 @@ private fun SavedLineRow(
     url: String,
     enabled: Boolean,
     current: Boolean = false,
+    /** 当前项也提供删除按钮（EPG 只有一条时也要能清空）。 */
+    deleteOnCurrent: Boolean = false,
     onLoad: () -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
@@ -2191,7 +2227,29 @@ private fun SavedLineRow(
                 }
             }
         }
-        if (current) {
+        if (current && deleteOnCurrent && onDelete != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.width(72.dp).heightIn(min = 34.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.common_current),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                TvTagButton(
+                    text = stringResource(R.string.common_delete),
+                    modifier = Modifier.width(72.dp),
+                    enabled = enabled,
+                    onClick = { onDelete() },
+                )
+            }
+        } else if (current) {
             // 「当前」只是状态标记，不可聚焦；占位宽度与删除按钮一致，保证各行对齐。
             Box(
                 Modifier.width(72.dp).heightIn(min = 34.dp),
@@ -2216,9 +2274,14 @@ private fun SavedLineRow(
 
 @Composable
 private fun EpgEditPanel(
+    name: String,
+    onNameChange: (String) -> Unit,
     value: String,
     onValueChange: (String) -> Unit,
+    saved: List<EpgEntry>,
     qrBitmap: android.graphics.Bitmap?,
+    onSelectSaved: (EpgEntry) -> Unit,
+    onDeleteSaved: (EpgEntry) -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -2233,11 +2296,37 @@ private fun EpgEditPanel(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // 与「直播接口」二屏一致：已保存接口按使用状态显示「当前」或「删除」
+        if (saved.isNotEmpty()) {
+            Text(
+                stringResource(R.string.settings_saved_lines),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            saved.forEach { entry ->
+                SavedLineRow(
+                    name = entry.name,
+                    url = entry.url,
+                    enabled = true,
+                    current = entry.current,
+                    deleteOnCurrent = true,
+                    onLoad = { onSelectSaved(entry) },
+                    onDelete = { onDeleteSaved(entry) },
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+        }
+        ConfigTextField(
+            value = name,
+            onValueChange = onNameChange,
+            placeholder = stringResource(R.string.settings_epg_name),
+            fieldModifier = Modifier.focusRequester(fieldFocus),
+        )
         ConfigTextField(
             value = value,
             onValueChange = onValueChange,
-            placeholder = stringResource(R.string.settings_epg_url),
-            fieldModifier = Modifier.focusRequester(fieldFocus),
+            placeholder = stringResource(R.string.settings_config_url),
         )
         Text(
             stringResource(R.string.settings_epg_hint),

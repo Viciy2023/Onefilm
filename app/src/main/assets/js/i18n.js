@@ -2,6 +2,7 @@
 (function () {
   var DICT = {
     'zh-CN': {
+      'push.ok': '已推送到电视', 'push.fail': '推送失败',
       'doc.title': '影视',
       'nav.search': '搜索', 'nav.push': '推送', 'nav.danmaku': '弹幕', 'nav.settings': '设置', 'nav.local': '本地',
       'search.ph': '请输入关键字…',
@@ -12,8 +13,6 @@
       'settings.name.ph': '名称', 'settings.config.ph': '配置',
       'settings.section.api': '1、接口配置',
       'settings.section.api.note': '点播接口 / 直播接口 / 壁纸接口 / 弹幕接口 / EPG 接口的通用配置项。推送前必须先在 App 里打开对应的配置页（点播接口 / 直播接口 / 壁纸接口 / 弹幕接口 / EPG 接口）并扫码进入本页，推送才会落到该配置项。',
-      'epg.ph': 'EPG 接口地址（.xml / .xml.gz，留空跟随直播接口）',
-      'epg.push': '推送 EPG',
       'settings.section.ai': '2、AI 翻译配置',
       'ai.title': 'AI 翻译服务（AI 字幕）',
       'ai.mtran.url.ph': 'MTranServer 地址（http://ip:8989）',
@@ -31,6 +30,7 @@
       'err.createFailed': '新建失败', 'err.deleteFailed': '删除失败'
     },
     'zh-TW': {
+      'push.ok': '已推送到電視', 'push.fail': '推送失敗',
       'doc.title': '影視',
       'nav.search': '搜尋', 'nav.push': '推送', 'nav.danmaku': '彈幕', 'nav.settings': '設定', 'nav.local': '本地',
       'search.ph': '請輸入關鍵字…',
@@ -41,8 +41,6 @@
       'settings.name.ph': '名稱', 'settings.config.ph': '配置',
       'settings.section.api': '1、介面設定',
       'settings.section.api.note': '點播介面 / 直播介面 / 壁紙介面 / 彈幕介面 / EPG 介面的通用設定項。推送前必須先在 App 裡開啟對應的設定頁（點播介面 / 直播介面 / 壁紙介面 / 彈幕介面 / EPG 介面）並掃碼進入本頁，推送才會套用到該設定項。',
-      'epg.ph': 'EPG 介面位址（.xml / .xml.gz，留空跟隨直播介面）',
-      'epg.push': '推送 EPG',
       'settings.section.ai': '2、AI 翻譯設定',
       'ai.title': 'AI 翻譯服務（AI 字幕）',
       'ai.mtran.url.ph': 'MTranServer 位址（http://ip:8989）',
@@ -60,6 +58,7 @@
       'err.createFailed': '新增失敗', 'err.deleteFailed': '刪除失敗'
     },
     'en': {
+      'push.ok': 'Sent to the TV', 'push.fail': 'Push failed',
       'doc.title': 'OneFilm Remote',
       'nav.search': 'Search', 'nav.push': 'Push', 'nav.danmaku': 'Danmaku', 'nav.settings': 'Settings', 'nav.local': 'Files',
       'search.ph': 'Enter a keyword…',
@@ -70,8 +69,6 @@
       'settings.name.ph': 'Name', 'settings.config.ph': 'Config',
       'settings.section.api': '1. Interface config',
       'settings.section.api.note': 'Shared settings for VOD / live / wallpaper / danmaku / EPG interfaces. Open the matching page in the app first (VOD / live / wallpaper / danmaku / EPG), then scan the QR to open this page — the pushed value is applied to that entry.',
-      'epg.ph': 'EPG address (.xml / .xml.gz, empty = follow live source)',
-      'epg.push': 'Push EPG',
       'settings.section.ai': '2. AI translation config',
       'ai.title': 'AI translation (AI subtitles)',
       'ai.mtran.url.ph': 'MTranServer URL (http://ip:8989)',
@@ -89,6 +86,7 @@
       'err.createFailed': 'Create failed', 'err.deleteFailed': 'Delete failed'
     },
     'th': {
+      'push.ok': 'ส่งไปยังทีวีแล้ว', 'push.fail': 'ส่งไม่สำเร็จ',
       'doc.title': 'OneFilm รีโมท',
       'nav.search': 'ค้นหา', 'nav.push': 'ส่ง', 'nav.danmaku': 'แดนมากุ', 'nav.settings': 'ตั้งค่า', 'nav.local': 'ไฟล์',
       'search.ph': 'ป้อนคำค้นหา…',
@@ -99,8 +97,6 @@
       'settings.name.ph': 'ชื่อ', 'settings.config.ph': 'การตั้งค่า',
       'settings.section.api': '1. ตั้งค่าอินเทอร์เฟซ',
       'settings.section.api.note': 'การตั้งค่าร่วมของอินเทอร์เฟซ VOD / ทีวีสด / วอลเปเปอร์ / แดนมากุ / EPG ก่อนส่งต้องเปิดหน้าที่ตรงกันในแอป (VOD / ทีวีสด / วอลเปเปอร์ / แดนมากุ / EPG) แล้วสแกน QR เข้าหน้านี้ ค่าที่ส่งจึงจะถูกนำไปใช้',
-      'epg.ph': 'ที่อยู่ EPG (.xml / .xml.gz เว้นว่าง = ตามทีวีสด)',
-      'epg.push': 'ส่ง EPG',
       'settings.section.ai': '2. ตั้งค่าการแปล AI',
       'ai.title': 'บริการแปล AI (คำบรรยาย AI)',
       'ai.mtran.url.ph': 'ที่อยู่ MTranServer (http://ip:8989)',
@@ -118,6 +114,7 @@
       'err.createFailed': 'สร้างไม่สำเร็จ', 'err.deleteFailed': 'ลบไม่สำเร็จ'
     },
     'vi': {
+      'push.ok': 'Đã gửi tới TV', 'push.fail': 'Gửi thất bại',
       'doc.title': 'OneFilm Remote',
       'nav.search': 'Tìm kiếm', 'nav.push': 'Đẩy', 'nav.danmaku': 'Danmaku', 'nav.settings': 'Cài đặt', 'nav.local': 'Tệp',
       'search.ph': 'Nhập từ khóa…',
@@ -128,8 +125,6 @@
       'settings.name.ph': 'Tên', 'settings.config.ph': 'Cấu hình',
       'settings.section.api': '1. Cấu hình giao diện',
       'settings.section.api.note': 'Mục cấu hình dùng chung cho giao diện VOD / truyền hình trực tiếp / hình nền / danmaku / EPG. Trước khi đẩy, hãy mở đúng trang trong App (VOD / trực tiếp / hình nền / danmaku / EPG) rồi quét mã QR vào trang này, giá trị mới được áp dụng.',
-      'epg.ph': 'Địa chỉ EPG (.xml / .xml.gz, để trống = theo nguồn trực tiếp)',
-      'epg.push': 'Đẩy EPG',
       'settings.section.ai': '2. Cấu hình dịch AI',
       'ai.title': 'Dịch AI (phụ đề AI)',
       'ai.mtran.url.ph': 'Địa chỉ MTranServer (http://ip:8989)',

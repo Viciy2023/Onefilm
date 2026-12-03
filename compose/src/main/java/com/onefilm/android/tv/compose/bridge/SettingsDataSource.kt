@@ -38,6 +38,10 @@ data class SettingsSnapshot(
     val wallConfigUrl: String,
     /** 用户配置的 EPG 地址；为空表示跟随直播接口的 x-tvg-url。 */
     val epgUrl: String = "",
+    /** 用户给 EPG 接口起的名称；为空时界面显示「EPG 接口」。 */
+    val epgName: String = "",
+    /** 已保存的 EPG 接口列表（current 表示当前生效）。 */
+    val epgSaved: List<EpgEntry> = emptyList(),
     val incognito: Boolean,
     val aiSubtitleEnabled: Boolean = false,
     val dohLabel: String,
@@ -82,6 +86,13 @@ data class ConfigLine(
     val kind: Int = 0,
 )
 
+/** 已保存的 EPG 接口；current 表示当前生效（与直播接口的已保存线路同一套状态语义）。 */
+data class EpgEntry(
+    val name: String,
+    val url: String,
+    val current: Boolean = false,
+)
+
 /** Compose 设置页与旧 *Setting 类的桥接。 */
 interface SettingsDataSource {
     fun load(): SettingsSnapshot
@@ -94,6 +105,18 @@ interface SettingsDataSource {
 
     /** 保存用户配置的 EPG 地址；传空串即恢复「跟随直播接口」。 */
     fun setEpgUrl(url: String) {}
+
+    /** EPG 接口名称（与点播/直播接口一致，可留空）。 */
+    fun setEpgName(name: String) {}
+
+    /** 保存一条 EPG 接口并设为当前（已存在同地址则更新名称）。 */
+    fun saveEpg(name: String, url: String) {}
+
+    /** 把已保存的 EPG 设为当前。 */
+    fun selectEpg(url: String) {}
+
+    /** 删除一条非当前的已保存 EPG。 */
+    fun deleteEpg(url: String) {}
 
     /** EPG 地址探活：ok 表示能下载到节目单内容。 */
     suspend fun probeEpg(url: String): DanmakuProbeResult = DanmakuProbeResult(false, "")

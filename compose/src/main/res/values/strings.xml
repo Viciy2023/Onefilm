@@ -508,6 +508,8 @@
     <string name="live_splash_loading">Starting live TV, please wait…</string>
     <string name="settings_official_site">Official site</string>
     <string name="settings_epg_url">EPG source</string>
+    <string name="settings_epg_name">EPG name</string>
+    <string name="settings_push_received">Received: %1$s</string>
     <string name="settings_epg_follow">Follow live source</string>
     <string name="settings_epg_hint">Leave empty to follow the live source EPG (x-tvg-url). When set, this address is used first. Supports .xml / .xml.gz</string>
     <string name="settings_epg_probe_ok">EPG address is reachable</string>

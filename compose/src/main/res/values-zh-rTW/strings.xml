@@ -507,6 +507,8 @@
     <string name="live_splash_loading">正在啟動直播，請稍候</string>
     <string name="settings_official_site">官方網址</string>
     <string name="settings_epg_url">EPG 介面</string>
+    <string name="settings_epg_name">EPG 名稱</string>
+    <string name="settings_push_received">已收到推送：%1$s</string>
     <string name="settings_epg_follow">跟隨直播介面</string>
     <string name="settings_epg_hint">留空則跟隨直播介面的 EPG 位址；填寫後優先使用該位址，支援 .xml / .xml.gz</string>
     <string name="settings_epg_probe_ok">EPG 位址可用</string>
