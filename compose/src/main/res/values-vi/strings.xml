@@ -506,4 +506,11 @@
     <string name="ai_font_serif">Có chân</string>
     <string name="live_splash_loading">Đang khởi động truyền hình trực tiếp, vui lòng đợi…</string>
     <string name="settings_official_site">Trang web chính thức</string>
+    <string name="settings_epg_url">Nguồn EPG</string>
+    <string name="settings_epg_follow">Theo nguồn trực tiếp</string>
+    <string name="settings_epg_hint">Để trống để dùng EPG của nguồn trực tiếp (x-tvg-url). Khi có giá trị sẽ ưu tiên địa chỉ này. Hỗ trợ .xml / .xml.gz</string>
+    <string name="settings_epg_probe_ok">Địa chỉ EPG dùng được</string>
+    <string name="settings_epg_probe_fail">Địa chỉ EPG không dùng được</string>
+    <string name="live_epg_empty">Chưa có chương trình</string>
+    <string name="live_epg_failed">Tải lịch phát sóng thất bại</string>
 </resources>

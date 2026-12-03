@@ -23,6 +23,11 @@ function setting() {
     doAction('setting', { text: $('#setting_text').val(), name: $('#setting_name').val() });
 }
 
+// EPG 接口：name=epg_url，留空表示跟随直播接口
+function pushEpg() {
+    doAction('setting', { name: 'epg_url', text: $('#epg_url').val() });
+}
+
 // AI 字幕翻译：MTranServer / 大模型。服务端按 name 分发（见 SettingsScreen 的 ServerEventBridge 处理）。
 function pushAiMtran() {
     doAction('setting', { name: 'mtran_url', text: $('#ai_mtran_url').val() });

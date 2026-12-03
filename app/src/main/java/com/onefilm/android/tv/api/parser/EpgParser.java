@@ -5,6 +5,7 @@ import android.util.Log;
 import com.onefilm.android.tv.bean.Channel;
 import com.onefilm.android.tv.bean.Epg;
 import com.onefilm.android.tv.bean.EpgData;
+import com.onefilm.android.tv.bean.Group;
 import com.onefilm.android.tv.bean.Live;
 import com.onefilm.android.tv.bean.Tv;
 import com.onefilm.android.tv.utils.Download;
@@ -15,9 +16,12 @@ import com.github.catvod.utils.Path;
 
 import org.simpleframework.xml.core.Persister;
 
+import com.google.gson.Gson;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -112,23 +116,178 @@ public class EpgParser {
     }
 
     private static void readXml(Live live, File file) throws Exception {
+        EpgCache cached = loadCache(file);
+        if (cached != null) {
+            bindCache(live, cached);
+            return;
+        }
         ZoneId zoneId = live.getZoneId();
         Map<String, Channel> liveChannelMap = prepareLiveChannels(live);
         XmlData xmlData = parseXmlData(file);
         ProgrammeResult result = processProgramme(xmlData, liveChannelMap, zoneId);
         bindResultsToLive(live, result);
+        saveCache(file, result);
+    }
+
+    /** 解析结果缓存（跨天或源文件变化时失效），避免每次进直播都重新解析整份 XML。 */
+    private static final Gson GSON = new Gson();
+
+    // 注意：字段必须用数组而不是 List<泛型>。release 构建里 R8 会去掉泛型签名，
+    // Gson 无法还原元素类型，会反序列化成 LinkedTreeMap 并抛 ClassCastException。
+    private static final class EpgCache {
+        String date;
+        long mtime;
+        CacheChannel[] channels = new CacheChannel[0];
+    }
+
+    private static final class CacheChannel {
+        String key;
+        CacheDay[] days = new CacheDay[0];
+    }
+
+    private static final class CacheDay {
+        String date;
+        CacheProgramme[] list = new CacheProgramme[0];
+    }
+
+    private static final class CacheProgramme {
+        long start;
+        long end;
+        String title;
+    }
+
+    private static File cacheFile(File xmlFile) {
+        return Path.epg(xmlFile.getName() + ".json");
+    }
+
+    private static String today() {
+        return LocalDate.now().format(Formatters.DATE);
+    }
+
+    private static EpgCache loadCache(File xmlFile) {
+        try {
+            File cache = cacheFile(xmlFile);
+            if (!Path.exists(cache)) return null;
+            String json = Path.read(cache);
+            if (json == null || json.isEmpty()) return null;
+            EpgCache data = GSON.fromJson(json, EpgCache.class);
+            if (data == null || data.channels == null || data.channels.length == 0) return null;
+            if (!today().equals(data.date)) return null;
+            if (data.mtime != xmlFile.lastModified()) return null;
+            return data;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private static void saveCache(File xmlFile, ProgrammeResult result) {
+        try {
+            EpgCache cache = new EpgCache();
+            cache.date = today();
+            cache.mtime = xmlFile.lastModified();
+            List<CacheChannel> channels = new ArrayList<>();
+            for (Map.Entry<String, Map<String, Epg>> entry : result.epgMap.entrySet()) {
+                CacheChannel channel = new CacheChannel();
+                channel.key = entry.getKey();
+                List<CacheDay> days = new ArrayList<>();
+                for (Map.Entry<String, Epg> day : entry.getValue().entrySet()) {
+                    CacheDay cacheDay = new CacheDay();
+                    cacheDay.date = day.getKey();
+                    List<CacheProgramme> programmes = new ArrayList<>();
+                    for (EpgData item : day.getValue().getList()) {
+                        CacheProgramme programme = new CacheProgramme();
+                        programme.start = item.getStartTime();
+                        programme.end = item.getEndTime();
+                        programme.title = item.getTitle();
+                        programmes.add(programme);
+                    }
+                    cacheDay.list = programmes.toArray(new CacheProgramme[0]);
+                    days.add(cacheDay);
+                }
+                channel.days = days.toArray(new CacheDay[0]);
+                channels.add(channel);
+            }
+            cache.channels = channels.toArray(new CacheChannel[0]);
+            FileUtil.writeAtomically(GSON.toJson(cache).getBytes(StandardCharsets.UTF_8), cacheFile(xmlFile));
+            Log.i(TAG, "cache saved channels=" + cache.channels.length);
+        } catch (Throwable e) {
+            Log.w(TAG, "cache save failed: " + e.getMessage());
+        }
+    }
+
+    private static void bindCache(Live live, EpgCache cache) {
+        Map<String, CacheChannel> map = new HashMap<>();
+        for (CacheChannel channel : cache.channels) map.put(channel.key, channel);
+        ZoneId zoneId = live.getZoneId();
+        int hit = 0;
+        int miss = 0;
+        for (Group group : live.getGroups()) {
+            if (group.getChannel() == null) continue;
+            for (Channel channel : group.getChannel()) {
+                String key = channel.getTvgId().isEmpty() ? channel.getName() : channel.getTvgId();
+                CacheChannel cached = map.get(key);
+                if (cached == null || cached.days == null || cached.days.length == 0) {
+                    miss++;
+                    continue;
+                }
+                List<Epg> list = new ArrayList<>();
+                for (CacheDay day : cached.days) {
+                    Epg epg = Epg.create(key, day.date);
+                    if (day.list != null) {
+                        for (CacheProgramme programme : day.list) {
+                            EpgData data = new EpgData();
+                            data.setTitle(programme.title);
+                            data.setStart(Instant.ofEpochMilli(programme.start).atZone(zoneId).format(Formatters.TIME));
+                            data.setEnd(Instant.ofEpochMilli(programme.end).atZone(zoneId).format(Formatters.TIME));
+                            data.setStartTime(programme.start);
+                            data.setEndTime(programme.end);
+                            epg.getList().add(data);
+                        }
+                    }
+                    list.add(epg);
+                }
+                channel.setDataList(list);
+                hit++;
+            }
+        }
+        Log.i(TAG, "cache hit=" + hit + " miss=" + miss);
     }
 
     private static Map<String, Channel> prepareLiveChannels(Live live) {
         Map<String, Channel> map = new HashMap<>();
-        live.getGroups().stream()
+        List<Channel> channels = live.getGroups().stream()
                 .flatMap(group -> group.getChannel().stream())
-                .forEach(channel -> {
-                    if (!channel.getTvgId().isEmpty()) map.putIfAbsent(channel.getTvgId(), channel);
-                    if (!channel.getTvgName().isEmpty()) map.putIfAbsent(channel.getTvgName(), channel);
-                    if (!channel.getName().isEmpty()) map.putIfAbsent(channel.getName(), channel);
-                });
+                .collect(Collectors.toList());
+        // 先放精确键，避免某个频道的“归一化键”抢占另一频道的精确键
+        for (Channel channel : channels) {
+            if (!channel.getTvgId().isEmpty()) map.putIfAbsent(channel.getTvgId(), channel);
+            if (!channel.getTvgName().isEmpty()) map.putIfAbsent(channel.getTvgName(), channel);
+            if (!channel.getName().isEmpty()) map.putIfAbsent(channel.getName(), channel);
+        }
+        for (Channel channel : channels) {
+            putNormalized(map, channel.getTvgId(), channel);
+            putNormalized(map, channel.getTvgName(), channel);
+            putNormalized(map, channel.getName(), channel);
+        }
         return map;
+    }
+
+    private static void putNormalized(Map<String, Channel> map, String key, Channel channel) {
+        String normalized = normalize(key);
+        if (!normalized.isEmpty() && !normalized.equals(key)) map.putIfAbsent(normalized, channel);
+    }
+
+    /**
+     * 去掉清晰度与频道后缀，让 EPG 源的命名与频道列表对齐。
+     * 例如 XML 的 "CCTV1综合" 与列表的 "CCTV1"、"湖南卫视高清" 与 "湖南卫视"。
+     */
+    private static String normalize(String key) {
+        if (key == null) return "";
+        String value = key.trim();
+        if (value.isEmpty()) return "";
+        value = value.replaceAll("(?i)(超高清|高清|标清|超清|蓝光|4K|8K|UHD|HD|SD)$", "");
+        value = value.replaceAll("(综合|频道|台)$", "");
+        return value.trim();
     }
 
     private static XmlData parseXmlData(File file) throws Exception {
@@ -161,7 +320,7 @@ public class EpgParser {
             }
             OffsetDateTime startDate = parseFull(programme.getStart(), zoneId);
             OffsetDateTime endDate = parseFull(programme.getStop(), zoneId);
-            String liveTvgId = targetChannel.getTvgId();
+            String liveTvgId = targetChannel.getTvgId().isEmpty() ? targetChannel.getName() : targetChannel.getTvgId();
             String programmeDate = startDate.atZoneSameInstant(zoneId).format(Formatters.DATE);
             epgMap.computeIfAbsent(liveTvgId, k -> new HashMap<>())
                     .computeIfAbsent(programmeDate, d -> Epg.create(liveTvgId, d))
@@ -185,9 +344,20 @@ public class EpgParser {
     private static Channel findTargetChannel(String xmlChannelId, Map<String, Channel> liveChannelMap, Map<String, List<Tv.Channel>> xmlChannelIdMap) {
         Channel targetChannel = liveChannelMap.get(xmlChannelId);
         if (targetChannel != null) return targetChannel;
+        targetChannel = liveChannelMap.get(normalize(xmlChannelId));
+        if (targetChannel != null) return targetChannel;
         List<Tv.Channel> channels = xmlChannelIdMap.get(xmlChannelId);
         if (channels == null) return null;
-        return channels.stream().flatMap(xmlChannel -> xmlChannel.getDisplayName().stream()).map(Tv.DisplayName::getText).filter(name -> !name.isEmpty()).filter(liveChannelMap::containsKey).findFirst().map(liveChannelMap::get).orElse(null);
+        return channels.stream()
+                .flatMap(xmlChannel -> xmlChannel.getDisplayName().stream())
+                .map(Tv.DisplayName::getText)
+                .filter(name -> !name.isEmpty())
+                .map(name -> {
+                    Channel byName = liveChannelMap.get(name);
+                    return byName != null ? byName : liveChannelMap.get(normalize(name));
+                })
+                .filter(channel -> channel != null)
+                .findFirst().orElse(null);
     }
 
     private static void bindResultsToLive(Live live, ProgrammeResult result) {
@@ -195,7 +365,7 @@ public class EpgParser {
         live.getGroups().stream()
                 .flatMap(group -> group.getChannel().stream())
                 .forEach(channel -> {
-                    String tvgId = channel.getTvgId();
+                    String tvgId = channel.getTvgId().isEmpty() ? channel.getName() : channel.getTvgId();
                     Map<String, Epg> dateMap = result.epgMap.get(tvgId);
                     if (dateMap != null) {
                         channel.setDataList(new ArrayList<>(dateMap.values()));

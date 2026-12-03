@@ -35,6 +35,12 @@ public class LiveApi {
         return item.getEpgXml().stream().map(url -> startXml(item, url)).reduce(false, Boolean::logicalOr);
     }
 
+    /** 指定 EPG 地址（用户配置优先于播放列表的 x-tvg-url）。 */
+    public static boolean parseXml(@NonNull Live item, @NonNull String url) {
+        if (url.isEmpty()) return parseXml(item);
+        return startXml(item, url);
+    }
+
     @NonNull
     public static Epg getEpg(@NonNull Channel item, @NonNull ZoneId zoneId) {
         String today = LocalDate.now(zoneId).format(Formatters.DATE);

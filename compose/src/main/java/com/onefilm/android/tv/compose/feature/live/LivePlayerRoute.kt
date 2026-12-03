@@ -106,6 +106,10 @@ fun LivePlayerRoute(
         onBrowseVisibleChange(browseVisible)
     }
     var epgVisible by remember { mutableStateOf(false) }
+    // 面板打开且当前频道有节目单时自动展开第三列（用户仍可手动收起）
+    LaunchedEffect(browseVisible, epg) {
+        if (browseVisible && epg.isNotEmpty()) epgVisible = true
+    }
     var controlsVisible by remember { mutableStateOf(false) }
     val chromeHost = remember {
         object : PlayerChromeHost {
@@ -269,6 +273,14 @@ fun LivePlayerRoute(
                 modifier = Modifier.align(Alignment.Center),
             )
         }
+        // 启动页在错误提示下面：换源失败时错误文案仍可见
+        if (splashAlpha > 0.01f) {
+            LiveSplash(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = splashAlpha },
+            )
+        }
         if (!error.isNullOrBlank()) {
             Text(
                 text = error,
@@ -278,14 +290,6 @@ fun LivePlayerRoute(
                     .align(Alignment.Center)
                     .background(Color.Black.copy(alpha = 0.6f))
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
-        // 启动页盖在最上层，首帧到达后淡出
-        if (splashAlpha > 0.01f) {
-            LiveSplash(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = splashAlpha },
             )
         }
     }

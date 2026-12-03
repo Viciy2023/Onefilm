@@ -507,4 +507,11 @@
     <string name="settings_ai_endpoint_hint">地址与密钥在「网络接口」里配置，可扫码推送</string>
     <string name="live_splash_loading">正在启动直播，请稍候</string>
     <string name="settings_official_site">官方网址</string>
+    <string name="settings_epg_url">EPG 接口</string>
+    <string name="settings_epg_follow">跟随直播接口</string>
+    <string name="settings_epg_hint">留空则跟随直播接口的 EPG 地址；填写后优先使用该地址，支持 .xml / .xml.gz</string>
+    <string name="settings_epg_probe_ok">EPG 地址可用</string>
+    <string name="settings_epg_probe_fail">EPG 地址不可用</string>
+    <string name="live_epg_empty">暂无节目</string>
+    <string name="live_epg_failed">节目单获取失败</string>
 </resources>

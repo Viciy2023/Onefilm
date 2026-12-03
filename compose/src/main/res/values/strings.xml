@@ -507,4 +507,11 @@
     <string name="settings_ai_endpoint_hint">Configure the address and key in Network; QR push is supported</string>
     <string name="live_splash_loading">Starting live TV, please wait…</string>
     <string name="settings_official_site">Official site</string>
+    <string name="settings_epg_url">EPG source</string>
+    <string name="settings_epg_follow">Follow live source</string>
+    <string name="settings_epg_hint">Leave empty to follow the live source EPG (x-tvg-url). When set, this address is used first. Supports .xml / .xml.gz</string>
+    <string name="settings_epg_probe_ok">EPG address is reachable</string>
+    <string name="settings_epg_probe_fail">EPG address is unreachable</string>
+    <string name="live_epg_empty">No programme</string>
+    <string name="live_epg_failed">Failed to load EPG</string>
 </resources>

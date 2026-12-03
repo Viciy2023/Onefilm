@@ -129,6 +129,8 @@ fun SettingsScreen(
     var showPosterStyleHint by remember { mutableStateOf(false) }
     var showContact by remember { mutableStateOf(false) }
     var reloadingDanmaku by remember { mutableStateOf(false) }
+    var reloadingEpg by remember { mutableStateOf(false) }
+    var epgDraft by remember { mutableStateOf("") }
     var panelPage by remember { mutableStateOf(0) }
     var uaDraft by remember { mutableStateOf("") }
     /** 进入 UA 编辑页时记录的列表下标，返回时用它把该行滚回可视区域。 */
@@ -175,6 +177,7 @@ fun SettingsScreen(
     /** 「MTranServer字幕接口」「AI字幕模型接口」两行（messageType 4/5 用）。 */
     val aiEndpointFocus = remember { List(2) { FocusRequester() } }
     val danmakuApiFocus = remember { FocusRequester() }
+    val epgRowFocus = remember { FocusRequester() }
     val blockWordsFocus = remember { FocusRequester() }
     val uaRowFocus = remember { FocusRequester() }
     val contactQrBringIntoView = remember { BringIntoViewRequester() }
@@ -293,6 +296,11 @@ fun SettingsScreen(
             when {
                 pushed.name.equals("danmaku", true) || pushed.name == "弹幕" -> {
                     dataSource.setDanmakuApi(text)
+                    snapshot = dataSource.load()
+                }
+                // EPG 地址：扫码推送（见 assets/index.html 的「接口配置」区）
+                pushed.name == "epg_url" || pushed.name == "epg" -> {
+                    dataSource.setEpgUrl(text)
                     snapshot = dataSource.load()
                 }
                 // AI 翻译端点：网页扫码推送（见 assets/index.html 的「AI 翻译」区）
@@ -567,6 +575,25 @@ fun SettingsScreen(
                     restoreRowFocus(uaRowIndex, uaRowFocus)
                 },
             )
+            panelPage == 8 -> EpgEditPanel(
+                value = epgDraft,
+                onValueChange = { epgDraft = it },
+                onSave = {
+                    dataSource.setEpgUrl(epgDraft.trim())
+                    snapshot = dataSource.load()
+                    panelPage = 0
+                    android.widget.Toast.makeText(
+                        resContext,
+                        resContext.getString(R.string.settings_saved),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                    runCatching { epgRowFocus.requestFocus() }
+                },
+                onBack = {
+                    panelPage = 0
+                    runCatching { epgRowFocus.requestFocus() }
+                },
+            )
             panelPage == 2 -> BlockWordsEditPanel(
                 value = blockWordsDraft,
                 onValueChange = { blockWordsDraft = it },
@@ -697,6 +724,45 @@ fun SettingsScreen(
                         }
                     } else {
                         reportConfig(1, resContext.getString(R.string.settings_live_url), false, resContext.getString(R.string.settings_no_config_url))
+                    }
+                },
+            )
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+            ConfigBlock(
+                modifier = Modifier.fillMaxWidth().height(34.dp),
+                title = stringResource(R.string.settings_epg_url),
+                value = snapshot.epgUrl.ifBlank { stringResource(R.string.settings_epg_follow) },
+                loading = reloadingEpg,
+                initialFocus = epgRowFocus,
+                onEdit = {
+                    epgDraft = snapshot.epgUrl
+                    panelPage = 8
+                },
+                onReload = {
+                    if (!reloadingEpg) {
+                        val target = snapshot.epgUrl.trim().ifEmpty { snapshot.liveConfigUrl.trim() }
+                        if (target.isEmpty()) {
+                            android.widget.Toast.makeText(
+                                resContext,
+                                resContext.getString(R.string.settings_epg_probe_fail),
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            reloadingEpg = true
+                            scope.launch {
+                                val result = runCatching { dataSource.probeEpg(target) }
+                                    .getOrElse {
+                                        com.onefilm.android.tv.compose.bridge.DanmakuProbeResult(false, it.message.orEmpty())
+                                    }
+                                reloadingEpg = false
+                                val base = resContext.getString(
+                                    if (result.ok) R.string.settings_epg_probe_ok else R.string.settings_epg_probe_fail,
+                                )
+                                val text = if (result.detail.isBlank()) base else "$base · ${result.detail}"
+                                android.widget.Toast.makeText(resContext, text, android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }
                 },
             )
@@ -2165,6 +2231,48 @@ private fun SavedLineRow(
                 enabled = enabled,
                 onClick = { onDelete() },
             )
+        }
+    }
+}
+
+@Composable
+private fun EpgEditPanel(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val fieldFocus = remember { FocusRequester() }
+    val touch = LocalConfiguration.current.screenWidthDp < 600
+    LaunchedEffect(Unit) {
+        if (touch) return@LaunchedEffect
+        delay(150)
+        runCatching { fieldFocus.requestFocus() }
+    }
+    Column(
+        Modifier.fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ConfigTextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = stringResource(R.string.settings_epg_url),
+            fieldModifier = Modifier.focusRequester(fieldFocus),
+        )
+        Text(
+            stringResource(R.string.settings_epg_hint),
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsButton(text = stringResource(R.string.settings_back), onClick = onBack)
+                SettingsButton(text = stringResource(R.string.settings_save), onClick = onSave)
+                SettingsButton(text = stringResource(R.string.settings_cancel), onClick = onBack)
+            }
         }
     }
 }

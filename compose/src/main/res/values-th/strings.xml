@@ -506,4 +506,11 @@
     <string name="ai_font_serif">มีเชิง</string>
     <string name="live_splash_loading">กำลังเริ่มต้นทีวีสด โปรดรอสักครู่</string>
     <string name="settings_official_site">เว็บไซต์ทางการ</string>
+    <string name="settings_epg_url">แหล่ง EPG</string>
+    <string name="settings_epg_follow">ตามแหล่งทีวีสด</string>
+    <string name="settings_epg_hint">เว้นว่างเพื่อใช้ EPG จากแหล่งทีวีสด (x-tvg-url) หากกรอกจะใช้ที่อยู่นี้ก่อน รองรับ .xml / .xml.gz</string>
+    <string name="settings_epg_probe_ok">ที่อยู่ EPG ใช้งานได้</string>
+    <string name="settings_epg_probe_fail">ที่อยู่ EPG ใช้งานไม่ได้</string>
+    <string name="live_epg_empty">ยังไม่มีรายการ</string>
+    <string name="live_epg_failed">โหลดผังรายการไม่สำเร็จ</string>
 </resources>

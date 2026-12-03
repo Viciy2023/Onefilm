@@ -41,8 +41,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.onefilm.android.tv.compose.R
 import coil.compose.AsyncImage
 
 /** 直播三列导航的轻量模型：compose 模块不能依赖 app 的 bean。 */
@@ -50,7 +52,7 @@ data class LiveGroupItem(val name: String)
 
 data class LiveChannelItem(val number: String, val name: String, val logo: String = "")
 
-data class LiveEpgItem(val time: String, val title: String)
+data class LiveEpgItem(val time: String, val title: String, val startMs: Long = 0L, val endMs: Long = 0L)
 
 /**
  * 直播频道面板：尺寸与信息层级照抄 onetv-iptv 的经典面板。
@@ -142,26 +144,47 @@ fun LiveBrowsePanel(
             }
         }
 
-        // 节目单列（70%）：默认收起，显示竖排提示条
+        // 节目单列（70%）：有节目时自动展开并滚到当前正在播的节目
         if (epgVisible) {
             val epgState = rememberLazyListState()
             LaunchedEffect(epgState) {
                 snapshotFlow { epgState.isScrollInProgress }.collect { if (it) onUserAction() }
             }
-            LazyColumn(
-                modifier = Modifier
-                    .width(268.dp)
-                    .fillMaxHeight()
-                    .background(Color(0xB31A1A1C)),
-                state = epgState,
-                contentPadding = PaddingValues(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                itemsIndexed(epg) { index, data ->
-                    EpgItem(
-                        item = data,
-                        onClick = { onSelectEpg(index) },
+            val now = System.currentTimeMillis()
+            val currentIndex = epg.indexOfFirst { it.startMs in 1..now && now < it.endMs }
+            LaunchedEffect(epg, currentIndex) {
+                if (currentIndex >= 0) runCatching { epgState.animateScrollToItem(currentIndex) }
+            }
+            if (epg.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .width(268.dp)
+                        .fillMaxHeight()
+                        .background(Color(0xB31A1A1C)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.live_epg_empty),
+                        color = Color(0xFF9E9EA3),
+                        fontSize = 13.sp,
                     )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .width(268.dp)
+                        .fillMaxHeight()
+                        .background(Color(0xB31A1A1C)),
+                    state = epgState,
+                    contentPadding = PaddingValues(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    itemsIndexed(epg) { index, data ->
+                        EpgItem(
+                            item = data,
+                            onClick = { onSelectEpg(index) },
+                        )
+                    }
                 }
             }
         } else {

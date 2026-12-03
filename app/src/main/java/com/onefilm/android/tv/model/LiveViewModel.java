@@ -89,6 +89,11 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
         execute(TaskType.XML, () -> LiveApi.parseXml(item), xml::postValue, error -> xml.postValue(false));
     }
 
+    /** 使用指定 EPG 地址解析（用户配置优先，空串回退播放列表）。 */
+    public void parseXml(Live item, String url) {
+        execute(TaskType.XML, () -> LiveApi.parseXml(item, url), xml::postValue, error -> xml.postValue(false));
+    }
+
     public void getEpg(Channel item) {
         execute(TaskType.EPG, () -> LiveApi.getEpg(item, zoneId), epg::postValue, error -> epg.postValue(new Epg()));
     }

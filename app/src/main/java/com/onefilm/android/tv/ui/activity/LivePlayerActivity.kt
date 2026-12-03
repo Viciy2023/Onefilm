@@ -27,6 +27,7 @@ import com.onefilm.android.tv.bean.Keep
 import com.onefilm.android.tv.bean.Live
 import com.onefilm.android.tv.bean.Result
 import com.onefilm.android.tv.compose.bridge.LegacyPlayerListener
+import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.feature.live.LivePlayerRoute
 import com.onefilm.android.tv.composebridge.AppLegacyPlayer
 import com.onefilm.android.tv.composebridge.LiveUiSession
@@ -51,6 +52,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private lateinit var session: LiveUiSession
 
     private var live: Live? = null
+    private var hasEpgSource = false
     private var channel: Channel? = null
     private var groupPosition = 0
     private var playbackKey: String? = null
@@ -63,8 +65,41 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private val splashHandler = Handler(Looper.getMainLooper())
     private val firstFrameListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
+            Log.i("LiveSplash", "onRenderedFirstFrame")
             hideSplash("first-frame")
         }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            Log.i("LiveSplash", "state=$playbackState")
+            if (playbackState == Player.STATE_READY) {
+                playerReady = true
+                splashHandler.removeCallbacks(playWatchdog)
+            }
+        }
+    }
+    private var firstFramePlayer: Player? = null
+    private var playerReady = false
+
+    /** 每条线路 8 秒还没 READY 就当作失败，交给控制器换下一条线路（比 PlayerManager 的 15 秒更快）。 */
+    private val playWatchdog = Runnable {
+        if (!playerReady) {
+            Log.i("LiveUrl", "watchdog timeout, request line fallback")
+            if (this::controller.isInitialized) controller.playbackError("连接超时")
+        }
+    }
+
+    /**
+     * 首帧监听按需重挂：onPlayerRebuild 可能早于 player 真正就绪，
+     * 只在那时挂一次会永远收不到 onRenderedFirstFrame（启动页只能等 10 秒兜底）。
+     */
+    private fun attachFirstFrameListener(target: Player? = null) {
+        val player = target ?: runCatching { legacy.player }.getOrNull()
+        Log.i("LiveSplash", "attach target=${target != null} player=${player != null} same=${player === firstFramePlayer}")
+        if (player == null) return
+        if (player === firstFramePlayer) return
+        runCatching { firstFramePlayer?.removeListener(firstFrameListener) }
+        firstFramePlayer = player
+        runCatching { player.addListener(firstFrameListener) }
     }
 
     private fun hideSplash(reason: String) {
@@ -117,6 +152,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 override fun onPrepare() {
                     loadingState.value = false
                     errorState.value = null
+                    Log.i("LiveSplash", "onPrepare")
+                    attachFirstFrameListener()
                 }
 
                 override fun onTracksChanged() = Unit
@@ -126,6 +163,10 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 override fun onError(message: String) {
                     errorState.value = message
                     loadingState.value = false
+                    // 播放器报错要交给控制器处理，否则自动换源（fallbackAfterError）永远不会触发
+                    if (this@LivePlayerActivity::controller.isInitialized) {
+                        controller.playbackError(message)
+                    }
                 }
 
                 override fun onPlayerRebuild(player: Player?) {
@@ -133,7 +174,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                         session.onPlayerChanged(player)
                     }
                     // 首帧回调只挂在直播用的这个 Player 上，点播链路不参与
-                    player?.addListener(firstFrameListener)
+                    attachFirstFrameListener(player)
                 }
             }
         }
@@ -152,6 +193,18 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         viewModel.epg().observe(this) { epg ->
             epgState.value = epg?.list.orEmpty()
         }
+        // EPG XML 解析完成后，重新取一次当前频道的节目单（首次进入时解析还没结束）
+        viewModel.xml().observe(this) { ok ->
+            if (ok == true) {
+                channel?.let { viewModel.getEpg(it) }
+            } else if (ok == false && hasEpgSource) {
+                android.widget.Toast.makeText(
+                    this,
+                    getString(com.onefilm.android.tv.compose.R.string.live_epg_failed),
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
 
         setContent {
             val groupItems = groupsState.value.map { com.onefilm.android.tv.compose.feature.live.LiveGroupItem(it.name) }
@@ -161,13 +214,13 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 ?.map { com.onefilm.android.tv.compose.feature.live.LiveChannelItem(it.number, it.name, it.logo) }
                 .orEmpty()
             val epgItems = epgState.value.map {
-                com.onefilm.android.tv.compose.feature.live.LiveEpgItem(it.time, it.title)
+                com.onefilm.android.tv.compose.feature.live.LiveEpgItem(it.time, it.title, it.startTime, it.endTime)
             }
 
             LivePlayerRoute(
                 session = session,
                 loading = loadingState.value,
-                showSplash = splashState.value && errorState.value.isNullOrBlank(),
+                showSplash = splashState.value,
                 error = errorState.value,
                 groups = groupItems,
                 channels = channelItems,
@@ -243,7 +296,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         loadLive()
 
         // 兜底：10 秒还没出首帧就收起启动页，避免一直停在启动页
-        splashHandler.postDelayed({ hideSplash("timeout") }, 10_000L)
+        splashHandler.postDelayed({ hideSplash("timeout") }, 20_000L)
 
         // 直播默认关闭 AI 字幕（每次进入都重置），避免识别占用 CPU 拖慢起播与切台
         runCatching {
@@ -305,6 +358,12 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 + " cost=${System.currentTimeMillis() - loadLiveStartedAt}ms",
         )
         this.live = live
+        // 解析 EPG：延迟 1.5 秒再开始，避免和直播起播抢带宽；用户配置优先，未配置时跟随播放列表。
+        splashHandler.postDelayed({
+            val epgOverride = runCatching { ComposeDependencies.settingsDataSource.epgUrlNow() }.getOrDefault("")
+            hasEpgSource = epgOverride.isNotBlank() || live.epgXml.isNotEmpty()
+            if (epgOverride.isNotBlank()) viewModel.parseXml(live, epgOverride) else viewModel.parseXml(live)
+        }, 1500L)
         // Java 侧列表可能含 null（解析失败的频道组/频道），必须先滤掉再访问字段
         val visibleGroups = live.groups
             ?.filterNotNull()
@@ -361,6 +420,10 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         playbackKey = url
         val startedAt = System.currentTimeMillis()
         legacy.start(url, url, metadata.displayTitle?.toString().orEmpty(), position, result.header)
+        // 每条线路起播后 8 秒没 READY 就换线
+        playerReady = false
+        splashHandler.removeCallbacks(playWatchdog)
+        splashHandler.postDelayed(playWatchdog, 8_000L)
         android.util.Log.i(
             "LiveUrl",
             "start title=${metadata.displayTitle} url=$url cost=${System.currentTimeMillis() - startedAt}ms",
@@ -384,10 +447,15 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         channelIndexState.value = channel.group?.channel?.indexOf(channel) ?: -1
         errorState.value = null
         loadingState.value = true
+        // 切台后刷新该频道的节目单（XML EPG 已在解析阶段写入 dataList，这里取当天数据）
+        viewModel.getEpg(channel)
     }
 
     override fun renderLineSelection(channel: Channel, show: Boolean) {
         this.channel = channel
+        // 换线（含自动换源）后清掉上一条线路的错误，重新进入加载态
+        errorState.value = null
+        loadingState.value = true
     }
 
     override fun renderEpgSelection(data: EpgData) = Unit

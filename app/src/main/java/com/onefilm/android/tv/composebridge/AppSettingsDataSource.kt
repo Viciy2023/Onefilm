@@ -42,6 +42,8 @@ import org.greenrobot.eventbus.ThreadMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private const val EPG_KEY = "live_epg_url"
+
 class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     @Volatile
@@ -59,6 +61,31 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         }
         if (version.isNotBlank()) cachedLatestVersion = version
         return version
+    }
+
+    override fun epgUrlNow(): String = com.github.catvod.utils.Prefers.getString(EPG_KEY, "")
+
+    override fun setEpgUrl(url: String) {
+        com.github.catvod.utils.Prefers.put(EPG_KEY, url.trim())
+    }
+
+    override suspend fun probeEpg(url: String): DanmakuProbeResult = withContext(Dispatchers.IO) {
+        val target = url.trim()
+        if (target.isEmpty()) return@withContext DanmakuProbeResult(false, "")
+        if (!target.startsWith("http://") && !target.startsWith("https://")) {
+            return@withContext DanmakuProbeResult(false, "http(s):// required")
+        }
+        runCatching {
+            OkHttp.newCall(OkHttp.client(8_000L), target).execute().use { response ->
+                if (!response.isSuccessful) return@runCatching DanmakuProbeResult(false, "HTTP ${response.code}")
+                val body = response.body?.bytes() ?: ByteArray(0)
+                if (body.isEmpty()) return@runCatching DanmakuProbeResult(false, "empty body")
+                val gzip = body.size >= 2 && body[0] == 0x1f.toByte() && body[1] == 0x8b.toByte()
+                val head = String(body, 0, minOf(body.size, 512), Charsets.UTF_8)
+                val xml = gzip || head.contains("<tv") || head.contains("<?xml")
+                DanmakuProbeResult(xml, if (gzip) "XML.GZ" else "HTTP ${response.code}")
+            }
+        }.getOrElse { DanmakuProbeResult(false, it.message.orEmpty()) }
     }
 
     init {
@@ -86,8 +113,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         context.getString(R.string.player_color_green) to SubtitleSetting.SUBTITLE_COLOR_GREEN,
     )
 
-    override fun load(): SettingsSnapshot {
-        ensureWallpaperLoadedIfNeeded()
+    override fun load(): SettingsSnapshot {        ensureWallpaperLoadedIfNeeded()
         return SettingsSnapshot(
         engineMpv = PlayerSetting.isMpv(),
         background = PlayerSetting.getBackground(),
@@ -131,6 +157,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         configUrl = VodConfig.getUrl().orEmpty(),
         liveConfigUrl = LiveConfig.getUrl().orEmpty(),
         wallConfigUrl = WallConfig.getUrl().orEmpty(),
+        epgUrl = com.github.catvod.utils.Prefers.getString(EPG_KEY, ""),
         incognito = Setting.isIncognito(),
         aiSubtitleEnabled = com.github.catvod.utils.Prefers.getBoolean("ai_subtitle_enabled", false),
         dohLabel = runCatching { Doh.objectFrom(Setting.getDoh()).getName() }.getOrNull().orEmpty(),

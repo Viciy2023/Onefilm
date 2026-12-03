@@ -36,6 +36,8 @@ data class SettingsSnapshot(
     val configUrl: String,
     val liveConfigUrl: String,
     val wallConfigUrl: String,
+    /** 用户配置的 EPG 地址；为空表示跟随直播接口的 x-tvg-url。 */
+    val epgUrl: String = "",
     val incognito: Boolean,
     val aiSubtitleEnabled: Boolean = false,
     val dohLabel: String,
@@ -86,6 +88,15 @@ interface SettingsDataSource {
 
     /** 服务端最新版本号；失败返回空串。 */
     suspend fun latestVersion(): String = ""
+
+    /** 当前生效的 EPG 地址；空串表示跟随直播接口。 */
+    fun epgUrlNow(): String = ""
+
+    /** 保存用户配置的 EPG 地址；传空串即恢复「跟随直播接口」。 */
+    fun setEpgUrl(url: String) {}
+
+    /** EPG 地址探活：ok 表示能下载到节目单内容。 */
+    suspend fun probeEpg(url: String): DanmakuProbeResult = DanmakuProbeResult(false, "")
 
     /** 缓存目录大小可能很大，后台计算，避免打开设置时阻塞主线程。 */
     suspend fun refreshCacheSize(): String = ""

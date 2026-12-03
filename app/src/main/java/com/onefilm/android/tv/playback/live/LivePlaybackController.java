@@ -1,6 +1,7 @@
 package com.onefilm.android.tv.playback.live;
 
 import android.text.TextUtils;
+import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
@@ -192,7 +193,11 @@ public class LivePlaybackController {
 
     private void fallbackAfterError() {
         Channel channel = state.getChannel();
-        if (!LiveSetting.isChange() || channel == null || channel.isLast()) return;
+        boolean change = LiveSetting.isChange();
+        Log.i("LiveUrl", "fallback change=" + change
+                + " channel=" + (channel == null ? "null" : channel.getName())
+                + " last=" + (channel == null || channel.isLast()));
+        if (!change || channel == null || channel.isLast()) return;
         nextLine(true);
     }
 
