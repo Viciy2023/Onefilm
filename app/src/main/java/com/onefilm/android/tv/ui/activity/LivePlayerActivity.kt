@@ -360,7 +360,17 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 com.onefilm.android.tv.compose.feature.live.LiveEpgItem(it.time, it.title, it.startTime, it.endTime)
             }
 
-            OneFilmTheme(darkTheme = true) {
+            // 与主界面保持一致：简约白/暗黑/跟随系统，由设置里的主题模式决定
+            val themeMode = runCatching {
+                com.onefilm.android.tv.compose.bridge.ComposeDependencies.settingsDataSource.load().themeMode
+            }.getOrDefault(0)
+            OneFilmTheme(
+                darkTheme = when (themeMode) {
+                    0 -> false
+                    1 -> true
+                    else -> androidx.compose.foundation.isSystemInDarkTheme()
+                },
+            ) {
             LivePlayerRoute(
                 session = session,
                 loading = loadingState.value,
