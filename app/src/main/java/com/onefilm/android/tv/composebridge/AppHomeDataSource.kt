@@ -34,9 +34,15 @@ class AppHomeDataSource : HomeDataSource {
 
     init {
         // 只用于首帧垫底：命中就先渲染旧快照，随后 load() 照常请求最新数据并覆盖
-        HomeFeedCache.feed = runCatching {
+        val cached = runCatching {
             DiskCache.read<HomeFeed>(cacheKey(), 24 * 60 * 60_000L)
         }.getOrNull()
+        HomeFeedCache.feed = cached
+        android.util.Log.d(
+            "ComposeHome",
+            if (cached != null) "cache hit hero=${cached.hero.size} sections=${cached.sections.size}"
+            else "cache miss key=${cacheKey()}",
+        )
     }
 
     /** 接口 JSON 自己声明的主页源；优先用落盘记录，取不到时退回当前站点。 */
