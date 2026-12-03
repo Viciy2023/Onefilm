@@ -92,7 +92,10 @@ public class App extends Application implements Application.ActivityLifecycleCal
         com.onefilm.android.tv.player.adblock.HlsAdBlockProvider.install();
         Notify.createChannel();
         registerActivityLifecycleCallbacks(this);
-        com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setHomeDataSource(new com.onefilm.android.tv.composebridge.AppHomeDataSource());
+        com.onefilm.android.tv.composebridge.AppHomeDataSource homeDataSource = new com.onefilm.android.tv.composebridge.AppHomeDataSource();
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setHomeDataSource(homeDataSource);
+        // 开屏阶段就开始拉配置与主页，主界面出现时数据通常已就绪
+        homeDataSource.prefetch();
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setDetailDataSource(new com.onefilm.android.tv.composebridge.AppDetailDataSource());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setCategoryDataSource(new com.onefilm.android.tv.composebridge.AppCategoryDataSource());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setSearchDataSource(new com.onefilm.android.tv.composebridge.AppSearchDataSource());

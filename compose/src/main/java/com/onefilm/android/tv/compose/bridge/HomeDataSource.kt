@@ -49,6 +49,9 @@ data class HomeSiteOption(
 interface HomeDataSource {
     suspend fun load(): HomeFeed
 
+    /** 磁盘快照（只用于首帧垫底）；无缓存或已过期返回 null。 */
+    suspend fun cachedFeed(): HomeFeed? = null
+
     /** 首页可选站点，已过滤隐藏站点，保持配置顺序。 */
     fun sites(): List<HomeSiteOption> = emptyList()
 

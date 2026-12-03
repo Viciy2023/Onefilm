@@ -305,19 +305,30 @@ fun MobileApp() {
         ComposeDependencies.liveLauncher.open(activity)
     }
 
+    LaunchedEffect(Unit) {
+        // 磁盘快照在 IO 线程读取：命中就先垫首帧
+        val cached = runCatching { ComposeDependencies.homeDataSource.cachedFeed() }.getOrNull()
+        if (cached != null && homeState is HomeUiState.Loading) homeState = HomeUiState.Content(cached)
+    }
+
     LaunchedEffect(homeRefresh) {
-        homeState = runCatching { ComposeDependencies.homeDataSource.load() }
-            .fold(
-                onSuccess = { feed ->
-                    // 配置中心这类站点只返回分类、不返回影片，不能判成空首页
-                    if (feed.hero.isEmpty() && feed.sections.isEmpty() && feed.categories.isEmpty()) {
-                        HomeUiState.Empty
-                    } else {
-                        HomeUiState.Content(feed)
-                    }
-                },
-                onFailure = { HomeUiState.Error() },
-            )
+        val loaded = runCatching { ComposeDependencies.homeDataSource.load() }.getOrNull()
+        if (loaded == null) {
+            // 已有快照/内容时不要退回错误页，避免离线把卡片清空
+            if (homeState !is HomeUiState.Content) homeState = HomeUiState.Error()
+        } else {
+            val next = if (loaded.hero.isEmpty() && loaded.sections.isEmpty() && loaded.categories.isEmpty()) {
+                // 配置中心这类站点只返回分类、不返回影片，不能判成空首页
+                HomeUiState.Empty
+            } else {
+                HomeUiState.Content(loaded)
+            }
+            // 内容没变就不重组，避免刷新回来闪烁
+            val current = homeState
+            if (!(current is HomeUiState.Content && next is HomeUiState.Content && current.feed == next.feed)) {
+                homeState = next
+            }
+        }
         // 首页没有影片但有分类：直接进第一个分类（对齐欧歌的「配置中心」体验）
         val feed = (homeState as? HomeUiState.Content)?.feed
         settingsStyleSite = feed?.settingsStyleSite ?: false

@@ -14,6 +14,7 @@ import com.onefilm.android.tv.compose.bridge.HomeSection
 import com.onefilm.android.tv.compose.bridge.HomeSiteOption
 import com.onefilm.android.tv.compose.feature.category.CategoryCache
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 
 class AppHomeDataSource : HomeDataSource {
@@ -32,17 +33,34 @@ class AppHomeDataSource : HomeDataSource {
             com.github.catvod.utils.LocaleManager.get()
     }
 
-    init {
-        // 只用于首帧垫底：命中就先渲染旧快照，随后 load() 照常请求最新数据并覆盖
-        val cached = runCatching {
-            DiskCache.read<HomeFeed>(cacheKey(), 24 * 60 * 60_000L)
-        }.getOrNull()
+    private companion object {
+        /** 首帧快照有效期：只影响冷启动第一帧能不能用旧快照，启动后仍会照常刷新。 */
+        const val CACHE_TTL_MS = 7L * 24 * 60 * 60_000L
+    }
+
+    /** 冷启动预取：进 App 就开始拉配置 + 主页，把网络耗时藏在开屏动画后面。 */
+    @Volatile
+    private var prefetchJob: kotlinx.coroutines.Deferred<HomeFeed>? = null
+
+    private val prefetchScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+    )
+
+    fun prefetch() {
+        if (prefetchJob != null) return
+        prefetchJob = prefetchScope.async { doLoad() }
+    }
+
+    /** 磁盘快照读取（IO 线程，不阻塞主线程）。 */
+    override suspend fun cachedFeed(): HomeFeed? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val cached = runCatching { DiskCache.read<HomeFeed>(cacheKey(), CACHE_TTL_MS) }.getOrNull()
         HomeFeedCache.feed = cached
         android.util.Log.d(
             "ComposeHome",
             if (cached != null) "cache hit hero=${cached.hero.size} sections=${cached.sections.size}"
             else "cache miss key=${cacheKey()}",
         )
+        cached
     }
 
     /** 接口 JSON 自己声明的主页源；优先用落盘记录，取不到时退回当前站点。 */
@@ -71,13 +89,24 @@ class AppHomeDataSource : HomeDataSource {
         if (site.key.isBlank()) return false
         // 持久化 + RefreshEvent.home() 都在 VodConfig 里完成
         VodConfig.get().setHome(site)
-        // 站点变了：分类缓存属于上一个站点，必须失效
+        // 站点变了：分类缓存与旧主页快照都属于上一个首页源，必须失效
         CategoryCache.clear()
         HomeFeedCache.feed = null
+        DiskCache.deletePrefix("home_${VodConfig.getUrl().orEmpty().hashCode()}_")
         return true
     }
 
-    override suspend fun load(): HomeFeed = withContext(Dispatchers.IO) {
+    override suspend fun load(): HomeFeed {
+        val job = prefetchJob
+        prefetchJob = null
+        if (job != null) {
+            // 预取只在进程启动、用户还无法改配置的时间窗内发生，直接复用即可
+            runCatching { job.await() }.getOrNull()?.let { return it }
+        }
+        return doLoad()
+    }
+
+    private suspend fun doLoad(): HomeFeed = withContext(Dispatchers.IO) {
         VodConfig.get().ensureLoaded()
         val selected = VodConfig.get().getHome()
         val homeSite = pinnedHomeSite()
