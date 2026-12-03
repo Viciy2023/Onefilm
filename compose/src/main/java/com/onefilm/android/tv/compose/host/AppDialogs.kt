@@ -108,7 +108,7 @@ fun ExitAppDialog(
                         )
                         DialogAction(
                             label = stringResource(R.string.app_exit_confirm),
-                            primary = true,
+                            primary = false,
                             modifier = Modifier.weight(1f),
                             onClick = onConfirm,
                         )
