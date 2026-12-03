@@ -513,4 +513,6 @@
     <string name="settings_epg_probe_fail">ที่อยู่ EPG ใช้งานไม่ได้</string>
     <string name="live_epg_empty">ยังไม่มีรายการ</string>
     <string name="live_epg_failed">โหลดผังรายการไม่สำเร็จ</string>
+    <string name="live_epg_replay">เล่นย้อนหลัง</string>
+    <string name="live_epg_replay_unavailable">ช่องนี้ไม่รองรับการเล่นย้อนหลัง</string>
 </resources>

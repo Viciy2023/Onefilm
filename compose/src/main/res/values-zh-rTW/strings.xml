@@ -513,4 +513,6 @@
     <string name="settings_epg_probe_fail">EPG 位址不可用</string>
     <string name="live_epg_empty">暫無節目</string>
     <string name="live_epg_failed">節目表取得失敗</string>
+    <string name="live_epg_replay">回放</string>
+    <string name="live_epg_replay_unavailable">該頻道不支援回放</string>
 </resources>

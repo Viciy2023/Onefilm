@@ -7,6 +7,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +43,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,7 +53,7 @@ import coil.compose.AsyncImage
 /** 直播三列导航的轻量模型：compose 模块不能依赖 app 的 bean。 */
 data class LiveGroupItem(val name: String)
 
-data class LiveChannelItem(val number: String, val name: String, val logo: String = "")
+data class LiveChannelItem(val number: String, val name: String, val logo: String = "", val catchup: Boolean = false)
 
 data class LiveEpgItem(val time: String, val title: String, val startMs: Long = 0L, val endMs: Long = 0L)
 
@@ -71,6 +74,7 @@ fun LiveBrowsePanel(
     channelIndex: Int,
     epg: List<LiveEpgItem>,
     epgVisible: Boolean,
+    canReplay: Boolean = false,
     onToggleEpg: () -> Unit,
     onSelectGroup: (Int) -> Unit,
     onGroupFocused: (Int) -> Unit = {},
@@ -150,8 +154,15 @@ fun LiveBrowsePanel(
             LaunchedEffect(epgState) {
                 snapshotFlow { epgState.isScrollInProgress }.collect { if (it) onUserAction() }
             }
-            val now = System.currentTimeMillis()
-            val currentIndex = epg.indexOfFirst { it.startMs in 1..now && now < it.endMs }
+            val nowMs = remember { mutableStateOf(System.currentTimeMillis()) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(15_000L)
+                    nowMs.value = System.currentTimeMillis()
+                }
+            }
+            val currentIndex = epg.indexOfFirst { it.startMs in 1..nowMs.value && nowMs.value < it.endMs }
+            val canReplayFlag = canReplay
             LaunchedEffect(epg, currentIndex) {
                 if (currentIndex >= 0) runCatching { epgState.animateScrollToItem(currentIndex) }
             }
@@ -182,6 +193,9 @@ fun LiveBrowsePanel(
                     itemsIndexed(epg) { index, data ->
                         EpgItem(
                             item = data,
+                            current = index == currentIndex,
+                            now = nowMs.value,
+                            canReplay = canReplayFlag,
                             onClick = { onSelectEpg(index) },
                         )
                     }
@@ -286,6 +300,14 @@ private fun ChannelItem(
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 顺序：序号 → LOGO → 频道名
+        Text(
+            text = channel.number,
+            color = if (focused) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.6f),
+            fontSize = 12.sp,
+            maxLines = 1,
+            modifier = Modifier.width(34.dp),
+        )
         Box(
             modifier = Modifier
                 .width(60.dp)
@@ -297,19 +319,20 @@ private fun ChannelItem(
                     model = channel.logo,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
+                    placeholder = painterResource(R.drawable.live_splash_logo),
+                    error = painterResource(R.drawable.live_splash_logo),
+                    modifier = Modifier.fillMaxSize().padding(vertical = 5.dp),
+                )
+            } else {
+                Image(
+                    painter = painterResource(R.drawable.live_splash_logo),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().padding(vertical = 5.dp),
                 )
             }
         }
         Spacer(Modifier.width(10.dp))
-        // 序号在频道名左侧，单行，避免占两行高度
-        Text(
-            text = channel.number,
-            color = if (focused) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.6f),
-            fontSize = 12.sp,
-            maxLines = 1,
-            modifier = Modifier.width(34.dp),
-        )
         Text(
             text = channel.name,
             color = if (focused) Color.Black else Color.White,
@@ -324,13 +347,28 @@ private fun ChannelItem(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EpgItem(item: LiveEpgItem, onClick: () -> Unit) {
+private fun EpgItem(
+    item: LiveEpgItem,
+    current: Boolean,
+    now: Long,
+    canReplay: Boolean,
+    onClick: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
+    val duration = item.endMs - item.startMs
+    val fraction = if (duration > 0L) ((now - item.startMs).toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val past = item.endMs in 1..now
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
-            .background(if (focused) Color.White else Color.Transparent)
+            .background(
+                when {
+                    focused -> Color.White
+                    current -> Color.White.copy(alpha = 0.22f)
+                    else -> Color.Transparent
+                },
+            )
             .onFocusChanged { focused = it.isFocused || it.hasFocus }
             .combinedClickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -342,12 +380,43 @@ private fun EpgItem(item: LiveEpgItem, onClick: () -> Unit) {
             fontSize = 11.sp,
             modifier = Modifier.width(56.dp),
         )
-        Text(
-            text = item.title,
-            color = if (focused) Color.Black else Color.White,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = item.title,
+                    color = if (focused) Color.Black else Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (canReplay && past && !current) {
+                    Text(
+                        text = stringResource(R.string.live_epg_replay),
+                        color = if (focused) Color.Black.copy(alpha = 0.6f) else Color(0xFFA8C8FF),
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+            }
+            if (current) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color.White.copy(alpha = 0.25f)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(fraction)
+                            .fillMaxHeight()
+                            .background(Color.White),
+                    )
+                }
+            }
+        }
     }
 }

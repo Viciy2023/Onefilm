@@ -514,4 +514,6 @@
     <string name="settings_epg_probe_fail">EPG address is unreachable</string>
     <string name="live_epg_empty">No programme</string>
     <string name="live_epg_failed">Failed to load EPG</string>
+    <string name="live_epg_replay">Replay</string>
+    <string name="live_epg_replay_unavailable">Replay is not available for this channel</string>
 </resources>

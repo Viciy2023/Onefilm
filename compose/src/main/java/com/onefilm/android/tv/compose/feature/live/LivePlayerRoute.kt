@@ -88,6 +88,8 @@ fun LivePlayerRoute(
     onCast: () -> Unit = {},
     /** 频道面板显隐回调：手机手势需要据此让出触摸，避免面板被亮度/音量手势拦截。 */
     onBrowseVisibleChange: (Boolean) -> Unit = {},
+    /** 当前频道是否真的支持回放（已通过探测），只有为 true 时节目单才显示「回放」。 */
+    canReplay: Boolean = false,
     brightnessHint: Float? = null,
     volumeHint: Int? = null,
     modifier: Modifier = Modifier,
@@ -228,6 +230,7 @@ fun LivePlayerRoute(
                     channelIndex = channelIndex,
                     epg = epg,
                     epgVisible = epgVisible,
+                    canReplay = canReplay,
                     onToggleEpg = {
                         epgVisible = !epgVisible
                         lastAction = SystemClock.uptimeMillis()

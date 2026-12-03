@@ -513,4 +513,6 @@
     <string name="settings_epg_probe_fail">Địa chỉ EPG không dùng được</string>
     <string name="live_epg_empty">Chưa có chương trình</string>
     <string name="live_epg_failed">Tải lịch phát sóng thất bại</string>
+    <string name="live_epg_replay">Phát lại</string>
+    <string name="live_epg_replay_unavailable">Kênh này không hỗ trợ phát lại</string>
 </resources>

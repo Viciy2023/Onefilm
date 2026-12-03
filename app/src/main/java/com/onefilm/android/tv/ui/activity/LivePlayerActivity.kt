@@ -14,6 +14,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import kotlin.math.abs
@@ -107,6 +111,24 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         splashState.value = false
         Log.i("LiveSplash", "hide reason=$reason cost=${SystemClock.elapsedRealtime() - splashShownAt}ms")
     }
+
+    /** 回放判定沿用 onetv-iptv：URL 含 PLTV/TVOD 才认为该线路支持回看。 */
+    private fun supportsReplay(channel: Channel): Boolean {
+        val url = channel.current.lowercase(java.util.Locale.US)
+        return url.contains("pltv") || url.contains("tvod")
+    }
+
+    /** 回放地址：PLTV → tvod，追加 playseek=开始-结束（yyyyMMddHHmmss）。 */
+    private fun buildReplayUrl(channel: Channel, data: com.onefilm.android.tv.bean.EpgData): String? {
+        if (!supportsReplay(channel)) return null
+        if (data.startTime <= 0L || data.endTime <= data.startTime) return null
+        val format = java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.US)
+        val seek = "playseek=" +
+            format.format(java.util.Date(data.startTime)) + "-" +
+            format.format(java.util.Date(data.endTime))
+        val url = channel.current.replace("PLTV", "tvod").replace("pltv", "tvod")
+        return if (url.contains("?")) "$url&$seek" else "$url?$seek"
+    }
     private val groupsState = mutableStateOf<List<Group>>(emptyList())
     private val groupIndexState = mutableIntStateOf(-1)
     private val channelIndexState = mutableIntStateOf(-1)
@@ -163,9 +185,12 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 override fun onError(message: String) {
                     errorState.value = message
                     loadingState.value = false
-                    // 播放器报错要交给控制器处理，否则自动换源（fallbackAfterError）永远不会触发
-                    if (this@LivePlayerActivity::controller.isInitialized) {
-                        controller.playbackError(message)
+                    // 不能在播放器自己的错误回调里同步重建播放（会触发 media3 内部状态错乱），
+                    // post 到主线程队列，等回调返回后再换源。
+                    splashHandler.post {
+                        if (this@LivePlayerActivity::controller.isInitialized) {
+                            controller.playbackError(message)
+                        }
                     }
                 }
 
@@ -211,7 +236,14 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             val currentGroup = groupsState.value.getOrNull(groupIndexState.value)
             val channelItems = currentGroup?.channel
                 ?.filterNotNull()
-                ?.map { com.onefilm.android.tv.compose.feature.live.LiveChannelItem(it.number, it.name, it.logo) }
+                ?.mapIndexed { index, channel ->
+                    com.onefilm.android.tv.compose.feature.live.LiveChannelItem(
+                        String.format(java.util.Locale.US, "%03d", index + 1),
+                        channel.name,
+                        channel.logo,
+                        supportsReplay(channel),
+                    )
+                }
                 .orEmpty()
             val epgItems = epgState.value.map {
                 com.onefilm.android.tv.compose.feature.live.LiveEpgItem(it.time, it.title, it.startTime, it.endTime)
@@ -227,6 +259,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 groupIndex = groupIndexState.value,
                 channelIndex = channelIndexState.value,
                 epg = epgItems,
+                canReplay = channel?.let { supportsReplay(it) } ?: false,
                 onSelectGroup = { index ->
                     groupsState.value.getOrNull(index)?.let { controller.selectGroup(it) }
                 },
@@ -241,7 +274,27 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     }
                 },
                 onSelectEpg = { index ->
-                    epgState.value.getOrNull(index)?.let { controller.selectEpg(it) }
+                    val target = channel
+                    val data = epgState.value.getOrNull(index)
+                    val replayUrl = if (target != null && data != null) buildReplayUrl(target, data) else null
+                    if (replayUrl == null) {
+                        android.widget.Toast.makeText(
+                            this@LivePlayerActivity,
+                            getString(com.onefilm.android.tv.compose.R.string.live_epg_replay_unavailable),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    } else {
+                        errorState.value = null
+                        loadingState.value = true
+                        playbackKey = replayUrl
+                        legacy.start(
+                            replayUrl,
+                            replayUrl,
+                            target?.name.orEmpty(),
+                            0L,
+                            emptyMap(),
+                        )
+                    }
                 },
                 onLongPressChannel = { index ->
                     groupsState.value.getOrNull(groupIndexState.value)

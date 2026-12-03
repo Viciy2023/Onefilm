@@ -157,7 +157,8 @@ public class EpgParser {
     }
 
     private static File cacheFile(File xmlFile) {
-        return Path.epg(xmlFile.getName() + ".json");
+        // v2：key 改为归一化（兼容超清/高清变体），旧缓存自动失效
+        return Path.epg(xmlFile.getName() + ".v2.json");
     }
 
     private static String today() {
@@ -224,7 +225,7 @@ public class EpgParser {
         for (Group group : live.getGroups()) {
             if (group.getChannel() == null) continue;
             for (Channel channel : group.getChannel()) {
-                String key = channel.getTvgId().isEmpty() ? channel.getName() : channel.getTvgId();
+                String key = epgKey(channel);
                 CacheChannel cached = map.get(key);
                 if (cached == null || cached.days == null || cached.days.length == 0) {
                     miss++;
@@ -272,8 +273,14 @@ public class EpgParser {
         return map;
     }
 
-    private static void putNormalized(Map<String, Channel> map, String key, Channel channel) {
-        String normalized = normalize(key);
+    /** EPG 存取统一用归一化 key：CCTV1 / CCTV1超清 / CCTV1高清 共享同一份节目单。 */
+    private static String epgKey(Channel channel) {
+        String raw = channel.getTvgId().isEmpty() ? channel.getName() : channel.getTvgId();
+        String normalized = normalize(raw);
+        return normalized.isEmpty() ? raw : normalized;
+    }
+
+    private static void putNormalized(Map<String, Channel> map, String key, Channel channel) {        String normalized = normalize(key);
         if (!normalized.isEmpty() && !normalized.equals(key)) map.putIfAbsent(normalized, channel);
     }
 
@@ -320,7 +327,7 @@ public class EpgParser {
             }
             OffsetDateTime startDate = parseFull(programme.getStart(), zoneId);
             OffsetDateTime endDate = parseFull(programme.getStop(), zoneId);
-            String liveTvgId = targetChannel.getTvgId().isEmpty() ? targetChannel.getName() : targetChannel.getTvgId();
+            String liveTvgId = epgKey(targetChannel);
             String programmeDate = startDate.atZoneSameInstant(zoneId).format(Formatters.DATE);
             epgMap.computeIfAbsent(liveTvgId, k -> new HashMap<>())
                     .computeIfAbsent(programmeDate, d -> Epg.create(liveTvgId, d))
@@ -365,7 +372,7 @@ public class EpgParser {
         live.getGroups().stream()
                 .flatMap(group -> group.getChannel().stream())
                 .forEach(channel -> {
-                    String tvgId = channel.getTvgId().isEmpty() ? channel.getName() : channel.getTvgId();
+                    String tvgId = epgKey(channel);
                     Map<String, Epg> dateMap = result.epgMap.get(tvgId);
                     if (dateMap != null) {
                         channel.setDataList(new ArrayList<>(dateMap.values()));
