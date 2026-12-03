@@ -33,6 +33,8 @@ fun TvTagButton(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     enabled: Boolean = true,
+    /** 只作状态展示（如「当前」）：保留按钮外观，但不抢占焦点、不响应点击。 */
+    readOnly: Boolean = false,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -72,7 +74,7 @@ fun TvTagButton(
                 shape,
             )
             .clickable(
-                enabled = enabled,
+                enabled = enabled && !readOnly,
                 interactionSource = interaction,
                 indication = null,
                 onClick = onClick,

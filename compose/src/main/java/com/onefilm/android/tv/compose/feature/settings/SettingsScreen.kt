@@ -2252,16 +2252,14 @@ private fun SavedLineRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier.width(72.dp).heightIn(min = 34.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        stringResource(R.string.common_current),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                // 与删除按钮同一套外观，选中态高亮；只作状态，不抢焦点
+                TvTagButton(
+                    text = stringResource(R.string.common_current),
+                    modifier = Modifier.width(72.dp),
+                    selected = true,
+                    readOnly = true,
+                    onClick = {},
+                )
                 TvTagButton(
                     text = stringResource(R.string.common_delete),
                     modifier = Modifier.width(72.dp),
@@ -2270,17 +2268,14 @@ private fun SavedLineRow(
                 )
             }
         } else if (current) {
-            // 「当前」只是状态标记，不可聚焦；占位宽度与删除按钮一致，保证各行对齐。
-            Box(
-                Modifier.width(72.dp).heightIn(min = 34.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    stringResource(R.string.common_current),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            // 「当前」与删除按钮同一套外观，选中态高亮；不可聚焦，宽度一致保证各行对齐。
+            TvTagButton(
+                text = stringResource(R.string.common_current),
+                modifier = Modifier.width(72.dp),
+                selected = true,
+                readOnly = true,
+                onClick = {},
+            )
         } else if (onDelete != null) {
             TvTagButton(
                 text = stringResource(R.string.common_delete),
