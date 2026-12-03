@@ -1,5 +1,6 @@
 package com.onefilm.android.tv.compose.feature.home
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -78,9 +79,33 @@ fun HomeScreen(
     firstActionFocus: FocusRequester? = null,
     isTv: Boolean = false,
 ) {
+    if (isTv) {
+        // TV：外壳常驻，只有内容区在「加载占位 → 卡片」之间淡入切换
+        Crossfade(targetState = state, animationSpec = tween(240), label = "home-content") { current ->
+            HomeStateContent(current, true, onRetry, onCardClick, onCategoryClick, onOpenConfig, firstActionFocus)
+        }
+    } else {
+        HomeStateContent(state, false, onRetry, onCardClick, onCategoryClick, onOpenConfig, firstActionFocus)
+    }
+}
+
+@Composable
+private fun HomeStateContent(
+    state: HomeUiState,
+    isTv: Boolean,
+    onRetry: () -> Unit,
+    onCardClick: (MediaCard) -> Unit,
+    onCategoryClick: (HomeCategory) -> Unit,
+    onOpenConfig: () -> Unit,
+    firstActionFocus: FocusRequester?,
+) {
     when (state) {
-        HomeUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            com.onefilm.android.tv.compose.design.component.AppLoadingState()
+        HomeUiState.Loading -> if (isTv) {
+            TvContentLoading()
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                com.onefilm.android.tv.compose.design.component.AppLoadingState()
+            }
         }
         HomeUiState.Empty -> TvEmptyState(
             onOpenConfig = onOpenConfig,
@@ -90,6 +115,36 @@ fun HomeScreen(
         is HomeUiState.Error -> StatusMessage(state.message.ifBlank { stringResource(R.string.home_load_failed) }, onRetry)
         is HomeUiState.Content ->
             if (isTv) TvHomeContent(state, onCardClick) else HomeContent(state, onCardClick, onCategoryClick)
+    }
+}
+
+/**
+ * TV 首页内容区占位：外壳（侧栏/品牌行/分类栏）已经渲染，这里只覆盖右侧卡片区，
+ * 避免整屏跳变。
+ */
+@Composable
+private fun TvContentLoading() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(
+                painter = painterResource(R.drawable.app_logo),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.width(180.dp).alpha(0.18f),
+            )
+            Spacer(Modifier.height(18.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.width(26.dp).height(26.dp),
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 2.dp,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.home_loading),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

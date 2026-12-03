@@ -28,9 +28,15 @@
 
         <activity
             android:name=".ui.activity.EntryActivity"
-            android:exported="true"
+            android:exported="false"
             android:screenOrientation="sensorLandscape"
-            android:theme="@style/Theme.Splash">
+            android:theme="@style/Theme.Splash" />
+
+        <!-- 启动直接进 Compose 主界面：外壳（侧栏/品牌行/分类栏）先渲染，加载占位只在内容区 -->
+        <activity
+            android:name="com.onefilm.android.tv.compose.host.ComposeMainActivity"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.ComposeMain">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

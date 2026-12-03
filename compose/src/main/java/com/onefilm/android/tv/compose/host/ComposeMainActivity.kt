@@ -254,11 +254,26 @@ class ComposeMainActivity : ComponentActivity() {
         val favoriteStore = ComposeDependencies.favoriteStore
         val sourceDataSource = ComposeDependencies.sourceDataSource
 
+        // 先按主题模式定好窗口底色，避免 Compose 首帧前出现深色底闪一下
+        val initialSettings = runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+        val themeMode = initialSettings?.themeMode ?: 0
+        ThemeController.apply(themeMode)
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val darkWindow = when (themeMode) {
+            0 -> false
+            1 -> true
+            else -> systemDark
+        }
+        window.setBackgroundDrawable(
+            android.graphics.drawable.ColorDrawable(
+                if (darkWindow) 0xFF1C1C1E.toInt() else 0xFFF2F2F7.toInt(),
+            ),
+        )
+
         setContent {
             PlaybackSession.historyStore = ComposeDependencies.playbackHistoryStore
-            val initialSettings = ComposeDependencies.settingsDataSource.load()
-            ThemeController.apply(initialSettings.themeMode)
-            PosterStyleController.apply(initialSettings.posterStyle)
+            PosterStyleController.apply(initialSettings?.posterStyle ?: 0)
             OneFilmTheme(
                 darkTheme = when (ThemeController.mode) {
                     0 -> false

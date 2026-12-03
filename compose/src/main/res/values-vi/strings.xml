@@ -302,6 +302,7 @@
     <string name="home_category">Danh mục</string>
     <string name="category_load_failed">Tải danh mục thất bại, vui lòng thử lại</string>
     <string name="home_load_failed">Tải thất bại, vui lòng thử lại</string>
+    <string name="home_loading">Đang tải…</string>
     <string name="search_load_failed">Tìm kiếm thất bại, vui lòng thử lại</string>
     <string name="config_tip">Mẹo OneFilm: lần đầu sử dụng, hãy mở Cấu hình → cấp quyền lưu trữ → OK, hoặc mở %1$s trên trình duyệt điện thoại.</string>
     <string name="config_push_off">(dịch vụ đẩy chưa khởi động)</string>

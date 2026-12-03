@@ -21,6 +21,14 @@
 
     <style name="Theme.App" parent="Theme.Base" />
 
+    <!-- 直接进入 Compose 主界面：窗口底色与 App 浅色背景一致，避免深色闪帧 -->
+    <style name="Theme.ComposeMain" parent="Theme.App">
+        <item name="android:windowBackground">#FFF2F2F7</item>
+        <item name="windowSplashScreenBackground">#FFF2F2F7</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+    </style>
+
     <style name="Theme.Crash" parent="Theme.Base">
         <item name="android:windowBackground">@color/grey_800</item>
         <item name="android:windowDisablePreview">true</item>

@@ -302,6 +302,7 @@
     <string name="home_category">分類</string>
     <string name="category_load_failed">分類載入失敗，請重試</string>
     <string name="home_load_failed">載入失敗，請重試</string>
+    <string name="home_loading">正在載入…</string>
     <string name="search_load_failed">搜尋失敗，請重試</string>
     <string name="config_tip">壹影提示：第1次使用點配置點儲存權限再點確定，或者手機瀏覽器直接訪問 %1$s</string>
     <string name="config_push_off">（推送服務未啟動）</string>

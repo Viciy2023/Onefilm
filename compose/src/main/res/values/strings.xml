@@ -302,6 +302,7 @@
     <string name="home_category">Categories</string>
     <string name="category_load_failed">Failed to load categories, please retry</string>
     <string name="home_load_failed">Failed to load, please retry</string>
+    <string name="home_loading">Loading…</string>
     <string name="search_load_failed">Search failed, please retry</string>
     <string name="config_tip">OneFilm tip: on first use, open Config → grant storage permission → OK, or visit %1$s in a phone browser.</string>
     <string name="config_push_off">(push service not started)</string>

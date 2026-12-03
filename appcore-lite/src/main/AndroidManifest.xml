@@ -109,15 +109,9 @@
 
         <activity
             android:name="com.onefilm.android.tv.ui.activity.EntryActivity"
-            android:exported="true"
+            android:exported="false"
             android:screenOrientation="sensorLandscape"
-            android:theme="@style/Theme.Splash">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:theme="@style/Theme.Splash" />
 
         <activity
             android:name="com.onefilm.android.tv.ui.activity.CrashActivity"

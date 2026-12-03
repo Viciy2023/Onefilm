@@ -302,6 +302,7 @@
     <string name="home_category">หมวดหมู่</string>
     <string name="category_load_failed">โหลดหมวดหมู่ไม่สำเร็จ โปรดลองใหม่</string>
     <string name="home_load_failed">โหลดไม่สำเร็จ โปรดลองใหม่</string>
+    <string name="home_loading">กำลังโหลด…</string>
     <string name="search_load_failed">ค้นหาไม่สำเร็จ โปรดลองใหม่</string>
     <string name="config_tip">เคล็ดลับ OneFilm: ครั้งแรกที่ใช้ ให้เปิดการตั้งค่า → ให้สิทธิ์พื้นที่จัดเก็บ → OK หรือเปิด %1$s ในเบราว์เซอร์มือถือ</string>
     <string name="config_push_off">(บริการพุชยังไม่เริ่มทำงาน)</string>
