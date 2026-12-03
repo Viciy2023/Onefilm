@@ -94,6 +94,10 @@ fun LivePlayerRoute(
     canReplay: Boolean = false,
     /** 正在回放的节目名；非空时右上角显示「正在回放：xxx」。 */
     replayTitle: String? = null,
+    /** 线路面板数据。 */
+    lines: List<LiveLineItem> = emptyList(),
+    lineIndex: Int = 0,
+    onSelectLine: (Int) -> Unit = {},
     brightnessHint: Float? = null,
     volumeHint: Int? = null,
     modifier: Modifier = Modifier,
@@ -112,6 +116,7 @@ fun LivePlayerRoute(
         onBrowseVisibleChange(browseVisible)
     }
     var epgVisible by remember { mutableStateOf(false) }
+    var linePanelVisible by remember { mutableStateOf(false) }
     // 面板打开且当前频道有节目单时自动展开第三列（用户仍可手动收起）
     LaunchedEffect(browseVisible, epg) {
         if (browseVisible && epg.isNotEmpty()) epgVisible = true
@@ -152,6 +157,13 @@ fun LivePlayerRoute(
             .focusable()
             .onPreviewKeyEvent { event ->
             if (isMobile) return@onPreviewKeyEvent false
+            if (linePanelVisible) {
+                if (event.key == Key.Back && event.type == KeyEventType.KeyDown) {
+                    linePanelVisible = false
+                    return@onPreviewKeyEvent true
+                }
+                return@onPreviewKeyEvent false
+            }
             if (swallowCenterUp &&
                 event.type == KeyEventType.KeyUp &&
                 (event.key == Key.DirectionCenter || event.key == Key.Enter)
@@ -208,6 +220,7 @@ fun LivePlayerRoute(
             onPrevious = onPreviousChannel,
             onNext = onNextChannel,
             session = session,
+            onOpenLinePanel = { linePanelVisible = true },
             host = tvHost ?: if (isMobile) chromeHost else null,
             onDoubleTapOverride = {
                 browseVisible = !browseVisible
@@ -311,6 +324,24 @@ fun LivePlayerRoute(
                     .background(Color.Black.copy(alpha = 0.6f))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
+        }
+        if (linePanelVisible) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .pointerInput(Unit) { detectTapGestures { linePanelVisible = false } },
+                contentAlignment = Alignment.Center,
+            ) {
+                LiveLinePanel(
+                    lines = lines,
+                    currentIndex = lineIndex,
+                    onSelect = {
+                        onSelectLine(it)
+                        linePanelVisible = false
+                    },
+                )
+            }
         }
     }
 }

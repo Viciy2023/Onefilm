@@ -3,6 +3,7 @@ package com.onefilm.android.tv.compose.feature.live
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +56,12 @@ data class LiveGroupItem(val name: String)
 
 data class LiveChannelItem(val number: String, val name: String, val logo: String = "", val catchup: Boolean = false)
 
+data class LiveLineItem(
+    val number: Int,
+    val ipv6: Boolean,
+    val replay: Boolean,
+    val delayMs: Int? = null,
+)
 data class LiveEpgItem(val time: String, val title: String, val startMs: Long = 0L, val endMs: Long = 0L)
 
 /**
@@ -75,6 +82,10 @@ fun LiveBrowsePanel(
     epg: List<LiveEpgItem>,
     epgVisible: Boolean,
     canReplay: Boolean = false,
+    /** 线路列表与当前线路索引（直播页线路面板）。 */
+    lines: List<LiveLineItem> = emptyList(),
+    lineIndex: Int = 0,
+    onSelectLine: (Int) -> Unit = {},
     onToggleEpg: () -> Unit,
     onSelectGroup: (Int) -> Unit,
     onGroupFocused: (Int) -> Unit = {},
@@ -416,6 +427,77 @@ private fun EpgItem(
                             .background(Color.White),
                     )
                 }
+            }
+        }
+    }
+}
+
+/** 线路选择面板：统一面板样式，每行显示回放支持、IP 属性与延迟。 */
+@Composable
+fun LiveLinePanel(
+    lines: List<LiveLineItem>,
+    currentIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .width(460.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xF21C1C1E))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = "选择线路",
+            color = Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+        )
+        lines.forEachIndexed { index, line ->
+            var focused by remember { mutableStateOf(false) }
+            val selected = index == currentIndex
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        when {
+                            focused -> Color.White
+                            selected -> Color.White.copy(alpha = 0.18f)
+                            else -> Color.Transparent
+                        },
+                    )
+                    .onFocusChanged { focused = it.isFocused || it.hasFocus }
+                    .clickable { onSelect(index) }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "第${line.number}条线路",
+                    color = if (focused) Color.Black else Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (line.replay) "支持回放" else "不支持回放",
+                    color = if (focused) Color.Black.copy(alpha = 0.65f) else Color(0xFFA8C8FF),
+                    fontSize = 11.sp,
+                )
+                Text(
+                    text = if (line.ipv6) "IPV6" else "IPV4",
+                    color = if (focused) Color.Black.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.6f),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+                Text(
+                    text = line.delayMs?.let { "${it}ms" } ?: "—",
+                    color = if (focused) Color.Black.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.6f),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 8.dp).width(52.dp),
+                )
             }
         }
     }

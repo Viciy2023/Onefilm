@@ -280,7 +280,8 @@ public class EpgParser {
         return normalized.isEmpty() ? raw : normalized;
     }
 
-    private static void putNormalized(Map<String, Channel> map, String key, Channel channel) {        String normalized = normalize(key);
+    private static void putNormalized(Map<String, Channel> map, String key, Channel channel) {
+        String normalized = normalize(key);
         if (!normalized.isEmpty() && !normalized.equals(key)) map.putIfAbsent(normalized, channel);
     }
 
@@ -410,6 +411,7 @@ public class EpgParser {
 
     private static void bindResultsToLive(Live live, ProgrammeResult result) {
         int[] counts = {0, 0};
+        List<String> missing = new ArrayList<>();
         live.getGroups().stream()
                 .flatMap(group -> group.getChannel().stream())
                 .forEach(channel -> {
@@ -420,6 +422,11 @@ public class EpgParser {
                         counts[0]++;
                     } else {
                         counts[1]++;
+                        // 只记录“超清/高清”这类常见变体，方便核对匹配缺口
+                        if (missing.size() < 20
+                                && (channel.getName().contains("超清") || channel.getName().contains("高清"))) {
+                            missing.add(channel.getName() + "→" + tvgId);
+                        }
                     }
                     if (channel.getLogo().isEmpty()) {
                         String src = result.srcMap.get(tvgId);
@@ -427,6 +434,7 @@ public class EpgParser {
                     }
                 });
         Log.i(TAG, "bindResultsToLive with-epg=" + counts[0] + " without-epg=" + counts[1]);
+        if (!missing.isEmpty()) Log.i(TAG, "epg missing: " + String.join(", ", missing));
     }
 
     private static EpgData getEpgData(Tv.Programme programme, ZoneId zoneId) {

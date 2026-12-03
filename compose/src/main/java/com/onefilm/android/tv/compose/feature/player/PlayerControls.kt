@@ -240,6 +240,8 @@ fun PlayerControls(
     onSelectEpisode: ((Int) -> Unit)? = null,
     onPrevious: (() -> Unit)? = null,
     onNext: (() -> Unit)? = null,
+    /** 直播页：菜单「线路」改为打开线路面板；为 null 时沿用会话的循环切线路。 */
+    onOpenLinePanel: (() -> Unit)? = null,
     host: PlayerChromeHost? = null,
     session: PlayerUiSession = VodUiSession,
     /** 直播页用：双击切换频道面板，避免与控制条的单击行为冲突。 */
@@ -464,6 +466,7 @@ fun PlayerControls(
             onParse = if (parseEngines.isEmpty()) null else ({ openFromMore(); showParse = true }),
             onOpenQuality = if (session.qualityOptions.size > 1) ({ openFromMore(); showQuality = true }) else null,
             onSwitchLine = if (session.hasAlternatives) ({ session.switchLine() }) else null,
+            onOpenLinePanel = onOpenLinePanel,
             onOpenTracks = ({
                 openFromMore()
                 trackList = session.tracks()

@@ -85,6 +85,9 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private var playerReady = false
     /** 当前是否在回放，以及回放的节目名（右上角提示用）。 */
     private val replayTitle = mutableStateOf<String?>(null)
+    /** 线路面板数据与当前线路。 */
+    private val linesState = mutableStateOf<List<com.onefilm.android.tv.compose.feature.live.LiveLineItem>>(emptyList())
+    private val lineIndexState = mutableIntStateOf(0)
 
     /** 每条线路 8 秒还没 READY 就当作失败，交给控制器换下一条线路（比 PlayerManager 的 15 秒更快）。 */
     private val playWatchdog = Runnable {
@@ -121,6 +124,52 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         return url.contains("pltv") || url.contains("tvod")
     }
 
+    /** 构建线路面板数据，并在后台测量各线路延迟。 */
+    private fun refreshLines(channel: Channel) {
+        val urls = channel.urls
+        linesState.value = urls.mapIndexed { index, url ->
+            com.onefilm.android.tv.compose.feature.live.LiveLineItem(
+                number = index + 1,
+                ipv6 = url.contains("://["),
+                replay = url.contains("PLTV", true) || url.contains("TVOD", true),
+                delayMs = null,
+            )
+        }
+        lineIndexState.value = channel.index
+        if (urls.size <= 1) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val measured = urls.mapIndexed { index, url -> index to measureDelay(url) }
+            withContext(Dispatchers.Main) {
+                val current = linesState.value.toMutableList()
+                measured.forEach { (index, delay) ->
+                    if (index < current.size) current[index] = current[index].copy(delayMs = delay)
+                }
+                linesState.value = current
+            }
+        }
+    }
+
+    private fun measureDelay(url: String): Int? = runCatching {
+        val startedAt = System.currentTimeMillis()
+        val request = okhttp3.Request.Builder()
+            .url(url)
+            .header("Range", "bytes=0-0")
+            .build()
+        com.github.catvod.net.OkHttp.client(3_000L).newCall(request).execute().use { it.isSuccessful }
+        (System.currentTimeMillis() - startedAt).toInt()
+    }.getOrNull()
+
+    private fun selectLine(index: Int) {
+        val current = channel ?: return
+        if (index !in 0 until current.urls.size || index == current.index) return
+        current.setIndex(index)
+        errorState.value = null
+        loadingState.value = true
+        replayTitle.value = null
+        lineIndexState.value = index
+        controller.refresh()
+    }
+
     /** 回放地址：路径里的 /PLTV/ → /TVOD/（大写，主流实现一致），追加 playseek。 */
     private fun buildReplayUrl(channel: Channel, data: com.onefilm.android.tv.bean.EpgData): String? {
         if (!supportsReplay(channel)) return null
@@ -143,17 +192,31 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private fun startReplay(channel: Channel, data: com.onefilm.android.tv.bean.EpgData, url: String) {
         lifecycleScope.launch(Dispatchers.IO) {
             val ok = runCatching {
-                val request = okhttp3.Request.Builder()
-                    .url(url)
-                    .header("Range", "bytes=0-2048")
-                    .build()
-                com.github.catvod.net.OkHttp.client(4_000L)
-                    .newCall(request)
-                    .execute()
-                    .use { response ->
-                        response.isSuccessful &&
-                            response.body?.string().orEmpty().contains("#EXT", true)
-                    }
+                fun fetch(target: String): String = runCatching {
+                    val request = okhttp3.Request.Builder()
+                        .url(target)
+                        .header("Range", "bytes=0-4096")
+                        .build()
+                    com.github.catvod.net.OkHttp.client(4_000L)
+                        .newCall(request)
+                        .execute()
+                        .use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }
+                }.getOrDefault("")
+                fun sequence(body: String): Int? =
+                    Regex("#EXT-X-MEDIA-SEQUENCE:(\\d+)").find(body)?.groupValues?.get(1)?.toIntOrNull()
+                val liveBody = fetch(channel.current)
+                val replayBody = fetch(url)
+                if (replayBody.isEmpty()) {
+                    false
+                } else if (replayBody.contains("#EXT-X-ENDLIST", true) ||
+                    replayBody.contains("PLAYLIST-TYPE:VOD", true)
+                ) {
+                    true
+                } else {
+                    val liveSeq = sequence(liveBody)
+                    val replaySeq = sequence(replayBody)
+                    liveSeq != null && replaySeq != null && replaySeq < liveSeq
+                }
             }.getOrDefault(false)
             withContext(Dispatchers.Main) {
                 if (!ok) {
@@ -308,6 +371,9 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 epg = epgItems,
                 canReplay = channel?.let { supportsReplay(it) } ?: false,
                 replayTitle = replayTitle.value,
+                lines = linesState.value,
+                lineIndex = lineIndexState.value,
+                onSelectLine = { selectLine(it) },
                 onSelectGroup = { index ->
                     groupsState.value.getOrNull(index)?.let { controller.selectGroup(it) }
                 },
@@ -540,12 +606,14 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         errorState.value = null
         loadingState.value = true
         replayTitle.value = null
+        refreshLines(channel)
         // 切台后刷新该频道的节目单（XML EPG 已在解析阶段写入 dataList，这里取当天数据）
         viewModel.getEpg(channel)
     }
 
     override fun renderLineSelection(channel: Channel, show: Boolean) {
         this.channel = channel
+        lineIndexState.value = channel.index
         // 换线（含自动换源）后清掉上一条线路的错误，重新进入加载态
         errorState.value = null
         loadingState.value = true

@@ -38,6 +38,8 @@ class PlayerMenuActions(
     val onOpenQuality: (() -> Unit)?,
     /** 手动换线路；详情页没提供多线路时为 null。 */
     val onSwitchLine: (() -> Unit)?,
+    /** 直播页：打开线路面板（优先于 onSwitchLine）。 */
+    val onOpenLinePanel: (() -> Unit)? = null,
     /** 打开轨道面板（音轨/字幕/视频轨）；没有轨道时为 null。 */
     val onOpenTracks: (() -> Unit)?,
     /** 打开弹幕设置面板。 */
@@ -129,8 +131,8 @@ fun buildPlayerMenu(
     add(
         PlayerMenuEntry(
             s(R.string.player_line, session.flagName.ifBlank { defaultLabel }),
-            actions.onSwitchLine != null,
-        ) { actions.onSwitchLine?.invoke() },
+            actions.onOpenLinePanel != null || actions.onSwitchLine != null,
+        ) { actions.onOpenLinePanel?.invoke() ?: actions.onSwitchLine?.invoke() },
     )
     if (!isLive) {
         add(
