@@ -38,12 +38,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -84,14 +80,8 @@ fun HomeScreen(
     isTv: Boolean = false,
 ) {
     if (isTv) {
-        // TV：外壳常驻；首帧只画框架+占位（最轻），下一帧再上卡片，缩短首帧耗时
-        var contentReady by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            contentReady = true
-        }
-        val shown = if (contentReady) state else HomeUiState.Loading
-        Crossfade(targetState = shown, animationSpec = tween(240), label = "home-content") { current ->
+        // TV：外壳常驻，状态切换淡入；首帧即框架+卡片同步出现
+        Crossfade(targetState = state, animationSpec = tween(240), label = "home-content") { current ->
             HomeStateContent(current, true, onRetry, onCardClick, onCategoryClick, onOpenConfig, firstActionFocus)
         }
     } else {
