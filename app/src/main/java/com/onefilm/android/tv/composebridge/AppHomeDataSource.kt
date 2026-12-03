@@ -46,6 +46,21 @@ class AppHomeDataSource : HomeDataSource {
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
     )
 
+    init {
+        // 后台预读首帧快照：赶在 Compose 首次组合前把 feed 放进内存，冷启动可直接出卡片。
+        // 放到子线程，避免 App.onCreate 主线程多做一次反序列化。
+        Thread {
+            val cached = runCatching { DiskCache.read<HomeFeed>(cacheKey(), CACHE_TTL_MS) }.getOrNull()
+            if (cached != null && HomeFeedCache.feed == null) {
+                HomeFeedCache.feed = cached
+                android.util.Log.d(
+                    "ComposeHome",
+                    "preload hit hero=${cached.hero.size} sections=${cached.sections.size}",
+                )
+            }
+        }.start()
+    }
+
     fun prefetch() {
         if (prefetchJob != null) return
         prefetchJob = prefetchScope.async { doLoad() }
