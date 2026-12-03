@@ -22,6 +22,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import com.onefilm.android.tv.R;
+import com.onefilm.android.tv.compose.bridge.ComposeDependencies;
 import com.onefilm.android.tv.compose.host.ComposeMainActivity;
 import com.onefilm.android.tv.ui.custom.SplashProgressView;
 
@@ -138,6 +139,22 @@ public class EntryActivity extends Activity {
             return;
         }
         routed = true;
+        int target = 0;
+        try {
+            target = ComposeDependencies.INSTANCE.getSettingsDataSource().load().getStartupTarget();
+        } catch (Throwable ignored) {
+        }
+        if (target == 1) {
+            try {
+                Intent live = new Intent(this, LivePlayerActivity.class);
+                live.putExtra(LivePlayerActivity.EXTRA_FROM_STARTUP, true);
+                startActivity(live);
+                finish();
+                return;
+            } catch (Throwable ignored) {
+                // 启动直播失败：回退点播
+            }
+        }
         startActivity(new Intent(this, ComposeMainActivity.class));
         finish();
     }

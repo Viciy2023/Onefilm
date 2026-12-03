@@ -126,6 +126,7 @@ fun SettingsScreen(
     var editDepotLines by remember { mutableStateOf<List<ConfigLine>>(emptyList()) }
     var editDepotTitle by remember { mutableStateOf("") }
     var showClearCacheConfirm by remember { mutableStateOf(false) }
+    var showStartupDialog by remember { mutableStateOf(false) }
     var showSearchSites by remember { mutableStateOf(false) }
     var showPosterStyleHint by remember { mutableStateOf(false) }
     var showContact by remember { mutableStateOf(false) }
@@ -180,6 +181,7 @@ fun SettingsScreen(
     val aiEndpointFocus = remember { List(2) { FocusRequester() } }
     val danmakuApiFocus = remember { FocusRequester() }
     val epgRowFocus = remember { FocusRequester() }
+    val startupRowFocus = remember { FocusRequester() }
     val blockWordsFocus = remember { FocusRequester() }
     val uaRowFocus = remember { FocusRequester() }
     val contactQrBringIntoView = remember { BringIntoViewRequester() }
@@ -900,6 +902,19 @@ fun SettingsScreen(
             SettingsGroupTitle(2, stringResource(R.string.settings_appearance), settingsExpanded[2] == true) { settingsExpanded[2] = !(settingsExpanded[2] == true) }
             }
             if (settingsExpanded[2] == true) {
+            item(span = { GridItemSpan(1) }) {
+            SettingsPanelRow {
+                ActionRow(
+                    title = stringResource(R.string.settings_startup_title),
+                    value = if (snapshot.startupTarget == 1) {
+                        stringResource(R.string.settings_startup_live)
+                    } else {
+                        stringResource(R.string.settings_startup_vod)
+                    },
+                    modifier = Modifier.focusRequester(startupRowFocus),
+                ) { showStartupDialog = true }
+            }
+            }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 val languageTags = com.onefilm.android.tv.compose.bridge.LanguageBridge.tags()
@@ -1834,6 +1849,66 @@ fun SettingsScreen(
                 snapshot = dataSource.load()
             },
         )
+    }
+
+    if (showStartupDialog) {
+        val startupFirstFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            delay(60)
+            runCatching { startupFirstFocus.requestFocus() }
+        }
+        val closeStartup = {
+            showStartupDialog = false
+            scope.launch {
+                delay(150)
+                runCatching { startupRowFocus.requestFocus() }
+            }
+        }
+        SettingsDialog(
+            onDismiss = { closeStartup() },
+            width = 360.dp,
+            padding = 12.dp,
+        ) {
+            Text(
+                text = stringResource(R.string.settings_startup_title),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.settings_startup_hint),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TvTagButton(
+                    text = stringResource(R.string.settings_startup_vod),
+                    selected = snapshot.startupTarget == 0,
+                    modifier = Modifier.weight(1f).then(
+                        if (snapshot.startupTarget == 0) Modifier.focusRequester(startupFirstFocus) else Modifier,
+                    ),
+                    onClick = {
+                        refresh { setStartupTarget(0) }
+                        closeStartup()
+                    },
+                )
+                TvTagButton(
+                    text = stringResource(R.string.settings_startup_live),
+                    selected = snapshot.startupTarget == 1,
+                    modifier = Modifier.weight(1f).then(
+                        if (snapshot.startupTarget == 1) Modifier.focusRequester(startupFirstFocus) else Modifier,
+                    ),
+                    onClick = {
+                        refresh { setStartupTarget(1) }
+                        closeStartup()
+                    },
+                )
+            }
+        }
     }
 
     if (showClearCacheConfirm) {

@@ -39,7 +39,18 @@
 
     <!-- Settings (TV) -->
     <string name="settings_network">Mạng</string>
-    <string name="settings_appearance">Giao diện</string>
+    <string name="settings_appearance">Hệ thống &amp; giao diện</string>
+    
+    <string name="settings_startup_title">Trang khởi động</string>
+    <string name="settings_startup_vod">Giao diện VOD</string>
+    <string name="settings_startup_live">Truyền hình trực tiếp</string>
+    <string name="settings_startup_hint">Trang mở khi khởi động nguội</string>
+    <string name="live_back_title">Dừng phát</string>
+    <string name="live_back_message">Đã khởi động ở chế độ Live. Bạn muốn làm gì?</string>
+    <string name="live_back_exit_app">Thoát ứng dụng</string>
+    <string name="live_back_to_vod">Về VOD</string>
+    <string name="live_start_fail_title">Không thể khởi động Live</string>
+    <string name="live_start_fail_no_config">Chưa cấu hình nguồn Live</string>
     <string name="settings_screen">Màn hình</string>
     <string name="settings_playback">Phát lại</string>
     <string name="settings_audio">Âm thanh</string>

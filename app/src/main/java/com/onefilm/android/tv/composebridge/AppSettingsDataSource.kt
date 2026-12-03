@@ -46,6 +46,7 @@ import kotlinx.coroutines.withContext
 private const val EPG_KEY = "live_epg_url"
 private const val EPG_NAME_KEY = "live_epg_name"
 private const val EPG_SAVED_KEY = "live_epg_saved"
+private const val STARTUP_KEY = "startup_target"
 
 class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
@@ -70,6 +71,10 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun setEpgUrl(url: String) {
         com.github.catvod.utils.Prefers.put(EPG_KEY, url.trim())
+    }
+
+    override fun setStartupTarget(target: Int) {
+        com.github.catvod.utils.Prefers.put(STARTUP_KEY, target.coerceIn(0, 1))
     }
 
     override fun setEpgName(name: String) {
@@ -234,6 +239,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         configUrl = VodConfig.getUrl().orEmpty(),
         liveConfigUrl = LiveConfig.getUrl().orEmpty(),
         wallConfigUrl = WallConfig.getUrl().orEmpty(),
+        startupTarget = com.github.catvod.utils.Prefers.getInt(STARTUP_KEY, 0),
         epgUrl = com.github.catvod.utils.Prefers.getString(EPG_KEY, ""),
         epgName = com.github.catvod.utils.Prefers.getString(EPG_NAME_KEY, ""),
         epgSaved = run {

@@ -40,6 +40,8 @@ data class SettingsSnapshot(
     val epgUrl: String = "",
     /** 用户给 EPG 接口起的名称；为空时界面显示「EPG 接口」。 */
     val epgName: String = "",
+    /** 启动页目标：0=点播界面，1=直播。 */
+    val startupTarget: Int = 0,
     /** 已保存的 EPG 接口列表（current 表示当前生效）。 */
     val epgSaved: List<EpgEntry> = emptyList(),
     val incognito: Boolean,
@@ -108,6 +110,9 @@ interface SettingsDataSource {
 
     /** EPG 接口名称（与点播/直播接口一致，可留空）。 */
     fun setEpgName(name: String) {}
+
+    /** 启动页目标：0=点播界面，1=直播。 */
+    fun setStartupTarget(target: Int) {}
 
     /** 保存一条 EPG 接口并设为当前（已存在同地址则更新名称）。 */
     fun saveEpg(name: String, url: String) {}

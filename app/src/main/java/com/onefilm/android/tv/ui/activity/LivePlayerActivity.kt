@@ -64,6 +64,9 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
     private val loadingState = mutableStateOf(true)
     private val errorState = mutableStateOf<String?>(null)
+    /** 启动即直播失败原因：非空时弹窗提示并回退点播。 */
+    private val startupErrorState = mutableStateOf<String?>(null)
+    private var startupLive = false
     /** 首次进入直播且还没出现画面时显示的启动页；切台不会重新置位。 */
     private val splashState = mutableStateOf(true)
     private val splashShownAt = SystemClock.elapsedRealtime()
@@ -278,6 +281,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        startupLive = intent?.getBooleanExtra(EXTRA_FROM_STARTUP, false) == true
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
         legacy = AppLegacyPlayer().apply {
@@ -322,8 +326,13 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         viewModel.playback().observe(this) { it?.let { result -> controller.onPlaybackResult(result) } }
         viewModel.error().observe(this) { message ->
             if (!message.isNullOrBlank()) {
-                errorState.value = message
-                loadingState.value = false
+                if (startupLive) {
+                    startupErrorState.value = message
+                    loadingState.value = false
+                } else {
+                    errorState.value = message
+                    loadingState.value = false
+                }
             }
         }
         viewModel.epg().observe(this) { epg ->
@@ -380,6 +389,14 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 loading = loadingState.value,
                 showSplash = splashState.value,
                 error = errorState.value,
+                startupLive = startupLive,
+                startupError = startupErrorState.value,
+                onStartupErrorConfirm = {
+                    startupErrorState.value = null
+                    goToVod()
+                },
+                onExitApp = { finishAffinity() },
+                onBackToVod = { if (startupLive) goToVod() else finish() },
                 groups = groupItems,
                 channels = channelItems,
                 groupIndex = groupIndexState.value,
@@ -488,6 +505,16 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         }
     }
 
+    /** 直播失败：启动即直播时记录原因并弹窗回退点播；普通进入仍用页面错误提示。 */
+    private fun handleLiveError(msg: String?) {
+        loadingState.value = false
+        if (startupLive) {
+            startupErrorState.value = msg?.takeIf { it.isNotBlank() }
+                ?: getString(com.onefilm.android.tv.compose.R.string.live_start_fail_no_config)
+        } else {
+            errorState.value = msg
+        }
+    }
     private fun loadLive() {
         loadLiveStartedAt = System.currentTimeMillis()
         android.util.Log.i("LiveUrl", "loadLive start")
@@ -508,8 +535,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     }
 
                     override fun error(msg: String) {
-                        errorState.value = msg
-                        loadingState.value = false
+                        handleLiveError(msg)
                     }
                 })
                 return
@@ -522,16 +548,14 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     }
 
                     override fun error(msg: String) {
-                        errorState.value = msg
-                        loadingState.value = false
+                        handleLiveError(msg)
                     }
                 })
             } else {
                 viewModel.parse(home)
             }
         } catch (t: Throwable) {
-            errorState.value = t.message
-            loadingState.value = false
+            handleLiveError(t.message)
         }
     }
 
@@ -730,7 +754,17 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         super.onDestroy()
     }
 
+    /** 启动即直播失败或返回点播：清任务并进入点播主界面。 */
+    private fun goToVod() {
+        val intent = android.content.Intent(this, com.onefilm.android.tv.compose.host.ComposeMainActivity::class.java)
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        startActivity(intent)
+        finish()
+    }
+
     companion object {
+        const val EXTRA_FROM_STARTUP = "from_startup"
+
         /** 供 AppLiveLauncher 反射调用（LITE 不编译本类，不能用编译期引用）。 */
         @JvmStatic
         fun start(context: android.content.Context) {

@@ -123,6 +123,160 @@ fun ExitAppDialog(
     }
 }
 
+/**
+ * 直播页返回弹窗：
+ * - 启动即直播（任务根）：退出应用 / 返回到点播 / 取消
+ * - 从点播进入直播：返回到点播 / 取消
+ * 样式与退出确认弹窗一致，默认焦点在「取消」。
+ */
+@Composable
+fun LiveBackDialog(
+    startupLive: Boolean,
+    onExitApp: () -> Unit,
+    onBackToVod: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val cancelFocus = remember { FocusRequester() }
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = false,
+        ),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                ),
+                modifier = Modifier.widthIn(min = 420.dp, max = 560.dp),
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+                    Text(
+                        text = stringResource(R.string.live_back_title),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.live_back_message),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (startupLive) {
+                            DialogAction(
+                                label = stringResource(R.string.live_back_exit_app),
+                                modifier = Modifier.weight(1f),
+                                onClick = onExitApp,
+                            )
+                        }
+                        DialogAction(
+                            label = stringResource(R.string.live_back_to_vod),
+                            modifier = Modifier.weight(1f),
+                            onClick = onBackToVod,
+                        )
+                        DialogAction(
+                            label = stringResource(R.string.settings_cancel),
+                            focusRequester = cancelFocus,
+                            modifier = Modifier.weight(1f),
+                            onClick = onCancel,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        delay(60)
+        runCatching { cancelFocus.requestFocus() }
+    }
+}
+
+/** 启动即直播失败：显示具体原因，确认后进入点播主界面。 */
+@Composable
+fun LiveStartupErrorDialog(
+    message: String,
+    onConfirm: () -> Unit,
+) {
+    val confirmFocus = remember { FocusRequester() }
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = false,
+        ),
+    ) {
+        Box(
+            Modifier.fillMaxSize().padding(12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                ),
+                modifier = Modifier.widthIn(min = 340.dp, max = 460.dp),
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+                    Text(
+                        text = stringResource(R.string.live_start_fail_title),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = message,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        DialogAction(
+                            label = stringResource(R.string.settings_got_it),
+                            focusRequester = confirmFocus,
+                            onClick = onConfirm,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        delay(60)
+        runCatching { confirmFocus.requestFocus() }
+    }
+}
+
 @Composable
 fun StorageIntroDialog(
     onGrant: () -> Unit,

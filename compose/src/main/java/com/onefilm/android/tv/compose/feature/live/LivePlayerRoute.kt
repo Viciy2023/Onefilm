@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import com.onefilm.android.tv.compose.feature.player.FlatTile
+import com.onefilm.android.tv.compose.host.LiveBackDialog
+import com.onefilm.android.tv.compose.host.LiveStartupErrorDialog
 import com.onefilm.android.tv.compose.feature.player.PanelScrim
 import com.onefilm.android.tv.compose.feature.player.PlayerChromeHost
 import com.onefilm.android.tv.compose.feature.player.PlayerControls
@@ -114,6 +116,13 @@ fun LivePlayerRoute(
     canReplay: Boolean = false,
     /** 正在回放的节目名；非空时右上角显示「正在回放：xxx」。 */
     replayTitle: String? = null,
+    /** 启动即直播（任务根）：返回弹窗多一个「退出应用」。 */
+    startupLive: Boolean = false,
+    /** 启动即直播失败原因；非空时显示提示，确认后回退点播。 */
+    startupError: String? = null,
+    onStartupErrorConfirm: () -> Unit = {},
+    onExitApp: () -> Unit = {},
+    onBackToVod: () -> Unit = {},
     /** 线路面板数据。 */
     lines: List<LiveLineItem> = emptyList(),
     lineIndex: Int = 0,
@@ -123,6 +132,7 @@ fun LivePlayerRoute(
     modifier: Modifier = Modifier,
 ) {
     var browseVisible by remember { mutableStateOf(false) }
+    var showBackDialog by remember { mutableStateOf(false) }
     // 启动页淡出：首帧到达后 220ms 内消隐，避免画面突然跳出来
     val splashAlpha by animateFloatAsState(
         targetValue = if (showSplash) 1f else 0f,
@@ -243,7 +253,7 @@ fun LivePlayerRoute(
         PlayerControls(
             inline = false,
             onToggleFullscreen = {},
-            onBack = onBack,
+            onBack = if (isMobile) onBack else ({ showBackDialog = true }),
             onPrevious = onPreviousChannel,
             onNext = onNextChannel,
             session = session,
@@ -375,6 +385,26 @@ fun LivePlayerRoute(
                     }
                 }
             }
+        }
+        if (showBackDialog) {
+            LiveBackDialog(
+                startupLive = startupLive,
+                onExitApp = {
+                    showBackDialog = false
+                    onExitApp()
+                },
+                onBackToVod = {
+                    showBackDialog = false
+                    onBackToVod()
+                },
+                onCancel = { showBackDialog = false },
+            )
+        }
+        if (startupError != null) {
+            LiveStartupErrorDialog(
+                message = startupError,
+                onConfirm = onStartupErrorConfirm,
+            )
         }
     }
 }

@@ -39,7 +39,18 @@
 
     <!-- Settings (TV) -->
     <string name="settings_network">เครือข่าย</string>
-    <string name="settings_appearance">รูปลักษณ์</string>
+    <string name="settings_appearance">ระบบและรูปลักษณ์</string>
+    
+    <string name="settings_startup_title">หน้าเริ่มต้น</string>
+    <string name="settings_startup_vod">VOD</string>
+    <string name="settings_startup_live">ถ่ายทอดสด</string>
+    <string name="settings_startup_hint">หน้าที่เปิดเมื่อเริ่มต้น</string>
+    <string name="live_back_title">หยุดเล่น</string>
+    <string name="live_back_message">เริ่มในโหมดถ่ายทอดสด ต้องการทำอะไรต่อ?</string>
+    <string name="live_back_exit_app">ออกจากแอป</string>
+    <string name="live_back_to_vod">กลับไป VOD</string>
+    <string name="live_start_fail_title">ไม่สามารถเริ่มถ่ายทอดสด</string>
+    <string name="live_start_fail_no_config">ยังไม่ได้ตั้งค่าแหล่งถ่ายทอดสด</string>
     <string name="settings_screen">หน้าจอ</string>
     <string name="settings_playback">การเล่น</string>
     <string name="settings_audio">เสียง</string>

@@ -39,7 +39,18 @@
 
     <!-- Settings (TV) -->
     <string name="settings_network">Network</string>
-    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance">System &amp; appearance</string>
+    
+    <string name="settings_startup_title">Start page</string>
+    <string name="settings_startup_vod">VOD</string>
+    <string name="settings_startup_live">Live</string>
+    <string name="settings_startup_hint">Page shown on cold start</string>
+    <string name="live_back_title">Stop playback</string>
+    <string name="live_back_message">Started in Live. What should happen next?</string>
+    <string name="live_back_exit_app">Exit app</string>
+    <string name="live_back_to_vod">Back to VOD</string>
+    <string name="live_start_fail_title">Cannot start Live</string>
+    <string name="live_start_fail_no_config">No live source configured</string>
     <string name="settings_screen">Screen</string>
     <string name="settings_playback">Playback</string>
     <string name="settings_audio">Audio</string>
