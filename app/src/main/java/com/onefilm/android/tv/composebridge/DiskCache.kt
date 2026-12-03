@@ -37,4 +37,12 @@ object DiskCache {
     fun delete(name: String) {
         runCatching { file(name).delete() }
     }
+
+    /** 按前缀批量删除（例如某接口下所有主页源/语言的首页快照）。 */
+    fun deletePrefix(prefix: String) {
+        runCatching {
+            Path.cache().listFiles { _, name -> name.startsWith("onefilm_$prefix") }
+                ?.forEach { it.delete() }
+        }
+    }
 }

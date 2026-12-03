@@ -21,6 +21,9 @@ class AppHomeDataSource : HomeDataSource {
     /**
      * 磁盘缓存按「接口地址 + 主页源」隔离：
      * 首页影片永远来自接口 JSON 声明的主页源，切换站点不会换内容。
+     *
+     * <p>主页源优先取 ConfigHomeStore 里已经落盘的值，这样冷启动（VOD 配置尚未加载）
+     * 读缓存时也能算出和 load() 写入时一致的键，不会因为 getHome() 还是空站点而读 miss。
      */
     private fun cacheKey(): String {
         val configUrl = VodConfig.getUrl().orEmpty()
@@ -30,16 +33,17 @@ class AppHomeDataSource : HomeDataSource {
     }
 
     init {
+        // 只用于首帧垫底：命中就先渲染旧快照，随后 load() 照常请求最新数据并覆盖
         HomeFeedCache.feed = runCatching {
             DiskCache.read<HomeFeed>(cacheKey(), 24 * 60 * 60_000L)
         }.getOrNull()
     }
 
-    /** 接口 JSON 自己声明的主页源；取不到时退回当前站点。 */
+    /** 接口 JSON 自己声明的主页源；优先用落盘记录，取不到时退回当前站点。 */
     private fun pinnedHomeKey(): String? {
         val url = VodConfig.getUrl().orEmpty()
         val pinned = ConfigHomeStore.get(url)
-        if (!pinned.isNullOrBlank() && VodConfig.get().getSite(pinned).key.isNotBlank()) return pinned
+        if (!pinned.isNullOrBlank()) return pinned
         return runCatching { VodConfig.get().getHome().key }.getOrNull()
     }
 

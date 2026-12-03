@@ -499,7 +499,8 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
                 if (type == 0) {
                     // 换接口后必须丢掉首页与它的分类，否则会停留在上一份接口的分类上。
                     HomeFeedCache.feed = null
-                    DiskCache.delete("home_" + url.hashCode())
+                    // 缓存文件名为 onefilm_home_<接口hash>_<主页源hash>_<语言>.ser
+                    DiskCache.deletePrefix("home_${url.hashCode()}_")
                 }
                 if (type == 1) {
                     com.github.catvod.utils.Prefers.put("compose_live_url", url)
