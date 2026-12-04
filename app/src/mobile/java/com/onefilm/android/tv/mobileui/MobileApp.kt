@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
+import com.onefilm.android.tv.compose.bridge.ExternalPlaybackRequest
 import com.onefilm.android.tv.compose.bridge.HomeCategory
 import com.onefilm.android.tv.compose.bridge.HomeFeedCache
 import com.onefilm.android.tv.compose.bridge.LibraryData
@@ -84,6 +85,7 @@ import com.onefilm.android.tv.compose.bridge.SearchDataSource
 import com.onefilm.android.tv.compose.bridge.UpdateInfo
 import com.onefilm.android.tv.compose.feature.home.HomeSitePickerDialog
 import com.onefilm.android.tv.compose.feature.home.HomeUiState
+import com.onefilm.android.tv.compose.feature.player.PlaybackEpisode
 import com.onefilm.android.tv.compose.feature.player.PlaybackSession
 import com.onefilm.android.tv.compose.feature.search.SearchSession
 import com.onefilm.android.tv.compose.feature.search.SearchUiState
@@ -119,6 +121,9 @@ sealed interface MobileScreen {
 
     /** 网盘直接播放：不经过详情页，返回时回到进入前的页面（继续观看 Tab）。 */
     data class NetdiskPlayer(val returnTo: MobileScreen = Root) : MobileScreen
+
+    /** 外部链接/文件直接播放：返回时停播并回到首页。 */
+    data class ExternalPlayer(val returnTo: MobileScreen = Root) : MobileScreen
 }
 
 @Composable
@@ -164,6 +169,29 @@ fun MobileApp() {
     var searchHistory by remember { mutableStateOf(MobileSearchHistory.load(context)) }
     var searchActive by remember { mutableStateOf(false) }
     var screen by remember { mutableStateOf<MobileScreen>(MobileScreen.Root) }
+    // 外部 App 通过 VIEW/SEND 交来的地址：入口 Activity 只写 pending，这里消费并直接播放。
+    val pendingExternalPlay = ExternalPlaybackRequest.pending
+    LaunchedEffect(pendingExternalPlay) {
+        val request = pendingExternalPlay ?: return@LaunchedEffect
+        ExternalPlaybackRequest.pending = null
+        val url = request.url
+        PlaybackSession.setQueue(
+            key = "push_agent",
+            id = url,
+            vodTitle = url,
+            vodPoster = null,
+            flag = "push",
+            episodes = listOf(PlaybackEpisode("外部播放", url)),
+            index = 0,
+        )
+        // 本地文件直接播；网络地址走解析流程（站点解析 + 网页解析引擎）
+        if (request.direct) {
+            PlaybackSession.play(context, url)
+        } else {
+            PlaybackSession.playEpisode(context, 0, ComposeDependencies.playbackResolver)
+        }
+        screen = MobileScreen.ExternalPlayer()
+    }
     // 手机端更新检查：进主界面 30 秒后查一次，是否强制由数据源按设置判定。
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateProgress by remember { mutableIntStateOf(-1) }
@@ -551,6 +579,17 @@ fun MobileApp() {
             }
             MobilePlayerScreen(onBack = back)
             // 系统返回键同样停播，避免只退出界面但声音还在。
+            BackHandler(enabled = true) { back() }
+            return
+        }
+
+        is MobileScreen.ExternalPlayer -> {
+            val back: () -> Unit = {
+                // 外部链接同样按临时播放处理：返回即停播，避免声音留在后台。
+                PlaybackSession.stop()
+                screen = current.returnTo
+            }
+            MobilePlayerScreen(onBack = back)
             BackHandler(enabled = true) { back() }
             return
         }
