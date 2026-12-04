@@ -1,6 +1,7 @@
 package com.onefilm.android.tv.compose.feature.live
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
@@ -181,6 +182,15 @@ fun LivePlayerRoute(
     }
     var lastAction by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
 
+    // 手机端没有 D-pad 预览键，用系统返回统一走「退出播放」弹窗；先关面板再弹窗。
+    BackHandler(enabled = isMobile) {
+        when {
+            linePanelVisible -> linePanelVisible = false
+            browseVisible -> browseVisible = false
+            else -> showBackDialog = true
+        }
+    }
+
     // 参考 onetv-iptv：面板 15 秒无操作自动关闭
     LaunchedEffect(browseVisible, lastAction) {
         if (!browseVisible) return@LaunchedEffect
@@ -254,7 +264,7 @@ fun LivePlayerRoute(
         PlayerControls(
             inline = false,
             onToggleFullscreen = {},
-            onBack = if (isMobile) onBack else ({ showBackDialog = true }),
+            onBack = { showBackDialog = true },
             onPrevious = onPreviousChannel,
             onNext = onNextChannel,
             session = session,

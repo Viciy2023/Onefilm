@@ -763,7 +763,15 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
     /** 启动即直播失败或返回点播：清任务并进入点播主界面。 */
     private fun goToVod() {
-        val intent = android.content.Intent(this, com.onefilm.android.tv.compose.host.ComposeMainActivity::class.java)
+        // 手机宿主是竖屏的 MobileComposeActivity；TV/LITE 仍是 ComposeMainActivity。
+        val host = if (packageName.endsWith(".mobile")) {
+            runCatching {
+                Class.forName("com.onefilm.android.tv.ui.activity.MobileComposeActivity")
+            }.getOrNull() ?: com.onefilm.android.tv.compose.host.ComposeMainActivity::class.java
+        } else {
+            com.onefilm.android.tv.compose.host.ComposeMainActivity::class.java
+        }
+        val intent = android.content.Intent(this, host)
         intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
         startActivity(intent)
         finish()

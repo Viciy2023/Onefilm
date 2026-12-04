@@ -24,6 +24,7 @@ import androidx.annotation.Nullable;
 import com.onefilm.android.tv.R;
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies;
 import com.onefilm.android.tv.compose.host.ComposeMainActivity;
+import com.onefilm.android.tv.composebridge.StartupTarget;
 import com.onefilm.android.tv.ui.custom.SplashProgressView;
 
 /**
@@ -139,12 +140,12 @@ public class EntryActivity extends Activity {
             return;
         }
         routed = true;
-        int target = 0;
+        int target = StartupTarget.VOD;
         try {
             target = ComposeDependencies.INSTANCE.getSettingsDataSource().load().getStartupTarget();
         } catch (Throwable ignored) {
         }
-        if (target == 1) {
+        if (StartupTarget.isLive(target)) {
             try {
                 Intent live = new Intent(this, LivePlayerActivity.class);
                 live.putExtra(LivePlayerActivity.EXTRA_FROM_STARTUP, true);
