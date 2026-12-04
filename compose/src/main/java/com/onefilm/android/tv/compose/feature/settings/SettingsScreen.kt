@@ -2206,6 +2206,8 @@ private fun AiEndpointPanel(
     // 与「点播接口」二屏一致：进入后把焦点放到第一个输入框，否则 TV 遥控器无处落脚
     val touch = LocalConfiguration.current.screenWidthDp < 600
     val firstSavedFocus = remember { FocusRequester() }
+    val keyFieldFocus = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
     var lastSavedCount by remember { mutableIntStateOf(savedLines.size) }
     LaunchedEffect(Unit) {
         if (touch) return@LaunchedEffect
@@ -2260,18 +2262,36 @@ private fun AiEndpointPanel(
             onValueChange = onUrlChange,
             placeholder = urlPlaceholder,
         )
-        ConfigTextField(
-            value = key,
-            onValueChange = onKeyChange,
-            placeholder = keyPlaceholder,
-            password = true,
-        )
-        if (hasKey) {
-            SettingsButton(
-                text = stringResource(R.string.settings_clear_key),
-                onClick = onClearKey,
-                enabled = !loading,
-            )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) {
+                ConfigTextField(
+                    value = key,
+                    onValueChange = onKeyChange,
+                    placeholder = keyPlaceholder,
+                    fieldModifier = Modifier.focusRequester(keyFieldFocus),
+                    password = true,
+                )
+            }
+            if (hasKey) {
+                // 与已保存线路的「删除」同款按钮，放在 KEY 输入框同一行右侧
+                TvTagButton(
+                    text = stringResource(R.string.settings_clear_key),
+                    modifier = Modifier.width(96.dp),
+                    enabled = !loading,
+                    onClick = {
+                        onClearKey()
+                        // 按钮清空后会消失，显式把焦点还给 KEY 输入框，避免遥控器焦点丢失
+                        scope.launch {
+                            delay(60)
+                            runCatching { keyFieldFocus.requestFocus() }
+                        }
+                    },
+                )
+            }
         }
         if (model != null && onModelChange != null) {
             ConfigTextField(
