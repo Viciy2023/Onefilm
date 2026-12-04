@@ -294,9 +294,11 @@ object PlaybackSession {
     val renderLabel: String get() = if (textureRender) "Texture" else "Surface"
     val resizeLabel: String
         get() = when (resizeMode) {
+            AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH -> str(R.string.player_resize_16_9)
+            AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT -> str(R.string.player_resize_4_3)
+            AspectRatioFrameLayout.RESIZE_MODE_FILL -> str(R.string.player_resize_fill)
             AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> str(R.string.player_resize_crop)
-            AspectRatioFrameLayout.RESIZE_MODE_FILL -> str(R.string.player_resize_stretch)
-            else -> str(R.string.player_resize_fit)
+            else -> str(R.string.player_resize_original)
         }
 
     fun toggleRenderMode() {
@@ -305,11 +307,8 @@ object PlaybackSession {
     }
 
     fun cycleResizeMode() {
-        resizeMode = when (resizeMode) {
-            AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-            AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-            else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-        }
+        // 与旧版播放器一致：原始 → 16:9 → 4:3 → 填充 → 裁剪
+        resizeMode = (resizeMode + 1) % 5
     }
 
     fun cycleSubtitle() {

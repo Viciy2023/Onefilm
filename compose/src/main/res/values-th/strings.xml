@@ -266,6 +266,10 @@
     <string name="player_resize_crop">ครอป</string>
     <string name="player_resize_stretch">ยืด</string>
     <string name="player_resize_fit">พอดี</string>
+    <string name="player_resize_original">ต้นฉบับ</string>
+    <string name="player_resize_16_9">16:9</string>
+    <string name="player_resize_4_3">4:3</string>
+    <string name="player_resize_fill">เต็ม</string>
     <string name="player_no_subtitle">ไม่มีคำบรรยาย</string>
     <string name="player_color_white">ขาว</string>
     <string name="player_no_audio_track">ไม่มีแทร็กเสียง</string>
@@ -486,6 +490,7 @@
     <string name="settings_ai_subtitle_test_hint">แปลเฉพาะผลการรู้จำภาษาต่างประเทศ ภาษาจีนจะแสดงข้อความเดิม</string>
     <string name="settings_ai_subtitle_base_url">ที่อยู่ API</string>
     <string name="settings_ai_saved">บันทึกบริการแปลแล้ว</string>
+    <string name="settings_clear_key">ล้างคีย์</string>
     <string name="settings_ai_llm_model_hint">deepseek-chat</string>
     <string name="settings_ai_subtitle_translate_hint">แปลผลการรู้จำภาษาต่างประเทศเป็นจีนตัวย่อ</string>
     <string name="settings_ai_subtitle_downloading">กำลังดาวน์โหลด</string>

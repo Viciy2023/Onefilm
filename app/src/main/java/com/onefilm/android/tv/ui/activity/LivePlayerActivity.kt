@@ -283,6 +283,21 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         super.onCreate(savedInstanceState)
         startupLive = intent?.getBooleanExtra(EXTRA_FROM_STARTUP, false) == true
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        if (isMobile) {
+            // 手机直播必须真正全屏：隐藏状态栏/导航栏，窗口底色改黑，避免顶部出现白色状态栏带
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+            val controller = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+            controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            @Suppress("DEPRECATION")
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            window.setBackgroundDrawable(
+                android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK),
+            )
+        }
 
         legacy = AppLegacyPlayer().apply {
             listener = object : LegacyPlayerListener {

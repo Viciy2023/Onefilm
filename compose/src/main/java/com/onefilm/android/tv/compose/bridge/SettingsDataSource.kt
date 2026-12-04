@@ -192,6 +192,15 @@ interface SettingsDataSource {
     fun allConfigLines(): List<ConfigLine>
     fun deleteConfigLine(type: Int, url: String)
 
+    /** 额外接口（3=弹幕, 4=MTran, 5=大模型）：保存一条线路并设为当前。 */
+    fun saveEndpointLine(type: Int, name: String, url: String, key: String, model: String) {}
+
+    /** 额外接口：把已保存线路设为当前（含密钥/模型）。 */
+    fun applyEndpointLine(type: Int, url: String) {}
+
+    /** 额外接口：清除指定线路保存的密钥。 */
+    fun clearEndpointKey(type: Int, url: String) {}
+
     /** 后台探测未加载过的接口是单仓还是多仓（用于「配置」列表标签）。 */
     suspend fun detectConfigKinds() {}
 

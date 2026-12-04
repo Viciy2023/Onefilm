@@ -534,8 +534,10 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         val currentUrl = when (type) {
             0 -> VodConfig.getUrl()
             1 -> LiveConfig.getUrl()
-            else -> WallConfig.getUrl()
+            2 -> WallConfig.getUrl()
+            else -> extraCurrentUrl(type)
         }.orEmpty()
+        if (type in 3..5) ensureExtraLineMigrated(type, currentUrl)
         return Config.getAll(type).map { config ->
             ConfigLine(
                 name = config.desc.orEmpty().ifBlank { config.url.orEmpty() },
@@ -544,6 +546,40 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
                 type = type,
                 kind = if (type == 0) DepotStore.kind(config.url.orEmpty()) else 0,
             )
+        }
+    }
+
+    /** 弹幕 / MTran / 大模型的当前地址（AI 只认用户显式保存过的值，不把默认地址当成当前线路）。 */
+    private fun extraCurrentUrl(type: Int): String = when (type) {
+        3 -> com.onefilm.android.tv.setting.DanmakuSetting.getApiUrl()
+        4 -> com.github.catvod.utils.Prefers.getString(AppAiTranslator.KEY_MTRAN_URL, "")
+        5 -> com.github.catvod.utils.Prefers.getString(AppAiTranslator.KEY_BASE_URL, "")
+        else -> ""
+    }.orEmpty()
+
+    /**
+     * 旧版本只存了「当前一条」，第一次打开列表时把它补成一条已保存线路，
+     * 密钥也迁移到按地址区分的加密槽，避免升级后看起来「没有已保存线路」。
+     */
+    private fun ensureExtraLineMigrated(type: Int, currentUrl: String) {
+        if (currentUrl.isBlank()) return
+        val all = Config.getAll(type)
+        // 当前地址（含网页推送/旧版本单条配置）不在列表里时补一条
+        if (all.any { it.url == currentUrl }) return
+        val name = when (type) {
+            3 -> "弹幕接口"
+            4 -> AppAiTranslator.mtranName()
+            5 -> AppAiTranslator.llmName()
+            else -> ""
+        }
+        val config = Config.find(currentUrl, type)
+        if (name.isNotBlank()) config.setName(name)
+        config.update()
+        if (type == 4 || type == 5) {
+            val currentKey = if (type == 4) AppAiTranslator.mtranToken() else AppAiTranslator.apiKey()
+            if (currentKey.isNotBlank()) {
+                AiSecretStore.putScoped(AppAiTranslator.secretScope(currentUrl), currentKey)
+            }
         }
     }
 
@@ -597,7 +633,8 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         val activeUrl = when (type) {
             0 -> VodConfig.getUrl()
             1 -> LiveConfig.getUrl()
-            else -> WallConfig.getUrl()
+            2 -> WallConfig.getUrl()
+            else -> extraCurrentUrl(type)
         }.orEmpty()
         Config.delete(url, type)
         if (type == 1) {
@@ -610,7 +647,76 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
                 com.github.catvod.utils.Prefers.put("compose_live_url", "")
             }
         }
+        if (type in 3..5) {
+            if (type == 4 || type == 5) {
+                AiSecretStore.removeScoped(AppAiTranslator.secretScope(url))
+            }
+            if (activeUrl == url) {
+                val next = Config.getAll(type).firstOrNull()
+                if (next != null && !next.url.isNullOrBlank()) applyEndpointLine(type, next.url) else clearActiveConfig(type)
+            }
+            return
+        }
         if (activeUrl == url || Config.getAll(type).isEmpty()) clearActiveConfig(type)
+    }
+
+    override fun saveEndpointLine(type: Int, name: String, url: String, key: String, model: String) {
+        val cleanUrl = url.trim()
+        if (cleanUrl.isEmpty()) return
+        val cleanName = name.trim()
+        val config = Config.find(cleanUrl, type)
+        if (cleanName.isNotEmpty()) config.setName(cleanName)
+        if (type == 5) config.setHome(model.trim())
+        config.update()
+        when (type) {
+            3 -> com.onefilm.android.tv.setting.DanmakuSetting.putApiUrl(cleanUrl)
+            4 -> {
+                AppAiTranslator.setMTranUrl(cleanUrl)
+                AppAiTranslator.setMTranName(cleanName)
+                persistAiKey(4, cleanUrl, key)
+            }
+            5 -> {
+                AppAiTranslator.setBaseUrl(cleanUrl)
+                AppAiTranslator.setLLMName(cleanName)
+                AppAiTranslator.setTranslationModel(model.trim())
+                persistAiKey(5, cleanUrl, key)
+            }
+        }
+    }
+
+    /** 输入框留空表示「不修改」：优先沿用该线路已保存的密钥，其次沿用当前线路的密钥。 */
+    private fun persistAiKey(type: Int, url: String, key: String) {
+        val scope = AppAiTranslator.secretScope(url)
+        val given = key.trim()
+        val existing = AiSecretStore.getScoped(scope)
+        val effective = if (given.isNotEmpty()) given else existing
+        if (effective.isNotEmpty()) AiSecretStore.putScoped(scope, effective)
+        if (type == 4) AppAiTranslator.setMTranToken(effective) else AppAiTranslator.setApiKey(effective)
+    }
+
+    override fun applyEndpointLine(type: Int, url: String) {
+        val config = Config.getAll(type).firstOrNull { it.url == url } ?: return
+        when (type) {
+            3 -> com.onefilm.android.tv.setting.DanmakuSetting.putApiUrl(url)
+            4 -> {
+                AppAiTranslator.setMTranUrl(url)
+                AppAiTranslator.setMTranName(config.name.orEmpty())
+                AppAiTranslator.setMTranToken(AiSecretStore.getScoped(AppAiTranslator.secretScope(url)))
+            }
+            5 -> {
+                AppAiTranslator.setBaseUrl(url)
+                AppAiTranslator.setLLMName(config.name.orEmpty())
+                AppAiTranslator.setTranslationModel(config.home.orEmpty())
+                AppAiTranslator.setApiKey(AiSecretStore.getScoped(AppAiTranslator.secretScope(url)))
+            }
+        }
+    }
+
+    override fun clearEndpointKey(type: Int, url: String) {
+        if (type != 4 && type != 5) return
+        AiSecretStore.removeScoped(AppAiTranslator.secretScope(url))
+        if (type == 4 && AppAiTranslator.mtranUrl() == url) AppAiTranslator.setMTranToken("")
+        if (type == 5 && AppAiTranslator.baseUrl() == url) AppAiTranslator.setApiKey("")
     }
 
     private fun clearActiveConfig(type: Int) {
@@ -623,6 +729,18 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
                 LiveConfig.get().clear().config(Config.create(1))
                 com.github.catvod.utils.Prefers.put("config_1", "")
                 com.github.catvod.utils.Prefers.put("compose_live_url", "")
+            }
+            3 -> com.onefilm.android.tv.setting.DanmakuSetting.putApiUrl("")
+            4 -> {
+                AppAiTranslator.setMTranUrl("")
+                AppAiTranslator.setMTranName("")
+                AppAiTranslator.setMTranToken("")
+            }
+            5 -> {
+                AppAiTranslator.setBaseUrl("")
+                AppAiTranslator.setLLMName("")
+                AppAiTranslator.setApiKey("")
+                AppAiTranslator.setTranslationModel("")
             }
             else -> {
                 WallConfig.get().config(Config.create(2))

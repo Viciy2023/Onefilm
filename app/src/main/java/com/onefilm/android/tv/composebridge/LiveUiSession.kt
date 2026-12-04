@@ -1,6 +1,7 @@
 package com.onefilm.android.tv.composebridge
 
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -31,6 +32,8 @@ class LiveUiSession(
 ) : PlayerUiSession {
 
     private val playerStateImpl = mutableStateOf(legacy.player)
+    /** 直播画面比例：0 原始 / 1 16:9 / 2 4:3 / 3 填充 / 4 裁剪（与旧版播放器一致）。 */
+    private val resizeModeState = mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)
 
     override val isLive: Boolean get() = true
 
@@ -66,9 +69,9 @@ class LiveUiSession(
     override val error: String? get() = null
     override val parsing: Boolean get() = false
 
-    override val resizeMode: Int get() = AspectRatioFrameLayout.RESIZE_MODE_FIT
     override val engineMpv: Boolean get() = legacy.isMpv()
     override val textureRender: Boolean get() = false
+    override val resizeMode: Int get() = resizeModeState.intValue
 
     override val chapters: List<LegacyChapter> get() = emptyList()
     override val editions: List<LegacyEdition> get() = emptyList()
@@ -137,7 +140,14 @@ class LiveUiSession(
 
     override val decodeLabel: String get() = legacy.decodeText()
     override val renderLabel: String get() = "Surface"
-    override val resizeLabel: String get() = "适应"
+    override val resizeLabel: String
+        get() = when (resizeMode) {
+            AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH -> res(com.onefilm.android.tv.compose.R.string.player_resize_16_9)
+            AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT -> res(com.onefilm.android.tv.compose.R.string.player_resize_4_3)
+            AspectRatioFrameLayout.RESIZE_MODE_FILL -> res(com.onefilm.android.tv.compose.R.string.player_resize_fill)
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> res(com.onefilm.android.tv.compose.R.string.player_resize_crop)
+            else -> res(com.onefilm.android.tv.compose.R.string.player_resize_original)
+        }
     override val subtitleLabel: String get() = "关"
     override val audioLabel: String get() = "默认"
     override val videoLabel: String get() = "默认"
@@ -156,7 +166,9 @@ class LiveUiSession(
 
     override fun setEngine(mpv: Boolean) = legacy.setEngine(mpv)
     override fun toggleDecode() = legacy.toggleDecode()
-    override fun cycleResizeMode() = Unit
+    override fun cycleResizeMode() {
+        resizeModeState.intValue = (resizeModeState.intValue + 1) % 5
+    }
     override fun cycleSubtitle() = Unit
     override fun cycleSubtitleScale() = Unit
     override fun cycleSubtitlePosition() = Unit
@@ -168,6 +180,8 @@ class LiveUiSession(
     override fun toggleRenderMode() = Unit
     override fun shiftTextOffset(deltaMs: Long) = legacy.setTextOffset(deltaMs)
     override fun shiftAudioOffset(deltaMs: Long) = legacy.setAudioOffset(deltaMs)
+
+    private fun res(id: Int): String = com.onefilm.android.tv.App.get().getString(id)
 
     override suspend fun parseAndPlay(engine: String?): Boolean = false
 

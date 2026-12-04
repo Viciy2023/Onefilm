@@ -28,6 +28,7 @@ object AiSecretStore {
     private const val ALIAS = "onefilm_ai_subtitle_api_key"
     private const val PREF_API_KEY = "ai_subtitle_api_key_cipher"
     private const val PREF_MTRAN_TOKEN = "ai_subtitle_mtran_token_cipher"
+    private const val PREF_SCOPE = "ai_subtitle_secret_"
     private const val PLAIN_SUFFIX = "_plain"
 
     @Synchronized
@@ -41,6 +42,23 @@ object AiSecretStore {
 
     @Synchronized
     fun getMTranToken(): String = get(PREF_MTRAN_TOKEN)
+
+    /**
+     * 已保存线路各自的密钥（按地址区分）。
+     * 复用同一套加密逻辑，scope 由调用方保证唯一（例如地址的 md5）。
+     */
+    @Synchronized
+    fun putScoped(scope: String, value: String) = put("$PREF_SCOPE$scope", value)
+
+    @Synchronized
+    fun getScoped(scope: String): String = get("$PREF_SCOPE$scope")
+
+    @Synchronized
+    fun removeScoped(scope: String) {
+        val pref = "$PREF_SCOPE$scope"
+        Prefers.remove(pref)
+        Prefers.remove(pref + PLAIN_SUFFIX)
+    }
 
     private fun put(pref: String, value: String) {
         if (value.isBlank()) {

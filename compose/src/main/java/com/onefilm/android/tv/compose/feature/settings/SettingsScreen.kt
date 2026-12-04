@@ -167,10 +167,11 @@ fun SettingsScreen(
     var aiEdModel by remember { mutableStateOf("") }
     var aiEdError by remember { mutableStateOf<String?>(null) }
     var aiEdLoading by remember { mutableStateOf(false) }
-    val aiMtranTitle = aiTranslation?.mtranName?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.settings_ai_mtran_title)
-    val aiLlmTitle = aiTranslation?.llmName?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.settings_ai_llm_title)
+    var aiEdLines by remember { mutableStateOf<List<ConfigLine>>(emptyList()) }
+    var aiEdKeyCleared by remember { mutableStateOf(false) }
+    // 一屏标题固定，不能跟着二屏填写的名称变化（与点播/直播接口一致）
+    val aiMtranTitle = stringResource(R.string.settings_ai_mtran_title)
+    val aiLlmTitle = stringResource(R.string.settings_ai_llm_title)
     var latestVersion by remember { mutableStateOf<String?>(null) }
     var configMessage by remember { mutableStateOf<String?>(null) }
     var configMessageSuccess by remember { mutableStateOf(true) }
@@ -384,24 +385,20 @@ fun SettingsScreen(
         aiEdUrl = if (page == 6) cfg.mtranUrl else cfg.baseUrl
         aiEdKey = if (page == 6) cfg.mtranToken else cfg.apiKey
         aiEdModel = if (page == 6) "" else cfg.model
+        aiEdKeyCleared = false
+        aiEdLines = runCatching { dataSource.configLines(if (page == 6) 4 else 5) }.getOrDefault(emptyList())
         aiEdError = null
         qrBitmap = dataSource.qrBitmap(dataSource.configPushUrl(), 720)
         panelPage = page
     }
 
-    /** 把第二屏草稿写回设置。 */
+    /** 把第二屏草稿写回设置（按点播接口的方式落成一条已保存线路）。 */
     fun applyAiEndpoint(page: Int): Boolean {
         val bridge = aiBridge ?: return false
-        if (page == 6) {
-            bridge.setMTranName(aiEdName.trim())
-            bridge.setMTranUrl(aiEdUrl.trim())
-            bridge.setMTranToken(aiEdKey.trim())
-        } else {
-            bridge.setApiName(aiEdName.trim())
-            bridge.setApiBaseUrl(aiEdUrl.trim())
-            bridge.setApiKey(aiEdKey.trim())
-            bridge.setApiModel(aiEdModel.trim())
-        }
+        val type = if (page == 6) 4 else 5
+        dataSource.saveEndpointLine(type, aiEdName.trim(), aiEdUrl.trim(), aiEdKey, if (page == 6) "" else aiEdModel)
+        if (aiEdKeyCleared) dataSource.clearEndpointKey(type, aiEdUrl.trim())
+        aiEdKeyCleared = false
         aiTranslation = bridge.translationConfig()
         return true
     }
@@ -466,8 +463,8 @@ fun SettingsScreen(
                 error = configError,
                 qrBitmap = qrBitmap,
                 firstFieldFocus = editFieldFocus,
-                savedLines = if (type == 3) emptyList() else editLines,
-                depotLines = if (type == 3) emptyList() else editDepotLines,
+                savedLines = editLines,
+                depotLines = editDepotLines,
                 depotTitle = editDepotTitle,
                 onLoadSaved = { line ->
                     configLoading = true
@@ -529,7 +526,7 @@ fun SettingsScreen(
                 },
                 onSave = {
                     if (type == 3) {
-                        dataSource.setDanmakuApi(editUrl.trim())
+                        dataSource.saveEndpointLine(3, editName.trim(), editUrl.trim(), "", "")
                         // 地址变了：清掉源缓存与正在进行的请求，避免继续用旧服务端的结果
                         com.onefilm.android.tv.compose.feature.player.DanmakuController.invalidate()
                         snapshot = dataSource.load()
@@ -638,6 +635,7 @@ fun SettingsScreen(
             )
             panelPage == 6 || panelPage == 7 -> {
                 val aiPage = panelPage
+                val aiType = if (aiPage == 6) 4 else 5
                 AiEndpointPanel(
                     title = if (aiPage == 6) aiMtranTitle else aiLlmTitle,
                     name = aiEdName,
@@ -650,11 +648,19 @@ fun SettingsScreen(
                         stringResource(R.string.settings_ai_llm_url_hint)
                     },
                     key = aiEdKey,
-                    onKeyChange = { aiEdKey = it },
+                    onKeyChange = {
+                        aiEdKey = it
+                        aiEdKeyCleared = false
+                    },
                     keyPlaceholder = if (aiPage == 6) {
                         stringResource(R.string.settings_ai_mtran_key_hint)
                     } else {
                         stringResource(R.string.settings_ai_llm_key_hint)
+                    },
+                    hasKey = aiEdKey.isNotBlank(),
+                    onClearKey = {
+                        aiEdKey = ""
+                        aiEdKeyCleared = true
                     },
                     model = if (aiPage == 6) null else aiEdModel,
                     onModelChange = if (aiPage == 6) {
@@ -663,17 +669,38 @@ fun SettingsScreen(
                         { value: String -> aiEdModel = value }
                     },
                     modelPlaceholder = stringResource(R.string.settings_ai_llm_model_hint),
+                    savedLines = aiEdLines,
                     qrBitmap = qrBitmap,
                     error = aiEdError,
                     loading = aiEdLoading,
                     firstFieldFocus = editFieldFocus,
+                    onLoadSaved = { line ->
+                        dataSource.applyEndpointLine(aiType, line.url)
+                        aiTranslation = aiBridge?.translationConfig()
+                        panelPage = 0
+                        restoreConfigRowFocus(aiType)
+                    },
+                    onDeleteSaved = { line ->
+                        dataSource.deleteConfigLine(aiType, line.url)
+                        aiEdLines = runCatching { dataSource.configLines(aiType) }.getOrDefault(emptyList())
+                        aiTranslation = aiBridge?.translationConfig()
+                        if (line.current) {
+                            val cfg = aiTranslation
+                            aiEdName = if (aiType == 4) cfg?.mtranName.orEmpty() else cfg?.llmName.orEmpty()
+                            aiEdUrl = if (aiType == 4) cfg?.mtranUrl.orEmpty() else cfg?.baseUrl.orEmpty()
+                            aiEdKey = if (aiType == 4) cfg?.mtranToken.orEmpty() else cfg?.apiKey.orEmpty()
+                            aiEdModel = if (aiType == 4) "" else cfg?.model.orEmpty()
+                            aiEdKeyCleared = false
+                        }
+                    },
                     onSave = {
                         if (applyAiEndpoint(aiPage)) {
                             aiEdError = null
+                            aiEdLines = runCatching { dataSource.configLines(aiType) }.getOrDefault(emptyList())
                             panelPage = 0
-                            restoreConfigRowFocus(if (aiPage == 6) 4 else 5)
+                            restoreConfigRowFocus(aiType)
                             reportConfig(
-                                if (aiPage == 6) 4 else 5,
+                                aiType,
                                 if (aiPage == 6) aiMtranTitle else aiLlmTitle,
                                 true,
                                 resContext.getString(R.string.settings_ai_saved),
@@ -685,7 +712,7 @@ fun SettingsScreen(
                     },
                     onCancel = {
                         panelPage = 0
-                        restoreConfigRowFocus(if (aiPage == 6) 4 else 5)
+                        restoreConfigRowFocus(aiType)
                     },
                 )
             }
@@ -2033,10 +2060,20 @@ private fun ConfigEditPanel(
 ) {
     // 触屏设备不自动聚焦输入框，避免进入编辑页就弹出软键盘遮挡内容。
     val touch = LocalConfiguration.current.screenWidthDp < 600
+    val firstSavedFocus = remember { FocusRequester() }
+    var lastSavedCount by remember { mutableIntStateOf(savedLines.size) }
     LaunchedEffect(Unit) {
         if (touch) return@LaunchedEffect
         delay(120)
         runCatching { firstFieldFocus.requestFocus() }
+    }
+    // 删除/载入导致列表变化后，把焦点还给第一行已保存线路；列表空了就回输入框。
+    LaunchedEffect(savedLines.size) {
+        if (lastSavedCount == savedLines.size) return@LaunchedEffect
+        lastSavedCount = savedLines.size
+        delay(80)
+        if (savedLines.isNotEmpty()) runCatching { firstSavedFocus.requestFocus() }
+        else runCatching { firstFieldFocus.requestFocus() }
     }
     Column(
         Modifier
@@ -2075,25 +2112,23 @@ private fun ConfigEditPanel(
                     enabled = !loading,
                     current = line.current,
                     deleteOnCurrent = true,
+                    modifier = if (line === savedLines.first()) Modifier.focusRequester(firstSavedFocus) else Modifier,
                     onLoad = { onLoadSaved(line) },
                     onDelete = { onDeleteSaved(line) },
                 )
             }
             Spacer(Modifier.height(2.dp))
         }
-        if (type != 3) {
-            ConfigTextField(
-                value = name,
-                onValueChange = onNameChange,
-                placeholder = stringResource(R.string.settings_line_name),
-                fieldModifier = Modifier.focusRequester(firstFieldFocus),
-            )
-        }
+        ConfigTextField(
+            value = name,
+            onValueChange = onNameChange,
+            placeholder = stringResource(R.string.settings_line_name),
+            fieldModifier = Modifier.focusRequester(firstFieldFocus),
+        )
         ConfigTextField(
             value = url,
             onValueChange = onUrlChange,
             placeholder = stringResource(R.string.settings_config_url),
-            fieldModifier = if (type == 3) Modifier.focusRequester(firstFieldFocus) else Modifier,
         )
         qrBitmap?.let { bitmap ->
             Image(
@@ -2153,22 +2188,37 @@ private fun AiEndpointPanel(
     key: String,
     onKeyChange: (String) -> Unit,
     keyPlaceholder: String,
+    hasKey: Boolean,
+    onClearKey: () -> Unit,
     model: String?,
     onModelChange: ((String) -> Unit)?,
     modelPlaceholder: String,
+    savedLines: List<ConfigLine>,
     qrBitmap: android.graphics.Bitmap?,
     error: String?,
     loading: Boolean,
     firstFieldFocus: FocusRequester,
+    onLoadSaved: (ConfigLine) -> Unit,
+    onDeleteSaved: (ConfigLine) -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
     // 与「点播接口」二屏一致：进入后把焦点放到第一个输入框，否则 TV 遥控器无处落脚
     val touch = LocalConfiguration.current.screenWidthDp < 600
+    val firstSavedFocus = remember { FocusRequester() }
+    var lastSavedCount by remember { mutableIntStateOf(savedLines.size) }
     LaunchedEffect(Unit) {
         if (touch) return@LaunchedEffect
         delay(120)
         runCatching { firstFieldFocus.requestFocus() }
+    }
+    // 删除/载入后把焦点还给第一行已保存线路；列表空了回到名称输入框。
+    LaunchedEffect(savedLines.size) {
+        if (lastSavedCount == savedLines.size) return@LaunchedEffect
+        lastSavedCount = savedLines.size
+        delay(80)
+        if (savedLines.isNotEmpty()) runCatching { firstSavedFocus.requestFocus() }
+        else runCatching { firstFieldFocus.requestFocus() }
     }
     Column(
         Modifier
@@ -2178,6 +2228,27 @@ private fun AiEndpointPanel(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        if (savedLines.isNotEmpty()) {
+            Text(
+                stringResource(R.string.settings_saved_lines),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            savedLines.forEach { line ->
+                SavedLineRow(
+                    name = line.name,
+                    url = line.url,
+                    enabled = !loading,
+                    current = line.current,
+                    deleteOnCurrent = true,
+                    modifier = if (line === savedLines.first()) Modifier.focusRequester(firstSavedFocus) else Modifier,
+                    onLoad = { onLoadSaved(line) },
+                    onDelete = { onDeleteSaved(line) },
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+        }
         ConfigTextField(
             value = name,
             onValueChange = onNameChange,
@@ -2195,6 +2266,13 @@ private fun AiEndpointPanel(
             placeholder = keyPlaceholder,
             password = true,
         )
+        if (hasKey) {
+            SettingsButton(
+                text = stringResource(R.string.settings_clear_key),
+                onClick = onClearKey,
+                enabled = !loading,
+            )
+        }
         if (model != null && onModelChange != null) {
             ConfigTextField(
                 value = model,
@@ -2298,6 +2376,7 @@ private fun SavedLineRow(
     current: Boolean = false,
     /** 当前项也提供删除按钮（EPG 只有一条时也要能清空）。 */
     deleteOnCurrent: Boolean = false,
+    modifier: Modifier = Modifier,
     onLoad: () -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
@@ -2308,7 +2387,7 @@ private fun SavedLineRow(
     ) {
         SettingsPanelRow(Modifier.weight(1f)) {
             Row(
-                Modifier
+                modifier
                     .fillMaxWidth()
                     // clickable 放在内容里（与其它设置项一致），外层的 onFocusChanged 才能观察到焦点并高亮边框。
                     .clickable(enabled = enabled, onClick = onLoad)
@@ -2391,11 +2470,20 @@ private fun EpgEditPanel(
     onBack: () -> Unit,
 ) {
     val fieldFocus = remember { FocusRequester() }
+    val firstSavedFocus = remember { FocusRequester() }
+    var lastSavedCount by remember { mutableIntStateOf(saved.size) }
     val touch = LocalConfiguration.current.screenWidthDp < 600
     LaunchedEffect(Unit) {
         if (touch) return@LaunchedEffect
         delay(150)
         runCatching { fieldFocus.requestFocus() }
+    }
+    LaunchedEffect(saved.size) {
+        if (lastSavedCount == saved.size) return@LaunchedEffect
+        lastSavedCount = saved.size
+        delay(80)
+        if (saved.isNotEmpty()) runCatching { firstSavedFocus.requestFocus() }
+        else runCatching { fieldFocus.requestFocus() }
     }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -2416,6 +2504,7 @@ private fun EpgEditPanel(
                     enabled = true,
                     current = entry.current,
                     deleteOnCurrent = true,
+                    modifier = if (entry === saved.first()) Modifier.focusRequester(firstSavedFocus) else Modifier,
                     onLoad = { onSelectSaved(entry) },
                     onDelete = { onDeleteSaved(entry) },
                 )

@@ -154,14 +154,17 @@ object AppAiTranslator {
     fun llmName(): String = Prefers.getString(KEY_LLM_NAME, "").trim()
     fun setLLMName(value: String) = Prefers.put(KEY_LLM_NAME, value.trim())
 
-    fun mtranToken(): String = Prefers.getString(KEY_MTRAN_TOKEN, "").trim()
-    fun setMTranToken(value: String) = Prefers.put(KEY_MTRAN_TOKEN, value.trim())
+    fun mtranToken(): String = AiSecretStore.getMTranToken()
+    fun setMTranToken(value: String) = AiSecretStore.putMTranToken(value)
 
     fun baseUrl(): String = Prefers.getString(KEY_BASE_URL, "https://api.deepseek.com").trim()
     fun setBaseUrl(value: String) = Prefers.put(KEY_BASE_URL, value.trim())
 
-    fun apiKey(): String = Prefers.getString(KEY_API_KEY, "").trim()
-    fun setApiKey(value: String) = Prefers.put(KEY_API_KEY, value.trim())
+    fun apiKey(): String = AiSecretStore.getApiKey()
+    fun setApiKey(value: String) = AiSecretStore.putApiKey(value)
+
+    /** 已保存线路的密钥 scope（按地址区分）。 */
+    fun secretScope(url: String): String = md5Hex(url.trim())
 
     fun translationModel(): String = Prefers.getString(KEY_MODEL, "deepseek-chat").trim()
     fun setTranslationModel(value: String) = Prefers.put(KEY_MODEL, value.trim())

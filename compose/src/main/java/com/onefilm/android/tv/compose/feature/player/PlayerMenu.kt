@@ -144,7 +144,10 @@ fun buildPlayerMenu(
     if (!isLive) {
         add(PlayerMenuEntry(s(R.string.player_track_panel), actions.onOpenTracks != null) { actions.onOpenTracks?.invoke() })
         add(PlayerMenuEntry(s(R.string.player_pip)) { actions.onPip() })
-        add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel)) { session.cycleResizeMode() })
+    }
+    // 画面比例：直播也必须保留（16:9 / 4:3 / 填充 / 裁剪），手机直播靠它消除黑边
+    add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel)) { session.cycleResizeMode() })
+    if (!isLive) {
         add(PlayerMenuEntry(s(R.string.player_subtitle_search), actions.onSearchSubtitle != null) { actions.onSearchSubtitle?.invoke() })
         add(PlayerMenuEntry(s(R.string.player_subtitle_import), actions.onImportSubtitle != null) { actions.onImportSubtitle?.invoke() })
     }
