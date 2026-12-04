@@ -15,9 +15,17 @@ class AppLiveLauncher : LiveLauncher {
 
     override fun open(context: Context) {
         try {
-            val saved = Prefers.getString("compose_live_url")
+            // 用户清空全部直播线路后，直接进直播页由它统一提示「未配置直播接口」
+            if (Config.isLiveImportDisabled() && Config.getAll(1).isEmpty()) {
+                start(context)
+                return
+            }
+            val dbLives = Config.getAll(1)
+            val savedUrl = Prefers.getString("compose_live_url")
+            // 与 LivePlayerActivity 一致：数据库里没有的线路不能再启用
+            val saved = savedUrl?.let { url -> dbLives.firstOrNull { it.url == url }?.url }
             val config = if (saved.isNullOrBlank()) {
-                val custom = Config.getAll(1).firstOrNull {
+                val custom = dbLives.firstOrNull {
                     !it.url.isNullOrBlank() && it.url != com.onefilm.android.tv.api.config.VodConfig.getUrl()
                 } ?: run {
                     start(context)

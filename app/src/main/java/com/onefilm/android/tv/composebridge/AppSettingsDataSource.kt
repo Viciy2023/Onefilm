@@ -601,7 +601,16 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
             else -> WallConfig.getUrl()
         }.orEmpty()
         Config.delete(url, type)
-        if (type == 1 && Config.getAll(1).isEmpty()) Config.setLiveImportDisabled(true)
+        if (type == 1) {
+            // 直播入口优先读这个 Prefers，删线路后必须同步清掉，否则残留 URL 会被 Config.find 临时重建
+            val saved = com.github.catvod.utils.Prefers.getString("compose_live_url")
+            if (Config.getAll(1).isEmpty()) {
+                Config.setLiveImportDisabled(true)
+                com.github.catvod.utils.Prefers.put("compose_live_url", "")
+            } else if (url == saved) {
+                com.github.catvod.utils.Prefers.put("compose_live_url", "")
+            }
+        }
         if (activeUrl == url || Config.getAll(type).isEmpty()) clearActiveConfig(type)
     }
 
@@ -614,6 +623,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
             1 -> {
                 LiveConfig.get().clear().config(Config.create(1))
                 com.github.catvod.utils.Prefers.put("config_1", "")
+                com.github.catvod.utils.Prefers.put("compose_live_url", "")
             }
             else -> {
                 WallConfig.get().config(Config.create(2))

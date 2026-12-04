@@ -515,11 +515,20 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private fun loadLive() {
         loadLiveStartedAt = System.currentTimeMillis()
         android.util.Log.i("LiveUrl", "loadLive start")
+        // 用户清空全部直播线路后，残留的 compose_live_url 不能再把线路「复活」
+        if (Config.isLiveImportDisabled() && Config.getAll(1).isEmpty()) {
+            handleLiveError(null)
+            return
+        }
         // 与 AppLiveLauncher 一致：先按设置里的直播接口加载，避免直接 am start 时 LiveConfig 为空
         try {
-            val saved = com.github.catvod.utils.Prefers.getString("compose_live_url")
+            val dbLives = Config.getAll(1)
+            val savedUrl = com.github.catvod.utils.Prefers.getString("compose_live_url")
+            // 只有数据库中仍存在的直播线路才可用：LiveConfig.load 会把传入配置写回数据库，
+            // 直接用残留 URL 会让已删除的线路「复活」。
+            val saved = savedUrl?.let { url -> dbLives.firstOrNull { it.url == url }?.url }
             val config = if (saved.isNullOrBlank()) {
-                Config.getAll(1).firstOrNull {
+                dbLives.firstOrNull {
                     !it.url.isNullOrBlank() && it.url != VodConfig.getUrl()
                 }
             } else {
