@@ -6,16 +6,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -25,15 +25,19 @@ import com.onefilm.android.tv.R;
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies;
 import com.onefilm.android.tv.compose.host.ComposeMainActivity;
 import com.onefilm.android.tv.composebridge.StartupTarget;
+import com.onefilm.android.tv.ui.custom.SplashLetterLogoView;
 import com.onefilm.android.tv.ui.custom.SplashProgressView;
 
 /**
- * OneFilm 启动页：LOGO 居中，进度条与提示位于屏幕下 1/4；
- * 600ms 后直接进入 Compose 主界面（音效与字母动画已移除）。
+ * OneFilm 启动页：字母 LOGO 居中（600ms 弹起组合，与启动页时长一致），进度条与提示位于屏幕下方；
+ * 首帧画出后再计时 600ms 进入 Compose 主界面。
  */
 public class EntryActivity extends Activity {
 
     private static final long SPLASH_DURATION_MS = 600L;
+
+    /** 启动页与系统启动窗口统一使用的暗色底（与 Compose 暗色主题 Background 一致）。 */
+    private static final int SPLASH_BACKGROUND = 0xFF1C1C1E;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable routeRunnable = this::routeToHome;
@@ -44,24 +48,44 @@ public class EntryActivity extends Activity {
         disableAutoSizeOnPhone();
         super.onCreate(savedInstanceState);
         Window window = getWindow();
-        window.setStatusBarColor(Color.WHITE);
-        window.setNavigationBarColor(Color.WHITE);
-        window.getDecorView().setSystemUiVisibility(
-                android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                        | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        setContentView(createSplashView());
-        handler.postDelayed(routeRunnable, SPLASH_DURATION_MS);
+        window.setStatusBarColor(SPLASH_BACKGROUND);
+        window.setNavigationBarColor(SPLASH_BACKGROUND);
+        // 暗色启动页：状态栏/导航栏用浅色图标，去掉 LIGHT_* 标志
+        window.getDecorView().setSystemUiVisibility(0);
+        FrameLayout root = createSplashView();
+        setContentView(root);
+        scheduleRouteAfterFirstFrame(root);
+    }
+
+    /**
+     * 从启动页真正画出第一帧才开始计时。
+     *
+     * <p>冷启动时首帧可能比 onCreate 晚 300ms 以上（手机实测 +301ms），若仍按
+     * onCreate + 600ms 计时，字母动画还没露脸就被切走。改为首帧起算 600ms，
+     * 保证动画完整可见；首帧始终不来时用 3 秒兜底强制进入主页。
+     */
+    private void scheduleRouteAfterFirstFrame(View root) {
+        root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                root.getViewTreeObserver().removeOnPreDrawListener(this);
+                handler.removeCallbacks(routeRunnable);
+                handler.postDelayed(routeRunnable, SPLASH_DURATION_MS);
+                return true;
+            }
+        });
+        handler.postDelayed(routeRunnable, 3000L);
     }
 
     private FrameLayout createSplashView() {
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.WHITE);
+        root.setBackgroundColor(SPLASH_BACKGROUND);
 
-        // LOGO 屏幕正中
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.splash_logo);
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        root.addView(logo, new FrameLayout.LayoutParams(dp(150), dp(150), Gravity.CENTER));
+        // LOGO 屏幕正中：7 个字母依次弹起，460ms 完成组合
+        SplashLetterLogoView logo = new SplashLetterLogoView(this);
+        root.addView(logo, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER));
 
         // 屏幕下 1/4：进度条 + 提示
         LinearLayout bottom = new LinearLayout(this);
@@ -78,7 +102,7 @@ public class EntryActivity extends Activity {
 
         TextView hint = new TextView(this);
         hint.setText(getString(R.string.entry_loading));
-        hint.setTextColor(0xFF737373);
+        hint.setTextColor(0xFFAEAEB2);
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         hint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(

@@ -12,19 +12,19 @@
          不关掉会在启动页上方显示一条带应用名的黑色标题栏。 -->
     <style name="Theme.Splash" parent="Theme.SplashScreen">
         <item name="postSplashScreenTheme">@style/Theme.App</item>
-        <item name="windowSplashScreenBackground">#FFFFFFFF</item>
+        <item name="windowSplashScreenBackground">#FF1C1C1E</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">#FF1C1C1E</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
     </style>
 
     <style name="Theme.App" parent="Theme.Base" />
 
-    <!-- 直接进入 Compose 主界面：窗口底色与 App 浅色背景一致，避免深色闪帧 -->
+    <!-- 直接进入 Compose 主界面：窗口底色与 App 暗色背景一致，避免深色闪帧 -->
     <style name="Theme.ComposeMain" parent="Theme.App">
-        <item name="android:windowBackground">#FFF2F2F7</item>
-        <item name="windowSplashScreenBackground">#FFF2F2F7</item>
+        <item name="android:windowBackground">#FF1C1C1E</item>
+        <item name="windowSplashScreenBackground">#FF1C1C1E</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
     </style>

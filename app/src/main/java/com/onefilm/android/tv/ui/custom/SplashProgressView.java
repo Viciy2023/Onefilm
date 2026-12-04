@@ -40,7 +40,7 @@ public class SplashProgressView extends View {
 
     public SplashProgressView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
-        trackPaint.setColor(0xFFEDEDED);
+        trackPaint.setColor(0xFF3A3A3C);
         barPaint.setStyle(Paint.Style.FILL);
     }
 
