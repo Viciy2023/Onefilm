@@ -1,7 +1,6 @@
 package com.onefilm.android.tv.compose.feature.live
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,15 +27,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.onefilm.android.tv.compose.R
+import com.onefilm.android.tv.compose.design.component.SplashLetterLogo
+import com.onefilm.android.tv.core.ui.SplashLettersRenderer
 
 /**
- * 直播启动页：浅灰底 + LOGO + 循环彩虹进度条 +「正在启动直播，请稍候」。
+ * 直播启动页：与 App 启动页同一套视觉——暗色底 + ONETV 跳动字母 + 循环彩虹进度条 + 提示，
+ * 字母、进度条、提示三处位置与 App 启动页完全一致（字母屏幕正中，进度条距底 56dp，
+ * 提示再往下 14dp、14sp）。
  * 只在首次进入直播、还没有出现画面时显示，首帧到达后由上层淡出。
  */
 @Composable
@@ -44,13 +46,11 @@ fun LiveSplash(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFD9D9DE)),
-        contentAlignment = Alignment.Center,
+            .background(Color(0xFF1C1C1E)),
     ) {
-        Image(
-            painter = painterResource(R.drawable.live_splash_logo),
-            contentDescription = null,
-            modifier = Modifier.size(160.dp),
+        SplashLetterLogo(
+            variant = SplashLettersRenderer.Variant.ONETV,
+            modifier = Modifier.fillMaxSize(),
         )
 
         Column(
@@ -63,7 +63,7 @@ fun LiveSplash(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(14.dp))
             Text(
                 text = stringResource(R.string.live_splash_loading),
-                color = Color(0xFF4A4A4F),
+                color = Color(0xFFAEAEB2),
                 fontSize = 14.sp,
             )
         }
@@ -112,7 +112,8 @@ private fun SplashProgressBar(width: Dp, height: Dp) {
                 ),
             )
         }
-        drawPath(track, color = Color.White.copy(alpha = 0.62f))
+        // 与 App 启动页一致的轨道色（暗色底）
+        drawPath(track, color = Color(0xFF3A3A3C))
 
         val bandWidth = size.width * 0.45f
         val travel = size.width + bandWidth
