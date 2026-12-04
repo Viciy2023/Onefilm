@@ -54,6 +54,7 @@ import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.bridge.DetailCache
 import com.onefilm.android.tv.compose.bridge.DetailInfo
 import com.onefilm.android.tv.compose.bridge.MediaCard
+import com.onefilm.android.tv.compose.design.KeepScreenOn
 import com.onefilm.android.tv.compose.feature.detail.DetailUiState
 import com.onefilm.android.tv.compose.feature.detail.DetailViewModel
 import com.onefilm.android.tv.compose.feature.player.InlinePlayer
@@ -365,6 +366,8 @@ fun MobileDetailScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             if (playing) {
+                                // 详情页内嵌播放器同样会长时间播放，播放/缓冲期间必须保持屏幕常亮
+                                KeepScreenOn(PlaybackSession.isPlaying || PlaybackSession.isBuffering)
                                 InlinePlayer(
                                     onExpand = onOpenPlayer,
                                     modifier = Modifier

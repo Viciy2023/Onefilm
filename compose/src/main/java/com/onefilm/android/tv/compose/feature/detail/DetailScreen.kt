@@ -62,9 +62,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.onefilm.android.tv.compose.bridge.DetailInfo
+import com.onefilm.android.tv.compose.design.KeepScreenOn
 import com.onefilm.android.tv.compose.design.component.AppLogoLoading
 import com.onefilm.android.tv.compose.design.component.RemoteImage
 import com.onefilm.android.tv.compose.feature.player.InlinePlayer
+import com.onefilm.android.tv.compose.feature.player.PlaybackSession
 import kotlinx.coroutines.delay
 import com.onefilm.android.tv.compose.R
 import androidx.compose.ui.res.stringResource
@@ -206,6 +208,8 @@ private fun DetailContent(
                     }
                 } else if (playingUrl != null) {
                     if (inlineReady) {
+                        // 详情页内嵌播放同样可能长时间观看，播放/缓冲期间保持屏幕常亮
+                        KeepScreenOn(PlaybackSession.isPlaying || PlaybackSession.isBuffering)
                         InlinePlayer(onExpand = onExpandPlayer, modifier = Modifier.fillMaxSize())
                     } else {
                         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {

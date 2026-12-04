@@ -17,6 +17,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
+import com.onefilm.android.tv.compose.design.KeepScreenOn
 import com.onefilm.android.tv.compose.feature.player.PlaybackSession
 import com.onefilm.android.tv.compose.feature.player.PlayerControls
 
@@ -36,6 +37,9 @@ object MobilePlayerState {
 fun MobilePlayerScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
+
+    // 播放/缓冲期间保持屏幕常亮，避免用户不操作时系统按超时息屏
+    KeepScreenOn(PlaybackSession.isPlaying || PlaybackSession.isBuffering)
 
     DisposableEffect(Unit) {
         MobilePlayerState.active = true

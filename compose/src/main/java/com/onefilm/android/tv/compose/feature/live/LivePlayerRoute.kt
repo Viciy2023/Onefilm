@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
 import com.onefilm.android.tv.compose.R
+import com.onefilm.android.tv.compose.design.KeepScreenOn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -133,6 +134,8 @@ fun LivePlayerRoute(
     volumeHint: Int? = null,
     modifier: Modifier = Modifier,
 ) {
+    // 直播播放期间保持屏幕常亮
+    KeepScreenOn(true)
     var browseVisible by remember { mutableStateOf(false) }
     var showBackDialog by remember { mutableStateOf(false) }
     // 启动页淡出：首帧到达后 220ms 内消隐，避免画面突然跳出来

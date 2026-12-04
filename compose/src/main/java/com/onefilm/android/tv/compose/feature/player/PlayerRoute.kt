@@ -21,6 +21,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.onefilm.android.tv.compose.design.KeepScreenOn
 
 /** 全屏播放：横屏、沉浸式，复用详情页小窗的播放会话。 */
 @Composable
@@ -28,6 +29,8 @@ fun PlayerRoute(onBack: () -> Unit) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val previousOrientation = remember(activity) { activity?.requestedOrientation }
+    // 播放/缓冲期间保持屏幕常亮（Compose 播放页没有 XML keepScreenOn 可用）
+    KeepScreenOn(PlaybackSession.isPlaying || PlaybackSession.isBuffering)
     // 记录进入全屏前系统栏是否可见：TV 宿主是全屏（状态栏隐藏），退出时必须恢复原状态，
     // 否则状态栏会被重新显示，配合 statusBarsPadding() 会在所有页面顶部顶出一条空白。
     val systemBarsVisibleOnEnter = remember(activity) {
