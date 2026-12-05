@@ -95,13 +95,15 @@ fun TvosFocusable(
             .padding(ringWidth)
             .clip(shape)
             .background(background, shape)
-            .focusable(enabled = enabled, interactionSource = interaction)
+            // clickable 必须在 focusable 外层：焦点节点收到 D-pad 中心键后向上冒泡，
+            // 顺序反过来（focusable 在外）按键传不到 clickable，中心键会失效。
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 enabled = enabled,
                 onClick = onClick,
             )
+            .focusable(enabled = enabled, interactionSource = interaction)
             .semantics(mergeDescendants = true) {
                 if (contentDescription != null) this.contentDescription = contentDescription
             },

@@ -214,6 +214,9 @@ interface SettingsDataSource {
     fun selectDepotLine(url: String, name: String, onResult: (Boolean, String) -> Unit) {
         loadConfig(0, url, name, onResult)
     }
+    /** UI 专用：直接设置 DoH（传 Doh 的 JSON 字符串；空串=跟随配置）。 */
+    fun setDoh(value: String) {}
+
     fun cycleDoh()
     fun cyclePlayTimeout()
     fun setIncognito(enabled: Boolean)
@@ -227,6 +230,9 @@ interface SettingsDataSource {
     fun setPosterStyle(style: Int)
     fun setCacheDays(days: Int)
     fun clearCache()
+    /** UI 专用：直接设置壁纸值（1–5，对应 Setting.getWall）。 */
+    fun setWallpaper(value: Int) {}
+
     fun cycleWallpaper()
 
     /** 搜索线程数（12/16/24/36/48）。 */

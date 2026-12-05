@@ -35,18 +35,25 @@ class AppTvosCatalog(private val context: Context) : TvosCatalog {
     )
 
     override fun dohOptions(): List<TvosOption> = runCatching {
-        VodConfig.get().doh.orEmpty().map { TvosOption(value = it.url.orEmpty(), label = it.name.orEmpty()) }
+        VodConfig.get().doh.orEmpty().map { TvosOption(value = it.toString(), label = it.name.orEmpty()) }
     }.getOrDefault(emptyList())
 
-    override fun wallpaperOptions(): List<TvosWallpaperOption> = (1..4).map { index ->
-        TvosWallpaperOption(
-            value = index,
-            label = context.getString(R.string.settings_wall_solid, index),
+    override fun wallpaperOptions(): List<TvosWallpaperOption> =
+        listOf(
+            // 0 = 无壁纸（CustomWallView 在 wall == 0 时不绘制任何壁纸）。
+            TvosWallpaperOption(
+                value = 0,
+                label = context.getString(R.string.settings_wall_none),
+            ),
+        ) + (1..4).map { index ->
+            TvosWallpaperOption(
+                value = index,
+                label = context.getString(R.string.settings_wall_solid, index),
+            )
+        } + TvosWallpaperOption(
+            value = 5,
+            label = context.getString(R.string.settings_wall_network),
         )
-    } + TvosWallpaperOption(
-        value = 5,
-        label = context.getString(R.string.settings_wall_network),
-    )
 
     override fun aiModelOptions(): List<TvosAiModelOption> {
         val currentCode = runCatching { ComposeDependencies.aiSubtitle?.languageCode() }.getOrNull()

@@ -20,6 +20,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +37,7 @@ fun TvosSegmentedControl(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    firstFocus: FocusRequester? = null,
 ) {
     val p = LocalTvosPalette.current
     val fontSize = when {
@@ -54,7 +57,9 @@ fun TvosSegmentedControl(
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
             TvosFocusable(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).then(
+                    if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier,
+                ),
                 enabled = enabled,
                 selected = selected,
                 shape = RoundedCornerShape(8.dp),
@@ -91,6 +96,7 @@ fun TvosOptionGrid(
     modifier: Modifier = Modifier,
     columns: Int = 2,
     enabled: Boolean = true,
+    firstFocus: FocusRequester? = null,
 ) {
     val p = LocalTvosPalette.current
     var index = 0
@@ -101,7 +107,9 @@ fun TvosOptionGrid(
                     val current = index++
                     val selected = current == selectedIndex
                     TvosFocusable(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).then(
+                            if (current == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier,
+                        ),
                         enabled = enabled,
                         selected = selected,
                         shape = RoundedCornerShape(11.dp),

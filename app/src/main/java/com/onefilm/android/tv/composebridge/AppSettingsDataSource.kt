@@ -749,6 +749,11 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         }
     }
 
+    override fun setDoh(value: String) {
+        Setting.putDoh(value)
+        runCatching { OkHttp.dns().setDoh { Doh.objectFrom(Setting.getDoh()) } }
+    }
+
     override fun cycleDoh() {
         val items = VodConfig.get().doh
         if (items.isEmpty()) return
@@ -899,6 +904,14 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
                 }
             },
         )
+    }
+
+    override fun setWallpaper(value: Int) {
+        val next = value.coerceIn(0, 5)
+        Setting.putWall(next)
+        Setting.putWallType(if (next == 5) Setting.getExternalWallType() else 0)
+        if (next == 5) ensureWallpaperLoaded()
+        com.onefilm.android.tv.event.ConfigEvent.wall()
     }
 
     override fun cycleWallpaper() {

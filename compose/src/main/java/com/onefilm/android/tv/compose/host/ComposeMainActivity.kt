@@ -284,33 +284,41 @@ class ComposeMainActivity : ComponentActivity() {
             // S2.1 交互面板验证：--es tvosDialog exit|live|liveStart
             val tvosDialog = intent?.getStringExtra("tvosDialog")
             if (tvosDialog != null) {
+                // 调试入口必须有状态：回调留空时按中心键没有任何可见结果，无法验证点击。
+                var tvosDialogOpen by remember { mutableStateOf(true) }
                 com.onefilm.android.tv.compose.design.tvos.TvosTheme(true) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(com.onefilm.android.tv.compose.design.tvos.TvosDarkPalette.canvas),
                     ) {
-                        when (tvosDialog) {
+                        if (!tvosDialogOpen) {
+                            androidx.compose.material3.Text(
+                                text = "弹窗已关闭（D-pad 中心键生效）",
+                                color = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.padding(80.dp),
+                            )
+                        } else when (tvosDialog) {
                             "live" -> com.onefilm.android.tv.compose.design.tvos.TvosLiveBackDialog(
                                 startupLive = false,
-                                onExitApp = {},
-                                onBackToVod = {},
-                                onCancel = {},
+                                onExitApp = { tvosDialogOpen = false },
+                                onBackToVod = { tvosDialogOpen = false },
+                                onCancel = { tvosDialogOpen = false },
                             )
                             "liveStart" -> com.onefilm.android.tv.compose.design.tvos.TvosLiveBackDialog(
                                 startupLive = true,
-                                onExitApp = {},
-                                onBackToVod = {},
-                                onCancel = {},
+                                onExitApp = { tvosDialogOpen = false },
+                                onBackToVod = { tvosDialogOpen = false },
+                                onCancel = { tvosDialogOpen = false },
                             )
                             "error" -> com.onefilm.android.tv.compose.design.tvos.TvosLiveErrorDialog(
                                 message = "未配置直播接口",
-                                onBackToVod = {},
-                                onCancel = {},
+                                onBackToVod = { tvosDialogOpen = false },
+                                onCancel = { tvosDialogOpen = false },
                             )
                             else -> com.onefilm.android.tv.compose.design.tvos.TvosExitDialog(
-                                onConfirm = {},
-                                onDismiss = {},
+                                onConfirm = { tvosDialogOpen = false },
+                                onDismiss = { tvosDialogOpen = false },
                             )
                         }
                     }

@@ -206,23 +206,54 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         var zone by remember { androidx.compose.runtime.mutableStateOf("cats") }
         val navFocus = remember { List(CATALOG.size) { FocusRequester() } }
         val itemFocus = remember { List(20) { FocusRequester() } }
+        val detailFocus = remember { FocusRequester() }
 
         val category = CATALOG[categoryIndex]
-        val items = remember(categoryIndex) {
-            val catalog = ComposeDependencies.tvosCatalog
+        val snapshot = remember {
+            runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+        }
+        val languageTags = remember { com.onefilm.android.tv.compose.bridge.LanguageBridge.tags() }
+        val languageLabels = remember(languageTags) {
+            languageTags.map { com.onefilm.android.tv.compose.bridge.LanguageBridge.labelOf(it) }
+        }
+        val languageCurrentLabel = remember {
+            com.onefilm.android.tv.compose.bridge.LanguageBridge.labelOf(
+                com.onefilm.android.tv.compose.bridge.LanguageBridge.current(),
+            )
+        }
+        val dohOptions = remember { ComposeDependencies.tvosCatalog?.dohOptions().orEmpty() }
+        val wallpaperOptions = remember { ComposeDependencies.tvosCatalog?.wallpaperOptions().orEmpty() }
+
+        val items = remember(categoryIndex, snapshot, languageLabels, dohOptions, wallpaperOptions) {
             category.items.map { item ->
-                when (item.label) {
-                    "DoH" -> item.copy(
-                        options = listOf("跟随配置") + catalog?.dohOptions()?.map { it.label }.orEmpty(),
+                when {
+                    item.label == "识别模型" -> item.copy(
+                        value = "已装 2 / ${ComposeDependencies.tvosCatalog?.aiModelOptions()?.size ?: 11}",
                     )
-                    "壁纸切换" -> item.copy(
-                        options = catalog?.wallpaperOptions()?.map { it.label }.orEmpty().ifEmpty {
-                            listOf("纯色 1", "纯色 2", "纯色 3", "纯色 4", "网络壁纸")
-                        },
-                    )
-                    "识别模型" -> item.copy(
-                        value = "已装 2 / ${catalog?.aiModelOptions()?.size ?: 11}",
-                    )
+                    categoryIndex == 1 -> when (item.label) {
+                        "启动页" -> item.copy(value = if ((snapshot?.startupTarget ?: 0) == 1) "直播" else "点播界面")
+                        "界面语言" -> item.copy(value = languageCurrentLabel, options = languageLabels)
+                        "外观主题" -> item.copy(
+                            value = listOf("简约", "暗黑", "跟随系统")[
+                                (snapshot?.themeMode ?: 0).coerceIn(0, 2),
+                            ],
+                        )
+                        "海报样式" -> item.copy(
+                            value = if ((snapshot?.posterStyle ?: 0) == 1) "横版（16:9）" else "竖版（2:3）",
+                        )
+                        "壁纸切换" -> item.copy(
+                            value = snapshot?.wallpaperLabel?.takeIf { it.isNotBlank() } ?: "纯色 1",
+                            options = wallpaperOptions.map { it.label }.ifEmpty {
+                                listOf("无壁纸", "纯色 1", "纯色 2", "纯色 3", "纯色 4", "网络壁纸")
+                            },
+                        )
+                        "DoH" -> item.copy(
+                            value = snapshot?.dohLabel?.takeIf { it.isNotBlank() } ?: "跟随配置",
+                            options = listOf("跟随配置") + dohOptions.map { it.label },
+                        )
+                        "隐身模式" -> item.copy(on = snapshot?.incognito ?: false)
+                        else -> item
+                    }
                     else -> item
                 }
             }
@@ -230,12 +261,38 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         val current = items[itemIndex.coerceIn(0, items.lastIndex)]
         val key = "$categoryIndex/$itemIndex"
 
+        fun applyChoice(label: String, optionIndex: Int, option: String) {
+            values[key] = option
+            if (categoryIndex != 1) return
+            val ds = ComposeDependencies.settingsDataSource
+            runCatching {
+                when (label) {
+                    "启动页" -> ds.setStartupTarget(optionIndex)
+                    "界面语言" -> languageTags.getOrNull(optionIndex)?.let {
+                        com.onefilm.android.tv.compose.bridge.LanguageBridge.apply(it)
+                    }
+                    "外观主题" -> {
+                        ds.setThemeMode(optionIndex)
+                        com.onefilm.android.tv.compose.design.ThemeController.apply(optionIndex)
+                    }
+                    "海报样式" -> ds.setPosterStyle(optionIndex)
+                    "壁纸切换" -> ds.setWallpaper(
+                        wallpaperOptions.getOrNull(optionIndex)?.value ?: (optionIndex + 1),
+                    )
+                    "DoH" -> ds.setDoh(
+                        if (optionIndex == 0) "" else dohOptions.getOrNull(optionIndex - 1)?.value.orEmpty(),
+                    )
+                }
+            }
+        }
+
         LaunchedEffect(zone, categoryIndex, itemIndex) {
             delay(30)
             runCatching {
                 when (zone) {
                     "cats" -> navFocus[categoryIndex].requestFocus()
                     "items" -> itemFocus[itemIndex.coerceIn(0, itemFocus.lastIndex)].requestFocus()
+                    "detail" -> detailFocus.requestFocus()
                 }
             }
         }
@@ -280,8 +337,13 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 true
                             }
                             Key.DirectionRight -> {
-                                zone = "detail"
-                                false
+                                // 显式把焦点交给右栏第一个控件：默认焦点搜索在分段控件上找不到目标。
+                                if (current.type == TvosSettingType.Switch || current.type == TvosSettingType.Choice) {
+                                    zone = "detail"
+                                    true
+                                } else {
+                                    false
+                                }
                             }
                             else -> false
                         }
@@ -362,9 +424,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                     ) {
                                         Column(Modifier.weight(1f)) {
                                             Text(item.label, style = TvosType.row, color = Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            if (item.type == TvosSettingType.Switch && item.value.isNotBlank()) {
-                                                Text(item.value, style = TvosType.small, color = p.label2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
                                         }
                                         Text(
                                             text = when (item.type) {
@@ -413,11 +472,18 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                     }
                                     val on = toggles[key] ?: current.on
                                     TvosFocusable(
+                                        modifier = Modifier.focusRequester(detailFocus),
                                         selected = false,
                                         shape = RoundedCornerShape(12.dp),
                                         baseColor = p.sel,
-                                        onClick = { toggles[key] = !on },
-                                    ) {
+                                        onClick = {
+                                            val next = !on
+                                            toggles[key] = next
+                                            if (categoryIndex == 1 && current.label == "隐身模式") {
+                                                runCatching { ComposeDependencies.settingsDataSource.setIncognito(next) }
+                                            }
+                                        },
+                                    ) { focused ->
                                         Row(
                                             modifier = Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 22.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -428,7 +494,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                                     .width(84.dp)
                                                     .height(48.dp)
                                                     .clip(RoundedCornerShape(24.dp))
-                                                    .background(if (on) p.green else p.track),
+                                                    // 关闭态不能直接用 p.track（12% 白）：焦点卡是白底，轨道会消失。
+                                                    .background(if (on) p.green else Color(0xFF8E8E93).copy(alpha = if (focused) 0.55f else 0.4f)),
                                             ) {
                                                 Box(
                                                     modifier = Modifier
@@ -452,14 +519,16 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                             TvosSegmentedControl(
                                                 options = current.options,
                                                 selectedIndex = current.options.indexOf(selectedValue).coerceAtLeast(0),
-                                                onSelect = { values[key] = current.options[it] },
+                                                onSelect = { applyChoice(current.label, it, current.options[it]) },
+                                                firstFocus = detailFocus,
                                             )
                                         } else {
                                             TvosOptionGrid(
                                                 options = current.options,
                                                 selectedIndex = current.options.indexOf(selectedValue).coerceAtLeast(0),
-                                                onSelect = { values[key] = current.options[it] },
+                                                onSelect = { applyChoice(current.label, it, current.options[it]) },
                                                 columns = if (current.options.size >= 8) 3 else 2,
+                                                firstFocus = detailFocus,
                                             )
                                         }
                                     }
