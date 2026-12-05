@@ -72,6 +72,17 @@ fun TvosGalleryScreen() {
                     style = TvosType.small,
                     color = p.label2,
                 )
+                val catalogLine = remember {
+                    val c = com.onefilm.android.tv.compose.bridge.ComposeDependencies.tvosCatalog
+                    if (c == null) {
+                        "S3 数据：catalog 未注入"
+                    } else {
+                        "S3 数据：DoH ${c.dohOptions().size} · 壁纸 ${c.wallpaperOptions().size} · " +
+                            "模型 ${c.aiModelOptions().size} · 网盘空间 ${c.netdiskSpaces().size}"
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(catalogLine, style = TvosType.hint, color = p.green)
 
                 Spacer(Modifier.height(22.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

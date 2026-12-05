@@ -176,11 +176,11 @@ fun TvosActionButton(
         focusForeground = foreground,
         showOutline = style != TvosButtonStyle.Primary,
         focusRingColor = if (style == TvosButtonStyle.Danger) p.red else null,
+        contentAlignment = Alignment.Center,
         onClick = onClick,
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
                 .height(TvosDimens.buttonHeight)
                 .padding(horizontal = 26.dp),
             contentAlignment = Alignment.Center,

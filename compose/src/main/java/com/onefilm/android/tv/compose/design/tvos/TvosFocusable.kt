@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ fun TvosFocusable(
     focusForeground: Color? = null,
     showOutline: Boolean = false,
     focusRingColor: Color? = null,
+    contentAlignment: Alignment = Alignment.TopStart,
     contentDescription: String? = null,
     onClick: () -> Unit,
     content: @Composable (focused: Boolean) -> Unit,
@@ -103,6 +105,7 @@ fun TvosFocusable(
             .semantics(mergeDescendants = true) {
                 if (contentDescription != null) this.contentDescription = contentDescription
             },
+        contentAlignment = contentAlignment,
     ) {
         CompositionLocalProvider(LocalContentColor provides foreground) {
             content(focused)

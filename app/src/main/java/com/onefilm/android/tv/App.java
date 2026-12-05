@@ -115,6 +115,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setLiveLauncher(new com.onefilm.android.tv.composebridge.AppLiveLauncher());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setExternalIntentHandler(new com.onefilm.android.tv.composebridge.AppExternalIntentHandler());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setNetdiskDataSource(new com.onefilm.android.tv.composebridge.AppNetdiskDataSource(this));
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setTvosCatalog(new com.onefilm.android.tv.composebridge.AppTvosCatalog(this));
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setWebPageLauncher(new com.onefilm.android.tv.composebridge.AppWebPageLauncher());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setPanConfigActions(com.onefilm.android.tv.composebridge.AppPanConfig.INSTANCE);        com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setUpdateDataSource(new com.onefilm.android.tv.composebridge.AppUpdateDataSource());
         try {

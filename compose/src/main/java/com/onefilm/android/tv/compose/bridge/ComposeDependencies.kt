@@ -30,4 +30,6 @@ object ComposeDependencies {
     var aiSubtitle: AiSubtitleBridge? = null
     /** AI 字幕模型下载；LITE 不注入，保持 null。 */
     var aiModel: AiModelBridge? = null
+    /** S3：TVOS UI 只读数据出口（DoH / 壁纸 / 模型 / 网盘空间）。 */
+    var tvosCatalog: TvosCatalog? = null
 }
