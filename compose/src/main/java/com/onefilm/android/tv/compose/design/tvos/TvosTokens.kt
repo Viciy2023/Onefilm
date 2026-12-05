@@ -1,0 +1,138 @@
+package com.onefilm.android.tv.compose.design.tvos
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * tvOS 设计 token。
+ *
+ * 只服务 tvOS 页面，不改 [com.onefilm.android.tv.compose.design.OneFilmColors] 与 MaterialTheme，
+ * 避免影响尚未迁移的页面。
+ */
+@Immutable
+data class TvosPalette(
+    val canvas: Color,
+    val panel: Color,
+    val sidebar: Color,
+    val card: Color,
+    val label: Color,
+    val label2: Color,
+    val label3: Color,
+    val sep: Color,
+    val sel: Color,
+    val focus: Color,
+    val focusFg: Color,
+    val green: Color,
+    val red: Color,
+    val track: Color,
+    val ring: Color,
+    val segOn: Color,
+    val icoBg: Color,
+    val icoFg: Color,
+)
+
+/** 暗黑（默认）：纯黑画布 + #1C1C1E 面板 + 白色焦点。 */
+val TvosDarkPalette = TvosPalette(
+    canvas = Color(0xFF000000),
+    panel = Color(0xFF1C1C1E),
+    sidebar = Color(0x0BFFFFFF),
+    card = Color(0xFF1C1C1E),
+    label = Color(0xFFFFFFFF),
+    label2 = Color(0xFF98989D),
+    label3 = Color(0xFF8E8E93),
+    sep = Color(0xFF38383A),
+    sel = Color(0x1AFFFFFF),
+    focus = Color(0xFFFFFFFF),
+    focusFg = Color(0xFF000000),
+    green = Color(0xFF30D158),
+    red = Color(0xFFFF6961),
+    track = Color(0x1FFFFFFF),
+    ring = Color(0x1AFFFFFF),
+    segOn = Color(0xFF5A5A5E),
+    icoBg = Color(0x1AFFFFFF),
+    icoFg = Color(0xFFD1D1D6),
+)
+
+/** 简约：浅色画布 + 白色面板 + 深色焦点。 */
+val TvosLightPalette = TvosPalette(
+    canvas = Color(0xFFF2F2F7),
+    panel = Color(0xFFFFFFFF),
+    sidebar = Color(0x12787880),
+    card = Color(0xFFFFFFFF),
+    label = Color(0xFF1C1C1E),
+    label2 = Color(0xFF636366),
+    label3 = Color(0xFF8E8E93),
+    sep = Color(0x243C3C43),
+    sel = Color(0x141C1C1E),
+    focus = Color(0xFF1C1C1E),
+    focusFg = Color(0xFFFFFFFF),
+    green = Color(0xFF34C759),
+    red = Color(0xFFD70015),
+    track = Color(0x29787880),
+    ring = Color(0x1A3C3C43),
+    segOn = Color(0xFFFFFFFF),
+    icoBg = Color(0x141C1C1E),
+    icoFg = Color(0xFF3A3A3C),
+)
+
+val LocalTvosPalette = staticCompositionLocalOf { TvosDarkPalette }
+
+@Composable
+fun TvosTheme(
+    darkTheme: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val base = androidx.compose.ui.platform.LocalDensity.current
+    // 以 1920 设计宽度为基准：TV（1920dp）scale=1；手机横屏（914dp）≈0.476，
+    // 让 sp/dp 与预览的 1920×1080 画布等比，而不是被 density 放大两倍。
+    val scale = (configuration.screenWidthDp / 1920f).coerceIn(0.35f, 1.5f)
+    CompositionLocalProvider(
+        LocalTvosPalette provides if (darkTheme) TvosDarkPalette else TvosLightPalette,
+        androidx.compose.ui.platform.LocalDensity provides
+            androidx.compose.ui.unit.Density(base.density * scale, base.fontScale),
+        content = content,
+    )
+}
+
+/** 字号层级：按 1080p 电视 2.5–3 m 观看距离放大。 */
+object TvosType {
+    val page = TextStyle(fontSize = 42.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
+    val heading = TextStyle(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+    val row = TextStyle(fontSize = 29.sp, lineHeight = 34.sp)
+    val value = TextStyle(fontSize = 24.sp, lineHeight = 30.sp)
+    val body = TextStyle(fontSize = 21.sp, lineHeight = 28.sp)
+    val small = TextStyle(fontSize = 18.sp, lineHeight = 24.sp)
+    val hint = TextStyle(fontSize = 17.sp, lineHeight = 24.sp)
+    val tiny = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)
+}
+
+/** 布局尺寸：与 docs/tvos 的规格一致。 */
+object TvosDimens {
+    val safeH = 80.dp
+    val safeV = 60.dp
+
+    val panelRadius = 16.dp
+    val rowHeight = 92.dp
+    val switchRowHeight = 96.dp
+    val segmentHeight = 52.dp
+    val segmentRadius = 11.dp
+    val chipHeight = 50.dp
+    val buttonHeight = 60.dp
+    val fieldHeight = 80.dp
+    val iconChip = 32.dp
+    val panelIconChip = 54.dp
+
+    val gap = 16.dp
+    val gapS = 8.dp
+    val gapM = 20.dp
+    val gapL = 26.dp
+    val padPanel = 36.dp
+}

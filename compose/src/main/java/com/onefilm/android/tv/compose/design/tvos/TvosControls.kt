@@ -1,0 +1,229 @@
+package com.onefilm.android.tv.compose.design.tvos
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** 2–6 段等宽分段；5–6 段自动缩字号（segmented-controls.md 宽界面 5–7 段）。 */
+@Composable
+fun TvosSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val p = LocalTvosPalette.current
+    val fontSize = when {
+        options.size >= 6 -> 19.sp
+        options.size >= 5 -> 20.sp
+        else -> 23.sp
+    }
+    val shape = RoundedCornerShape(TvosDimens.segmentRadius)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(p.track)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            TvosFocusable(
+                modifier = Modifier.weight(1f),
+                enabled = enabled,
+                selected = selected,
+                shape = RoundedCornerShape(8.dp),
+                focusScale = 1f,
+                selectedColor = p.segOn,
+                contentDescription = label,
+                onClick = { onSelect(index) },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(TvosDimens.segmentHeight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = TvosType.body.copy(fontSize = fontSize),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = LocalContentColor.current,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 2–3 列选项网格：>6 项或标签太长时替代分段。 */
+@Composable
+fun TvosOptionGrid(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    columns: Int = 2,
+    enabled: Boolean = true,
+) {
+    val p = LocalTvosPalette.current
+    var index = 0
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { label ->
+                    val current = index++
+                    val selected = current == selectedIndex
+                    TvosFocusable(
+                        modifier = Modifier.weight(1f),
+                        enabled = enabled,
+                        selected = selected,
+                        shape = RoundedCornerShape(11.dp),
+                        focusScale = 1.01f,
+                        selectedColor = p.card,
+                        contentDescription = label,
+                        onClick = { onSelect(current) },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = label,
+                                style = TvosType.body,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = LocalContentColor.current,
+                            )
+                            if (selected) {
+                                Text(
+                                    text = "✓",
+                                    style = TvosType.small,
+                                    color = LocalContentColor.current.copy(alpha = 0.75f),
+                                )
+                            }
+                        }
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+enum class TvosButtonStyle { Primary, Secondary, Danger }
+
+/** tvOS 按钮：60 高；Secondary 白底细描边；Primary 实底；Danger 红底；焦点 3dp 反色环。 */
+@Composable
+fun TvosActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: TvosButtonStyle = TvosButtonStyle.Secondary,
+    enabled: Boolean = true,
+    minWidth: Dp = 190.dp,
+) {
+    val p = LocalTvosPalette.current
+    val shape = RoundedCornerShape(12.dp)
+    val base = when (style) {
+        TvosButtonStyle.Primary -> p.focus
+        TvosButtonStyle.Secondary -> p.card
+        TvosButtonStyle.Danger -> p.red
+    }
+    val foreground = when (style) {
+        TvosButtonStyle.Primary -> p.focusFg
+        TvosButtonStyle.Secondary -> p.label
+        TvosButtonStyle.Danger -> Color.White
+    }
+    TvosFocusable(
+        modifier = modifier.widthIn(min = minWidth),
+        enabled = enabled,
+        shape = shape,
+        focusStyle = TvosFocusStyle.Ring,
+        focusScale = 1.04f,
+        baseColor = base,
+        baseForeground = foreground,
+        focusForeground = foreground,
+        showOutline = style == TvosButtonStyle.Secondary,
+        onClick = onClick,
+    ) {
+        Box(
+            modifier = Modifier
+                .height(TvosDimens.buttonHeight)
+                .padding(horizontal = 26.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                style = TvosType.body.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                color = LocalContentColor.current,
+            )
+        }
+    }
+}
+
+/** 一整块设置面板：圆角 16 + 1dp 描边。 */
+@Composable
+fun TvosPanel(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    val shape = RoundedCornerShape(TvosDimens.panelRadius)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(p.panel)
+            .border(1.dp, p.ring, shape),
+        content = content,
+    )
+}
+
+/** 16:9 预览框：主题/海报/字幕/弹幕/启动页共用。 */
+@Composable
+fun TvosPreviewFrame(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .clip(shape)
+            .background(Color(0xFF0B0B0C))
+            .border(1.dp, Color(0x14FFFFFF), shape),
+        content = content,
+    )
+}

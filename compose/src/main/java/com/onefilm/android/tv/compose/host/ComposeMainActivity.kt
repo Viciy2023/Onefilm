@@ -270,6 +270,12 @@ class ComposeMainActivity : ComponentActivity() {
         )
 
         setContent {
+            // S2 组件验证入口：仅显式 extra 触发；next 分支调试用，S11 发版前删除。
+            val showTvosGallery = intent?.getBooleanExtra("tvosGallery", false) == true
+            if (showTvosGallery) {
+                com.onefilm.android.tv.compose.design.tvos.TvosGalleryScreen()
+                return@setContent
+            }
             PlaybackSession.historyStore = ComposeDependencies.playbackHistoryStore
             PosterStyleController.apply(initialSettings?.posterStyle ?: 0)
             OneFilmTheme(
