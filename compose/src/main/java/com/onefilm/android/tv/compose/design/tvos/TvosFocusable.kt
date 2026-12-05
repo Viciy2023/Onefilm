@@ -52,6 +52,7 @@ fun TvosFocusable(
     focusBackground: Color? = null,
     focusForeground: Color? = null,
     showOutline: Boolean = false,
+    focusRingColor: Color? = null,
     contentDescription: String? = null,
     onClick: () -> Unit,
     content: @Composable (focused: Boolean) -> Unit,
@@ -77,7 +78,7 @@ fun TvosFocusable(
         showOutline -> 1.dp
         else -> 0.dp
     }
-    val ringColor = if (focusStyle == TvosFocusStyle.Ring && focused) p.focus else p.ring
+    val ringColor = if (focusStyle == TvosFocusStyle.Ring && focused) (focusRingColor ?: p.focus) else p.ring
 
     Box(
         modifier = modifier

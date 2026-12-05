@@ -276,6 +276,42 @@ class ComposeMainActivity : ComponentActivity() {
                 com.onefilm.android.tv.compose.design.tvos.TvosGalleryScreen()
                 return@setContent
             }
+            // S2.1 交互面板验证：--es tvosDialog exit|live|liveStart
+            val tvosDialog = intent?.getStringExtra("tvosDialog")
+            if (tvosDialog != null) {
+                com.onefilm.android.tv.compose.design.tvos.TvosTheme(true) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(com.onefilm.android.tv.compose.design.tvos.TvosDarkPalette.canvas),
+                    ) {
+                        when (tvosDialog) {
+                            "live" -> com.onefilm.android.tv.compose.design.tvos.TvosLiveBackDialog(
+                                startupLive = false,
+                                onExitApp = {},
+                                onBackToVod = {},
+                                onCancel = {},
+                            )
+                            "liveStart" -> com.onefilm.android.tv.compose.design.tvos.TvosLiveBackDialog(
+                                startupLive = true,
+                                onExitApp = {},
+                                onBackToVod = {},
+                                onCancel = {},
+                            )
+                            "error" -> com.onefilm.android.tv.compose.design.tvos.TvosLiveErrorDialog(
+                                message = "未配置直播接口",
+                                onBackToVod = {},
+                                onCancel = {},
+                            )
+                            else -> com.onefilm.android.tv.compose.design.tvos.TvosExitDialog(
+                                onConfirm = {},
+                                onDismiss = {},
+                            )
+                        }
+                    }
+                }
+                return@setContent
+            }
             PlaybackSession.historyStore = ComposeDependencies.playbackHistoryStore
             PosterStyleController.apply(initialSettings?.posterStyle ?: 0)
             OneFilmTheme(

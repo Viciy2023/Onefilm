@@ -157,13 +157,13 @@ fun TvosActionButton(
     val shape = RoundedCornerShape(12.dp)
     val base = when (style) {
         TvosButtonStyle.Primary -> p.focus
-        TvosButtonStyle.Secondary -> p.card
-        TvosButtonStyle.Danger -> p.red
+        TvosButtonStyle.Secondary -> p.sel
+        TvosButtonStyle.Danger -> p.sel
     }
     val foreground = when (style) {
         TvosButtonStyle.Primary -> p.focusFg
         TvosButtonStyle.Secondary -> p.label
-        TvosButtonStyle.Danger -> Color.White
+        TvosButtonStyle.Danger -> p.red
     }
     TvosFocusable(
         modifier = modifier.widthIn(min = minWidth),
@@ -174,18 +174,20 @@ fun TvosActionButton(
         baseColor = base,
         baseForeground = foreground,
         focusForeground = foreground,
-        showOutline = style == TvosButtonStyle.Secondary,
+        showOutline = style != TvosButtonStyle.Primary,
+        focusRingColor = if (style == TvosButtonStyle.Danger) p.red else null,
         onClick = onClick,
     ) {
         Box(
             modifier = Modifier
+                .fillMaxWidth()
                 .height(TvosDimens.buttonHeight)
                 .padding(horizontal = 26.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = text,
-                style = TvosType.body.copy(fontWeight = FontWeight.SemiBold),
+                style = TvosType.body.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
                 color = LocalContentColor.current,
             )

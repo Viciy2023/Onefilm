@@ -200,6 +200,14 @@ fun TvosGalleryScreen() {
                 }
 
                 Spacer(Modifier.height(26.dp))
+                Label("统一提示（非模态）")
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TvosTip("本片广告过滤成功，祝您观影愉快！", tone = TvosTipTone.Success)
+                    TvosTip("已保存")
+                    TvosTip("导出失败，请检查存储权限", tone = TvosTipTone.Error)
+                }
+
+                Spacer(Modifier.height(26.dp))
                 Text(
                     "↑ ↓ ← → 移动焦点 · OK 触发 · 返回退出",
                     style = TvosType.hint,
