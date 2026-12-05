@@ -276,6 +276,11 @@ class ComposeMainActivity : ComponentActivity() {
                 com.onefilm.android.tv.compose.design.tvos.TvosGalleryScreen()
                 return@setContent
             }
+            // S4 设置面板骨架：--ez tvosSettings true
+            if (intent?.getBooleanExtra("tvosSettings", false) == true) {
+                com.onefilm.android.tv.compose.feature.settings.TvosSettingsScreen()
+                return@setContent
+            }
             // S2.1 交互面板验证：--es tvosDialog exit|live|liveStart
             val tvosDialog = intent?.getStringExtra("tvosDialog")
             if (tvosDialog != null) {
