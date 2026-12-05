@@ -1,6 +1,7 @@
 package com.onefilm.android.tv.composebridge
 
 import android.content.Context
+import android.graphics.Canvas
 import com.google.gson.JsonParser
 import com.onefilm.android.tv.aisubtitle.AsrCatalog
 import com.onefilm.android.tv.api.config.VodConfig
@@ -11,6 +12,8 @@ import com.onefilm.android.tv.compose.bridge.TvosCatalog
 import com.onefilm.android.tv.compose.bridge.TvosNetdiskSpaceOption
 import com.onefilm.android.tv.compose.bridge.TvosOption
 import com.onefilm.android.tv.compose.bridge.TvosWallpaperOption
+import com.onefilm.android.tv.core.ui.SplashLettersRenderer
+import com.onefilm.android.tv.ui.custom.CustomWallView
 
 /**
  * S3：只读 UI 数据出口。
@@ -18,6 +21,9 @@ import com.onefilm.android.tv.compose.bridge.TvosWallpaperOption
  * 只读取现有配置与列表，不写入、不改 Prefers 键、不触发下载。
  */
 class AppTvosCatalog(private val context: Context) : TvosCatalog {
+
+    /** 启动页预览共用渲染器；按 variant 缓存，避免每次重组重建字体。 */
+    private val splashRenderers = HashMap<Int, SplashLettersRenderer>()
 
     /** 与 AsrCatalog 的 minPrimaryBytes 对齐，仅用于显示。 */
     private val modelSizes = mapOf(
@@ -44,15 +50,18 @@ class AppTvosCatalog(private val context: Context) : TvosCatalog {
             TvosWallpaperOption(
                 value = 0,
                 label = context.getString(R.string.settings_wall_none),
+                colorArgb = 0,
             ),
         ) + (1..4).map { index ->
             TvosWallpaperOption(
                 value = index,
                 label = context.getString(R.string.settings_wall_solid, index),
+                colorArgb = CustomWallView.wallColor(index),
             )
         } + TvosWallpaperOption(
             value = 5,
             label = context.getString(R.string.settings_wall_network),
+            colorArgb = 0,
         )
 
     override fun aiModelOptions(): List<TvosAiModelOption> {
@@ -92,4 +101,15 @@ class AppTvosCatalog(private val context: Context) : TvosCatalog {
             json.get(key)?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
         }
     }.getOrNull().orEmpty()
+
+    override fun drawSplashLetters(canvas: Canvas, boxWidth: Float, variant: Int) {
+        val renderer = splashRenderers.getOrPut(variant) {
+            SplashLettersRenderer(
+                if (variant == 1) SplashLettersRenderer.Variant.ONETV else SplashLettersRenderer.Variant.ONEFILM,
+            )
+        }
+        renderer.layout(boxWidth)
+        // 取动画结束帧：字形归位、下划光条停在 14% 常亮，正好是静态预览需要的样子。
+        renderer.draw(canvas, SplashLettersRenderer.TOTAL_DURATION_MS)
+    }
 }

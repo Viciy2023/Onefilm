@@ -60,11 +60,18 @@ import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.design.tvos.TvosInfoCard
+import com.onefilm.android.tv.compose.design.tvos.TvosLanguageSample
 import com.onefilm.android.tv.compose.design.tvos.TvosOptionGrid
 import com.onefilm.android.tv.compose.design.tvos.TvosPanel
+import com.onefilm.android.tv.compose.design.tvos.TvosPosterPreview
+import com.onefilm.android.tv.compose.design.tvos.TvosPreviewHint
 import com.onefilm.android.tv.compose.design.tvos.TvosSegmentedControl
+import com.onefilm.android.tv.compose.design.tvos.TvosSplashPreview
 import com.onefilm.android.tv.compose.design.tvos.TvosTheme
+import com.onefilm.android.tv.compose.design.tvos.TvosThemePreview
 import com.onefilm.android.tv.compose.design.tvos.TvosType
+import com.onefilm.android.tv.compose.design.tvos.TvosWallpaperCards
 import kotlinx.coroutines.delay
 
 /**
@@ -203,6 +210,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         var itemIndex by remember { mutableIntStateOf(0) }
         val values = remember { mutableStateMapOf<String, String>() }
         val toggles = remember { mutableStateMapOf<String, Boolean>() }
+        // 中栏值即时同步：设计 §3 要求「选项/开关 OK 后状态同步到中栏的值」，不等重启重读快照。
+        val rowOverrides = remember { mutableStateMapOf<Int, String>() }
         var zone by remember { androidx.compose.runtime.mutableStateOf("cats") }
         val navFocus = remember { List(CATALOG.size) { FocusRequester() } }
         val itemFocus = remember { List(20) { FocusRequester() } }
@@ -263,6 +272,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
 
         fun applyChoice(label: String, optionIndex: Int, option: String) {
             values[key] = option
+            rowOverrides[categoryIndex * 100 + itemIndex] = option
             if (categoryIndex != 1) return
             val ds = ComposeDependencies.settingsDataSource
             runCatching {
@@ -428,7 +438,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                         Text(
                                             text = when (item.type) {
                                                 TvosSettingType.Switch -> if (toggles["$categoryIndex/$index"] ?: item.on) "开启" else "关闭"
-                                                else -> item.value
+                                                else -> rowOverrides[categoryIndex * 100 + index] ?: item.value
                                             },
                                             modifier = Modifier.widthIn(max = 240.dp),
                                             style = TvosType.value,
@@ -479,6 +489,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                         onClick = {
                                             val next = !on
                                             toggles[key] = next
+                                            rowOverrides[categoryIndex * 100 + itemIndex] = if (next) "开启" else "关闭"
                                             if (categoryIndex == 1 && current.label == "隐身模式") {
                                                 runCatching { ComposeDependencies.settingsDataSource.setIncognito(next) }
                                             }
@@ -508,27 +519,80 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                             }
                                         }
                                     }
+                                    if (current.label == "隐身模式") {
+                                        Spacer(Modifier.height(24.dp))
+                                        TvosInfoCard(
+                                            title = "隐身模式的影响",
+                                            lines = listOf(
+                                                "不写入播放历史、续播进度和浏览记录",
+                                                "播放某条内容时会删除它的已有历史记录",
+                                                "关闭后恢复正常记录",
+                                            ),
+                                        )
+                                    }
                                 }
 
                                 TvosSettingType.Choice -> {
-                                    if (current.options.isEmpty()) {
+                                    val selectedValue = rowOverrides[categoryIndex * 100 + itemIndex]
+                                        ?: values[key]
+                                        ?: current.value
+                                    if (current.label == "壁纸切换" && wallpaperOptions.isNotEmpty()) {
+                                        TvosWallpaperCards(
+                                            options = wallpaperOptions,
+                                            selectedValue = wallpaperOptions.firstOrNull { it.label == selectedValue }?.value ?: -1,
+                                            onSelect = { index ->
+                                                wallpaperOptions.getOrNull(index)?.let { option ->
+                                                    applyChoice(current.label, index, option.label)
+                                                }
+                                            },
+                                            firstFocus = detailFocus,
+                                        )
+                                    } else if (current.options.isEmpty()) {
                                         Text(current.value, style = TvosType.value, color = p.label2)
+                                    } else if (current.options.size <= 6) {
+                                        TvosSegmentedControl(
+                                            options = current.options,
+                                            selectedIndex = current.options.indexOf(selectedValue).coerceAtLeast(0),
+                                            onSelect = { applyChoice(current.label, it, current.options[it]) },
+                                            firstFocus = detailFocus,
+                                        )
                                     } else {
-                                        val selectedValue = values[key] ?: current.value
-                                        if (current.options.size <= 6) {
-                                            TvosSegmentedControl(
-                                                options = current.options,
-                                                selectedIndex = current.options.indexOf(selectedValue).coerceAtLeast(0),
-                                                onSelect = { applyChoice(current.label, it, current.options[it]) },
-                                                firstFocus = detailFocus,
-                                            )
-                                        } else {
-                                            TvosOptionGrid(
-                                                options = current.options,
-                                                selectedIndex = current.options.indexOf(selectedValue).coerceAtLeast(0),
-                                                onSelect = { applyChoice(current.label, it, current.options[it]) },
-                                                columns = if (current.options.size >= 8) 3 else 2,
-                                                firstFocus = detailFocus,
+                                        TvosOptionGrid(
+                                            options = current.options,
+                                            selectedIndex = current.options.indexOf(selectedValue).coerceAtLeast(0),
+                                            onSelect = { applyChoice(current.label, it, current.options[it]) },
+                                            columns = if (current.options.size >= 8) 3 else 2,
+                                            firstFocus = detailFocus,
+                                        )
+                                    }
+                                    // 预览：接完一项立即补第三栏画面（教程 §8.6 / settings-tvos.md §15）。
+                                    when (current.label) {
+                                        "启动页" -> {
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosSplashPreview(live = selectedValue == "直播")
+                                        }
+                                        "界面语言" -> {
+                                            Spacer(Modifier.height(24.dp))
+                                            val tag = languageTags.getOrNull(languageLabels.indexOf(selectedValue)).orEmpty()
+                                            TvosLanguageSample(tag = tag)
+                                        }
+                                        "外观主题" -> {
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosThemePreview(mode = current.options.indexOf(selectedValue).coerceAtLeast(0))
+                                        }
+                                        "海报样式" -> {
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosPosterPreview(wide = selectedValue.startsWith("横"))
+                                        }
+                                        "DoH" -> {
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosInfoCard(
+                                                title = "当前 DoH",
+                                                lines = listOf(
+                                                    "生效值：$selectedValue",
+                                                    "写入后立即刷新 DNS，无需重启",
+                                                    "列表来自接口配置（${dohOptions.size} 项），换接口会变",
+                                                ),
                                             )
                                         }
                                     }
