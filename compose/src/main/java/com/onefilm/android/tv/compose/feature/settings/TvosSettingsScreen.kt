@@ -267,6 +267,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         var aiTestResult by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var aiDownloadError by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var aiModelsRevision by remember { androidx.compose.runtime.mutableStateOf(0) }
+        var pendingModelDelete by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         val aiInstalledCodes = remember(aiModelsRevision, aiLanguage) {
             aiModelOptions.filter { option ->
                 runCatching { aiModelBridge?.isInstalled(option.code) == true }.getOrDefault(false)
@@ -1039,9 +1040,13 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                             )
                                         },
                                         onDelete = { code ->
-                                            runCatching { aiModelBridge?.delete(code) }
-                                            aiModelsRevision++
-                                            aiInstalled = aiModelBridge?.isInstalled(aiLanguage) == true
+                                            // 删当前语种模型会让 AI 字幕立即不可用，先弹确认；其它模型直接删。
+                                            if (code == aiLanguage) {
+                                                pendingModelDelete = code
+                                            } else {
+                                                runCatching { aiModelBridge?.delete(code) }
+                                                aiModelsRevision++
+                                            }
                                         },
                                         actionModifier = Modifier.focusRequester(detailFocus),
                                     )
@@ -1151,6 +1156,21 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                     deleteAddressLine(line)
                 },
                 onDismiss = { pendingDelete = null },
+            )
+        }
+        pendingModelDelete?.let { code ->
+            val label = aiModelOptions.firstOrNull { it.code == code }?.label ?: code
+            com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
+                title = "删除当前模型",
+                message = "删除「$label」后 AI 字幕将不可用，直到重新下载。确定删除？",
+                confirmLabel = "删除",
+                onConfirm = {
+                    pendingModelDelete = null
+                    runCatching { aiModelBridge?.delete(code) }
+                    aiModelsRevision++
+                    aiInstalled = aiModelBridge?.isInstalled(aiLanguage) == true
+                },
+                onDismiss = { pendingModelDelete = null },
             )
         }
         if (pendingClearKey) {

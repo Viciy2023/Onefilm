@@ -85,6 +85,8 @@ fun TvosAiModelLibrary(
                     Text(
                         text = model.label,
                         style = TvosType.value.copy(fontSize = 20.sp),
+                        // 暗色主题下这里没有 TvosFocusable 提供 LocalContentColor，必须显式给白色。
+                        color = p.label,
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -248,7 +250,7 @@ fun TvosAiProviderPreview(provider: Int, modifier: Modifier = Modifier) {
             )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(info.name, style = TvosType.value.copy(fontSize = 22.sp))
+            Text(info.name, style = TvosType.value.copy(fontSize = 22.sp), color = p.label)
             Text(info.note, style = TvosType.hint.copy(fontSize = 15.sp), color = p.label2)
         }
         Text(
