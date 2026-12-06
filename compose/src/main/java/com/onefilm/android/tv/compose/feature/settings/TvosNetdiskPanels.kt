@@ -9,10 +9,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +40,9 @@ import com.onefilm.android.tv.compose.bridge.NetdiskDrive
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
+import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
 import com.onefilm.android.tv.compose.design.tvos.TvosSegmentedControl
+import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import com.onefilm.android.tv.compose.design.tvos.TvosType
 import org.json.JSONObject
 
@@ -287,7 +295,7 @@ fun TvosNetdiskEditor(
         )
     }
     if (showPicker) {
-        com.onefilm.android.tv.compose.feature.netdisk.LocalFolderPicker(
+        TvosFolderPicker(
             initial = localPath.removePrefix("file://"),
             onDismiss = { showPicker = false },
             onPick = { picked ->
@@ -299,4 +307,157 @@ fun TvosNetdiskEditor(
             },
         )
     }
+}
+
+/**
+ * tvOS 风格目录选择器（共享组件）。
+ *
+ * 依据 apple-design：模态只做一件短任务；标题说明任务；焦点行整行高亮；文字用系统语义灰阶；
+ * 路径用中间省略；空目录给出空状态；底部按钮提供唯一出口（取消）与主操作（选择此目录）。
+ */
+@Composable
+fun TvosFolderPicker(
+    initial: String,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    val startDir = remember(initial) {
+        val raw = initial.removePrefix("file://")
+        val candidate = if (raw.startsWith("/")) java.io.File(raw) else null
+        if (candidate != null && candidate.isDirectory) {
+            candidate
+        } else {
+            android.os.Environment.getExternalStorageDirectory() ?: java.io.File("/storage")
+        }
+    }
+    var dir by remember { mutableStateOf(startDir) }
+    val children = remember(dir) {
+        runCatching {
+            dir.listFiles()
+                ?.filter { it.isDirectory && !it.name.startsWith(".") }
+                ?.sortedBy { it.name.lowercase() }
+                .orEmpty()
+        }.getOrDefault(emptyList())
+    }
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(dir) {
+        delay(80)
+        runCatching { firstFocus.requestFocus() }
+    }
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        TvosTheme(darkTheme = true) {
+            val p = LocalTvosPalette.current
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                modifier = Modifier
+                    .width(720.dp)
+                    .clip(shape)
+                    .background(Color(0xFF1C1C1E), shape)
+                    .border(1.dp, Color(0x14FFFFFF), shape)
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "选择目录",
+                    style = TvosType.value.copy(fontSize = 27.sp),
+                    color = Color.White,
+                )
+                Text(
+                    text = middleEllipsis(dir.path, 64),
+                    style = TvosType.hint.copy(fontSize = 17.sp),
+                    color = Color(0xFF98989D),
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(2.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 392.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (children.isEmpty()) {
+                        Text(
+                            text = "此文件夹为空",
+                            style = TvosType.hint.copy(fontSize = 18.sp),
+                            color = Color(0xFF8E8E93),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
+                        )
+                    } else {
+                        children.forEachIndexed { index, child ->
+                            TvosFocusable(
+                                modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                                shape = RoundedCornerShape(10.dp),
+                                onClick = {
+                                    dir = child
+                                },
+                            ) { focused ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(56.dp)
+                                        .padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        androidx.compose.material.icons.Icons.Outlined.Folder,
+                                        contentDescription = null,
+                                        tint = if (focused) Color.Black else Color(0xFF98989D),
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    Text(
+                                        text = child.name,
+                                        style = TvosType.value.copy(fontSize = 20.sp),
+                                        color = if (focused) Color.Black else Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TvosActionButton(
+                        text = "上一層",
+                        onClick = {
+                            dir.parentFile?.let { parent -> dir = parent }
+                        },
+                        minWidth = 150.dp,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TvosActionButton(
+                        text = "取消",
+                        onClick = onDismiss,
+                        minWidth = 130.dp,
+                    )
+                    TvosActionButton(
+                        text = "选择此目录",
+                        onClick = { onPick(dir.path) },
+                        style = TvosButtonStyle.Primary,
+                        minWidth = 180.dp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 路径中间省略：保留开头与结尾，便于识别当前位置。 */
+private fun middleEllipsis(text: String, max: Int): String {
+    if (text.length <= max) return text
+    val head = max / 2 - 2
+    val tail = max - head - 3
+    return text.take(head) + "…" + text.takeLast(tail)
 }
