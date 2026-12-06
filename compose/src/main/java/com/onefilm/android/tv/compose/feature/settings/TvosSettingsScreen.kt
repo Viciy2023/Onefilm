@@ -209,7 +209,7 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
         TvosSettingItem("版本", TvosSettingType.Info, "0.1.57 (58)"),
         TvosSettingItem("最新版本", TvosSettingType.Info, "0.1.57"),
         TvosSettingItem("官方网址", TvosSettingType.Info, "https://film.onetv.de5.net/"),
-        TvosSettingItem("联系我们", TvosSettingType.Action, "加入 Telegram 交流群"),
+        TvosSettingItem("联系我们", TvosSettingType.Info, "加入 Telegram 交流群"),
     )),
 )
 
@@ -303,15 +303,16 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         var pendingResetUa by remember { androidx.compose.runtime.mutableStateOf(false) }
         var textEditLabel by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var showSearchSites by remember { androidx.compose.runtime.mutableStateOf(false) }
-        var showContactQr by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var sitesLoading by remember { androidx.compose.runtime.mutableStateOf(false) }
         var tipMessage by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var siteListRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        var cacheRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         val searchSitesNow = remember(snapshot?.configUrl, siteListRevision) {
             runCatching { ComposeDependencies.settingsDataSource.searchSites() }.getOrDefault(emptyList())
         }
         val officialUrl = "https://film.onetv.de5.net/"
         val officialQr = remember {
-            runCatching { ComposeDependencies.settingsDataSource.qrBitmap(officialUrl, 520) }.getOrNull()
+            runCatching { ComposeDependencies.settingsDataSource.qrBitmap(officialUrl, 1024) }.getOrNull()
         }
         val aiInstalledCodes = remember(aiModelsRevision, aiLanguage) {
             aiModelOptions.filter { option ->
@@ -725,6 +726,29 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
             }
         }
 
+        /** 进入「网络接口」或保存/删除后，把 7 个地址行都填上当前线路，避免只有点过的行才有值。 */
+        fun refreshAddressRowValues() {
+            val ds = ComposeDependencies.settingsDataSource
+            listOf(
+                -1 to "EPG 接口",
+                0 to "点播接口",
+                1 to "直播接口",
+                2 to "壁纸接口",
+                3 to "弹幕 API",
+                4 to "MTranServer字幕接口",
+                5 to "AI字幕模型接口",
+            ).forEach { (type, label) ->
+                val index = CATALOG[0].items.indexOfFirst { it.label == label }
+                if (index < 0) return@forEach
+                val shown = when (type) {
+                    -1 -> snapshot?.epgUrl?.takeIf { it.isNotBlank() } ?: "跟随直播接口"
+                    else -> runCatching { ds.configLines(type).firstOrNull { it.current }?.url }
+                        .getOrNull()?.takeIf { it.isNotBlank() } ?: "未配置"
+                }
+                rowOverrides[index] = shown
+            }
+        }
+
         fun loadAddressLine(line: com.onefilm.android.tv.compose.bridge.ConfigLine) {
             val ds = ComposeDependencies.settingsDataSource
             if (line.type == -1) {
@@ -835,6 +859,14 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
             }.getOrNull()?.takeIf { it.isNotBlank() }
         }
 
+        // 清除缓存后重新统计目录大小，再刷新快照，避免中栏继续显示清除前的体积。
+        LaunchedEffect(cacheRevision) {
+            if (cacheRevision > 0) {
+                runCatching { ComposeDependencies.settingsDataSource.refreshCacheSize() }
+                snapshot = runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+            }
+        }
+
         LaunchedEffect(categoryIndex, itemIndex) {
             if (categoryIndex == 3) netdiskEditing = null
             if (addressTypeOf(currentLabel) != Int.MIN_VALUE) {
@@ -846,6 +878,11 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                     }.getOrNull()
                 }
             }
+        }
+
+        // 网络接口分类：7 个地址行一次性显示当前已加载的线路，不等用户逐行点击。
+        LaunchedEffect(categoryIndex, snapshot) {
+            if (categoryIndex == 0) refreshAddressRowValues()
         }
 
         // 网页端推送：地址/名称直接填进当前二屏草稿（与旧 ConfigScreen 行为一致）。
@@ -1071,7 +1108,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 36.dp, vertical = 30.dp),
+                                .padding(horizontal = 36.dp, vertical = 24.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 Box(
@@ -1082,7 +1119,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 }
                                 Text(tvosText(current.label), style = TvosType.page, color = p.label)
                             }
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(6.dp))
 
                             when (current.type) {
                                 TvosSettingType.Switch -> {
@@ -1110,7 +1147,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                     }
                                     TvosFocusable(
                                         modifier = Modifier.focusRequester(detailFocus),
-                                        enabled = unavailableReason == null,
                                         selected = false,
                                         shape = RoundedCornerShape(12.dp),
                                         baseColor = p.sel,
@@ -1205,7 +1241,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                     if (unavailableReason != null) {
                                         Spacer(Modifier.height(20.dp))
                                         TvosInfoCard(
-                                            title = "当前不可用",
+                                            title = "当前不生效",
                                             lines = listOf(unavailableReason),
                                         )
                                     }
@@ -1768,7 +1804,22 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                             Spacer(Modifier.height(20.dp))
                                             TvosActionButton(
                                                 text = "选择站点",
-                                                onClick = { showSearchSites = true },
+                                                onClick = {
+                                                    showSearchSites = true
+                                                    // 设置页直接启动时点播接口可能尚未载入；先拉一次配置再列站点。
+                                                    val url = snapshot?.configUrl.orEmpty()
+                                                    if (searchSitesNow.isEmpty() && url.isNotBlank()) {
+                                                        sitesLoading = true
+                                                        runCatching {
+                                                            ds.loadConfig(0, url, "") { ok, _ ->
+                                                                sitesLoading = false
+                                                                if (ok) siteListRevision++
+                                                            }
+                                                        }
+                                                    } else {
+                                                        sitesLoading = false
+                                                    }
+                                                },
                                                 modifier = Modifier.focusRequester(detailFocus),
                                             )
                                             Spacer(Modifier.height(24.dp))
@@ -1779,24 +1830,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                                     "只影响搜索，不影响首页与详情",
                                                 ),
                                             )
-                                        }
-
-                                        "联系我们" -> {
-                                            TvosActionButton(
-                                                text = if (showContactQr) "收起二维码" else "显示二维码",
-                                                onClick = { showContactQr = !showContactQr },
-                                                modifier = Modifier.focusRequester(detailFocus),
-                                            )
-                                            if (showContactQr) {
-                                                Spacer(Modifier.height(20.dp))
-                                                androidx.compose.foundation.Image(
-                                                    painter = androidx.compose.ui.res.painterResource(
-                                                        com.onefilm.android.tv.compose.R.drawable.telegram_qr,
-                                                    ),
-                                                    contentDescription = "Telegram 交流群二维码",
-                                                    modifier = Modifier.size(320.dp),
-                                                )
-                                            }
                                         }
 
                                         else -> {
@@ -1841,11 +1874,28 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                             )
                                         }
                                         "官方网址" -> {
+                                            // 直接显示二维码，2 倍尺寸并水平居中；不再叠一层按钮或说明。
                                             TvosQrPreview(
                                                 bitmap = officialQr,
-                                                label = officialUrl,
-                                                size = 220,
+                                                label = "",
+                                                modifier = Modifier.fillMaxWidth(),
+                                                size = 426,
                                             )
+                                        }
+                                        "联系我们" -> {
+                                            Box(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                androidx.compose.foundation.Image(
+                                                    painter = androidx.compose.ui.res.painterResource(
+                                                        com.onefilm.android.tv.compose.R.drawable.telegram_qr,
+                                                    ),
+                                                    contentDescription = "Telegram 交流群二维码",
+                                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                                    modifier = Modifier.size(426.dp),
+                                                )
+                                            }
                                         }
                                         else -> Text(current.value, style = TvosType.value, color = p.label2)
                                     }
@@ -1984,7 +2034,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                     pendingCacheClear = false
                     val ds = ComposeDependencies.settingsDataSource
                     runCatching { ds.clearCache() }
-                    snapshot = runCatching { ds.load() }.getOrNull()
+                    cacheRevision++
                     tipMessage = "缓存已清除"
                 },
                 onDismiss = { pendingCacheClear = false },
@@ -2030,6 +2080,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         if (showSearchSites) {
             TvosSearchSitesDialog(
                 sites = searchSitesNow,
+                loading = sitesLoading,
                 onToggle = { key, enabled ->
                     runCatching { ComposeDependencies.settingsDataSource.setSearchSiteEnabled(key, enabled) }
                     siteListRevision++

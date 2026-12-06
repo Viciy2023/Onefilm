@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -113,12 +116,13 @@ internal fun TvosTextEditDialog(
 /**
  * 参与搜索的站点列表：逐项开关 + 全部启用 / 全部关闭。
  *
- * 站点数量随当前点播接口变化（常见 20–40 个），列表内部滚动；开关即时写回，
+ * 站点数量随当前点播接口变化（常见 20–40 个），两列滚动列表，每项带复选框；开关即时写回，
  * 与旧设置页的 SearchSitesDialog 行为一致。
  */
 @Composable
 internal fun TvosSearchSitesDialog(
     sites: List<SearchSiteItem>,
+    loading: Boolean = false,
     onToggle: (String, Boolean) -> Unit,
     onAll: (Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -135,7 +139,7 @@ internal fun TvosSearchSitesDialog(
             val shape = RoundedCornerShape(16.dp)
             Column(
                 modifier = Modifier
-                    .width(980.dp)
+                    .width(1120.dp)
                     .clip(shape)
                     .background(p.card, shape)
                     .border(1.dp, p.ring, shape)
@@ -153,7 +157,7 @@ internal fun TvosSearchSitesDialog(
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = if (sites.isEmpty()) "接口未加载" else "$enabledCount / ${sites.size}",
+                        text = if (sites.isEmpty()) (if (loading) "加载中…" else "接口未加载") else "$enabledCount / ${sites.size}",
                         style = TvosType.value.copy(fontSize = 20.sp),
                         color = p.label2,
                     )
@@ -169,14 +173,17 @@ internal fun TvosSearchSitesDialog(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "当前接口没有可搜索的站点",
+                            text = if (loading) "正在加载接口站点…" else "当前接口没有可搜索的站点",
                             style = TvosType.value.copy(fontSize = 20.sp),
                             color = p.label2,
                         )
                     }
                 } else {
-                    LazyColumn(
+                    // 两列布局 + 复选框：取消勾选即不参与搜索，比单列文字更直观。
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
                         modifier = Modifier.fillMaxWidth().height(520.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         itemsIndexed(sites, key = { _, item -> item.key }) { index, item ->
@@ -193,26 +200,18 @@ internal fun TvosSearchSitesDialog(
                                     p.label
                                 }
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp),
+                                    modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
+                                    TvosCheckbox(checked = item.enabled, color = color)
                                     Text(
                                         text = item.name.ifBlank { item.key },
-                                        style = TvosType.value.copy(fontSize = 19.sp),
+                                        style = TvosType.value.copy(fontSize = 18.sp),
                                         color = color,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        text = if (item.enabled) "参与" else "已关闭",
-                                        style = TvosType.hint.copy(fontSize = 16.sp),
-                                        color = if (item.enabled) {
-                                            if (focused) color else p.green
-                                        } else {
-                                            if (focused) color else p.label3
-                                        },
                                     )
                                 }
                             }
@@ -243,5 +242,27 @@ internal fun TvosSearchSitesDialog(
     LaunchedEffect(Unit) {
         delay(80)
         runCatching { firstFocus.requestFocus() }
+    }
+}
+
+
+/** 站点复选框：勾选 = 参与搜索；只用描边 + 勾号，焦点反色时也清晰。 */
+@Composable
+private fun TvosCheckbox(checked: Boolean, color: Color) {
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .clip(shape)
+            .border(2.dp, if (checked) color else color.copy(alpha = 0.45f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) {
+            Text(
+                text = "✓",
+                style = TvosType.small.copy(fontSize = 15.sp),
+                color = color,
+            )
+        }
     }
 }

@@ -836,6 +836,8 @@ fun TvosStoragePreview(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
+    val usedMb = parseUsedMb(usedLabel)
+    val fraction = (usedMb / limitMb.coerceAtLeast(1)).coerceIn(0f, 1f)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -862,7 +864,7 @@ fun TvosStoragePreview(
         ) {
             Box(
                 Modifier
-                    .fillMaxWidth(0.38f)
+                    .fillMaxWidth(fraction)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(7.dp))
                     .background(p.green),
@@ -884,9 +886,9 @@ fun TvosAboutPreview(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
-    // 测试包版本名带 -next 后缀，比较时只取数字部分，避免把同版本误判为「有新版本」。
+    // 测试包版本名带 -next 后缀；按数字段比较，0.1.57 不应被当成「比 0.1.58 新」。
     val currentNumber = version.substringBefore("-")
-    val hasUpdate = latest.isNotBlank() && latest != "—" && latest != currentNumber
+    val hasUpdate = latest.isNotBlank() && latest != "—" && tvosVersionNewer(latest, currentNumber)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -932,13 +934,13 @@ fun TvosQrPreview(
     bitmap: android.graphics.Bitmap?,
     label: String,
     modifier: Modifier = Modifier,
-    size: Int = 240,
+    size: Int = 426,
 ) {
     val p = LocalTvosPalette.current
     Column(
         modifier = modifier.widthIn(max = 720.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             modifier = Modifier
@@ -962,8 +964,39 @@ fun TvosQrPreview(
                 )
             }
         }
-        Text(label, style = TvosType.hint.copy(fontSize = 15.sp), color = p.label2)
+        if (label.isNotBlank()) {
+            Text(label, style = TvosType.hint.copy(fontSize = 15.sp), color = p.label2)
+        }
     }
 }
 
 private fun tvosRowsText(lines: Int): String = if (lines <= 0) "自动" else "$lines 行"
+
+
+/** 逐段比较版本号：latest 是否比 current 新（0.1.57 对 0.1.58 返回 false）。 */
+private fun tvosVersionNewer(latest: String, current: String): Boolean {
+    val a = latest.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+    val b = current.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val x = a.getOrElse(i) { 0 }
+        val y = b.getOrElse(i) { 0 }
+        if (x != y) return x > y
+    }
+    return false
+}
+
+/** 把「62.1 MB」「1.2 GB」「无」这类容量文案折算成 MB，用于容量条比例。 */
+private fun parseUsedMb(label: String): Float {
+    val text = label.trim()
+    if (text.isEmpty() || text == "无" || text == "—") return 0f
+    val match = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*(TB|GB|MB|KB|B)", RegexOption.IGNORE_CASE)
+        .find(text) ?: return 0f
+    val value = match.groupValues[1].toFloatOrNull() ?: return 0f
+    return when (match.groupValues[2].uppercase()) {
+        "TB" -> value * 1024f * 1024f
+        "GB" -> value * 1024f
+        "MB" -> value
+        "KB" -> value / 1024f
+        else -> value / (1024f * 1024f)
+    }
+}
