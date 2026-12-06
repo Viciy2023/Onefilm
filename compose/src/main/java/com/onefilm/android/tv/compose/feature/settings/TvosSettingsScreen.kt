@@ -62,6 +62,7 @@ import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.bridge.AiSubtitleStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosInfoCard
 import com.onefilm.android.tv.compose.design.tvos.TvosLanguageSample
 import com.onefilm.android.tv.compose.design.tvos.TvosOptionGrid
@@ -69,6 +70,7 @@ import com.onefilm.android.tv.compose.design.tvos.TvosPanel
 import com.onefilm.android.tv.compose.design.tvos.TvosPosterPreview
 import com.onefilm.android.tv.compose.design.tvos.TvosPreviewHint
 import com.onefilm.android.tv.compose.design.tvos.TvosSegmentedControl
+import com.onefilm.android.tv.compose.design.tvos.TvosSegmentedWrap
 import com.onefilm.android.tv.compose.design.tvos.TvosSplashPreview
 import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import com.onefilm.android.tv.compose.design.tvos.TvosThemePreview
@@ -248,12 +250,68 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         val dohOptions = remember { ComposeDependencies.tvosCatalog?.dohOptions().orEmpty() }
         val wallpaperOptions = remember { ComposeDependencies.tvosCatalog?.wallpaperOptions().orEmpty() }
 
-        val items = remember(categoryIndex, snapshot, languageLabels, dohOptions, wallpaperOptions) {
+        // ---- S4.3 AI 字幕状态 ----
+        val aiBridge = ComposeDependencies.aiSubtitle
+        val aiModelBridge = ComposeDependencies.aiModel
+        val aiModelOptions = remember { ComposeDependencies.tvosCatalog?.aiModelOptions().orEmpty() }
+        var aiEnabled by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.isEnabled() ?: false) }
+        var aiLanguage by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.languageCode().orEmpty()) }
+        // 设计只列 9 种语言（5+4），「精简」是独立小模型变体，不作为语言项展示。
+        val aiLanguages = remember {
+            aiBridge?.languageOptions().orEmpty().filterNot { it.label.contains("精简") }
+        }
+        var aiConfig by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.translationConfig()) }
+        var aiStyle by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.subtitleStyle() ?: AiSubtitleStyle()) }
+        var aiInstalled by remember { androidx.compose.runtime.mutableStateOf(aiModelBridge?.isInstalled() ?: false) }
+        var aiTesting by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var aiTestResult by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var aiDownloadError by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+
+        val items = remember(
+            categoryIndex, snapshot, languageLabels, dohOptions, wallpaperOptions,
+            aiEnabled, aiLanguage, aiLanguages, aiConfig, aiStyle, aiInstalled, aiTesting,
+        ) {
             category.items.map { item ->
                 when {
-                    item.label == "识别模型" -> item.copy(
-                        value = "已装 2 / ${ComposeDependencies.tvosCatalog?.aiModelOptions()?.size ?: 11}",
-                    )
+                    categoryIndex == 2 -> when (item.label) {
+                        "实时识别" -> item.copy(on = aiEnabled)
+                        "识别语言" -> item.copy(
+                            value = aiLanguages.firstOrNull { it.code == aiLanguage }?.label ?: "普通话",
+                            options = aiLanguages.map { it.label },
+                        )
+                        "识别模型" -> item.copy(value = if (aiInstalled) "已安装" else "未安装")
+                        "字幕翻译" -> item.copy(on = aiConfig?.enabled == true)
+                        "翻译服务" -> item.copy(value = tvosAiProviderLabel(aiConfig?.provider ?: 0), options = TvosAiProviders)
+                        "字幕样式" -> item.copy(
+                            value = if ((aiConfig?.mode ?: 0) == 1) "仅译文" else "双语",
+                            options = listOf("双语", "仅译文"),
+                        )
+                        "思考模式" -> item.copy(on = aiConfig?.thinking == true)
+                        "上下文" -> item.copy(on = aiConfig?.context == true)
+                        "字幕位置" -> item.copy(
+                            value = tvosAiPositionLabel(aiStyle.offsetDp) + " dp",
+                            options = TvosAiPositions.map { tvosAiPositionLabel(it) },
+                        )
+                        "字幕颜色" -> item.copy(
+                            value = TvosAiColors.getOrElse(aiStyle.color) { "白" },
+                            options = TvosAiColors,
+                        )
+                        "字幕大小" -> item.copy(
+                            value = "%.1fx".format(aiStyle.sizeScale),
+                            options = TvosAiSizes.map { "%.1fx".format(it) },
+                        )
+                        "描边样式" -> item.copy(
+                            value = TvosAiStrokes.getOrElse(aiStyle.stroke) { "阴影" },
+                            options = TvosAiStrokes,
+                        )
+                        "字幕加粗" -> item.copy(value = if (aiStyle.bold) "开启" else "关闭", options = listOf("关闭", "开启"))
+                        "字幕字体" -> item.copy(
+                            value = TvosAiFonts.getOrElse(aiStyle.font) { "默认" },
+                            options = TvosAiFonts,
+                        )
+                        "测试翻译" -> item.copy(value = if (aiTesting) "测试中…" else "开始测试")
+                        else -> item
+                    }
                     categoryIndex == 1 -> when (item.label) {
                         "启动页" -> item.copy(value = if ((snapshot?.startupTarget ?: 0) == 1) "直播" else "点播界面")
                         "界面语言" -> item.copy(value = languageCurrentLabel, options = languageLabels)
@@ -288,6 +346,54 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         fun applyChoice(label: String, optionIndex: Int, option: String) {
             values[key] = option
             rowOverrides[categoryIndex * 100 + itemIndex] = option
+            if (categoryIndex == 2) {
+                val bridge = ComposeDependencies.aiSubtitle
+                when (label) {
+                    "识别语言" -> aiLanguages.getOrNull(optionIndex)?.let { language ->
+                        runCatching { bridge?.setLanguage(language.code) }
+                        aiLanguage = language.code
+                        aiInstalled = runCatching { ComposeDependencies.aiModel?.isInstalled() == true }
+                            .getOrDefault(false)
+                        aiDownloadError = null
+                    }
+                    "翻译服务" -> {
+                        runCatching { bridge?.setTranslationProvider(optionIndex) }
+                        aiConfig = bridge?.translationConfig()
+                        aiTestResult = null
+                    }
+                    "字幕样式" -> {
+                        runCatching { bridge?.setSubtitleMode(optionIndex) }
+                        aiConfig = bridge?.translationConfig()
+                    }
+                    "字幕位置" -> {
+                        aiStyle = (bridge?.subtitleStyle() ?: aiStyle)
+                            .copy(offsetDp = TvosAiPositions.getOrElse(optionIndex) { 0 })
+                        runCatching { bridge?.setSubtitleStyle(aiStyle) }
+                    }
+                    "字幕颜色" -> {
+                        aiStyle = (bridge?.subtitleStyle() ?: aiStyle).copy(color = optionIndex)
+                        runCatching { bridge?.setSubtitleStyle(aiStyle) }
+                    }
+                    "字幕大小" -> {
+                        aiStyle = (bridge?.subtitleStyle() ?: aiStyle)
+                            .copy(sizeScale = TvosAiSizes.getOrElse(optionIndex) { 1f })
+                        runCatching { bridge?.setSubtitleStyle(aiStyle) }
+                    }
+                    "描边样式" -> {
+                        aiStyle = (bridge?.subtitleStyle() ?: aiStyle).copy(stroke = optionIndex)
+                        runCatching { bridge?.setSubtitleStyle(aiStyle) }
+                    }
+                    "字幕加粗" -> {
+                        aiStyle = (bridge?.subtitleStyle() ?: aiStyle).copy(bold = optionIndex == 1)
+                        runCatching { bridge?.setSubtitleStyle(aiStyle) }
+                    }
+                    "字幕字体" -> {
+                        aiStyle = (bridge?.subtitleStyle() ?: aiStyle).copy(font = optionIndex)
+                        runCatching { bridge?.setSubtitleStyle(aiStyle) }
+                    }
+                }
+                return
+            }
             if (categoryIndex != 1) return
             val ds = ComposeDependencies.settingsDataSource
             runCatching {
@@ -575,7 +681,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 if (
                                     current.type == TvosSettingType.Switch ||
                                     current.type == TvosSettingType.Choice ||
-                                    current.type == TvosSettingType.Url
+                                    current.type == TvosSettingType.Url ||
+                                    current.type == TvosSettingType.Model ||
+                                    (current.type == TvosSettingType.Action && current.label == "测试翻译")
                                 ) {
                                     // 先把焦点交给右栏，再切换 zone：先禁用左/中栏会让当前焦点节点失效，
                                     // 焦点会回落到左栏，导致右键看起来没生效。
@@ -588,13 +696,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                             }
                             else -> false
                         }
-                        "detail" -> if (key == Key.DirectionLeft) {
-                            // 右栏里 ← 显式回中栏；↑↓ 只允许在右栏内部移动（左/中栏此时不可聚焦）。
-                            zone = "items"
-                            true
-                        } else {
-                            false
-                        }
+                        // 右栏不拦截方向键：←→ 留给分段/网格内部移动；退出右栏用返回键。
+                        "detail" -> false
                         else -> false
                     }
                 },
@@ -733,6 +836,30 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                             if (categoryIndex == 1 && current.label == "隐身模式") {
                                                 runCatching { ComposeDependencies.settingsDataSource.setIncognito(next) }
                                             }
+                                            if (categoryIndex == 2) {
+                                                val bridge = ComposeDependencies.aiSubtitle
+                                                when (current.label) {
+                                                    "实时识别" -> {
+                                                        runCatching {
+                                                            ComposeDependencies.settingsDataSource.setAiSubtitleEnabled(next)
+                                                        }
+                                                        runCatching { bridge?.setEnabled(next) }
+                                                        aiEnabled = next
+                                                    }
+                                                    "字幕翻译" -> {
+                                                        runCatching { bridge?.setTranslationEnabled(next) }
+                                                        aiConfig = bridge?.translationConfig()
+                                                    }
+                                                    "思考模式" -> {
+                                                        runCatching { bridge?.setThinkingEnabled(next) }
+                                                        aiConfig = bridge?.translationConfig()
+                                                    }
+                                                    "上下文" -> {
+                                                        runCatching { bridge?.setContextEnabled(next) }
+                                                        aiConfig = bridge?.translationConfig()
+                                                    }
+                                                }
+                                            }
                                         },
                                     ) { focused ->
                                         Row(
@@ -770,6 +897,31 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                             ),
                                         )
                                     }
+                                    if (categoryIndex == 2) {
+                                        val lines = when (current.label) {
+                                            "实时识别" -> listOf(
+                                                "播放时实时识别语音并叠加字幕",
+                                                "关闭后立即停止识别，不再占用 CPU / 内存",
+                                            )
+                                            "字幕翻译" -> listOf(
+                                                "识别结果会发送给所选翻译服务",
+                                                "关闭后只显示原文，不发起任何翻译请求",
+                                            )
+                                            "思考模式" -> listOf(
+                                                "仅对「大模型」翻译服务生效",
+                                                "开启后返回更慢，但译文更稳定",
+                                            )
+                                            "上下文" -> listOf(
+                                                "把前两句识别结果一起送给模型作参考",
+                                                "适合长句和跨句语境",
+                                            )
+                                            else -> emptyList()
+                                        }
+                                        if (lines.isNotEmpty()) {
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosInfoCard(title = current.label + "说明", lines = lines)
+                                        }
+                                    }
                                 }
 
                                 TvosSettingType.Choice -> {
@@ -785,6 +937,15 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                                     applyChoice(current.label, index, option.label)
                                                 }
                                             },
+                                            firstFocus = detailFocus,
+                                        )
+                                    } else if (current.label == "识别语言" && current.options.isNotEmpty()) {
+                                        // 用户 2026-12-05 指定：9 种语言按分段样式排 5 + 4。
+                                        TvosSegmentedWrap(
+                                            options = current.options,
+                                            selectedIndex = current.options.indexOf(selectedValue).coerceAtLeast(0),
+                                            onSelect = { applyChoice(current.label, it, current.options[it]) },
+                                            columns = 5,
                                             firstFocus = detailFocus,
                                         )
                                     } else if (current.options.isEmpty()) {
@@ -835,6 +996,72 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                                 ),
                                             )
                                         }
+                                        "字幕样式", "字幕位置", "字幕颜色", "字幕大小",
+                                        "描边样式", "字幕加粗", "字幕字体" -> {
+                                            // 样式类共用一个实时预览：改哪一项都能立刻看到字幕变化。
+                                            Spacer(Modifier.height(20.dp))
+                                            TvosAiStylePreview(style = aiStyle, mode = aiConfig?.mode ?: 0)
+                                        }
+                                    }
+                                }
+
+                                TvosSettingType.Model -> {
+                                    TvosAiModelLibrary(
+                                        options = aiModelOptions,
+                                        currentCode = aiLanguage,
+                                        installed = aiInstalled,
+                                        downloading = aiModelBridge?.downloading?.value ?: false,
+                                        progressPct = aiModelBridge?.progressPct?.value ?: 0,
+                                        installedBytesLabel = "%.1f MB".format(
+                                            (aiModelBridge?.installedBytes() ?: 0L) / 1048576.0,
+                                        ),
+                                        error = aiDownloadError,
+                                        onDownload = {
+                                            aiDownloadError = null
+                                            aiModelBridge?.download(
+                                                onProgress = { _, _ -> },
+                                                onDone = { ok, message ->
+                                                    aiInstalled = ok
+                                                    aiDownloadError = message
+                                                },
+                                            )
+                                        },
+                                        onDelete = {
+                                            runCatching { aiModelBridge?.delete() }
+                                            aiInstalled = false
+                                        },
+                                        actionModifier = Modifier.focusRequester(detailFocus),
+                                    )
+                                }
+
+                                TvosSettingType.Action -> {
+                                    if (current.label == "测试翻译") {
+                                        TvosAiTestSection(
+                                            buttonModifier = Modifier.focusRequester(detailFocus),
+                                            testing = aiTesting,
+                                            result = aiTestResult,
+                                            onTest = {
+                                                val bridge = ComposeDependencies.aiSubtitle
+                                                if (bridge == null) {
+                                                    aiTestResult = "✗ 当前设备未启用 AI 字幕"
+                                                } else {
+                                                    aiTesting = true
+                                                    aiTestResult = null
+                                                    bridge.testTranslation { ok, detail ->
+                                                        aiTesting = false
+                                                        aiTestResult = (if (ok) "✓ " else "✗ ") + detail
+                                                    }
+                                                }
+                                            },
+                                        )
+                                    } else {
+                                        Text(current.value, style = TvosType.value, color = p.label2)
+                                        Spacer(Modifier.height(18.dp))
+                                        Text(
+                                            "S4.x 接线：动作 / 信息 / 模型 / 网盘空间",
+                                            style = TvosType.hint,
+                                            color = p.label3,
+                                        )
                                     }
                                 }
 

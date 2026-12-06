@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -512,4 +513,81 @@ fun TvosEmptyHint(text: String, modifier: Modifier = Modifier) {
     ) {
         Text(text, style = TvosType.hint.copy(fontSize = 16.sp), color = p.label3)
     }
+}
+
+/**
+ * AI 字幕实时预览：位置 / 颜色 / 大小 / 描边 / 加粗 / 字体 / 双语模式全部作用在同一句字幕上。
+ *
+ * 背景是播放画面占位；字幕区按真实样式的 offsetDp 上移，正数向上。
+ */
+@Composable
+fun TvosAiSubtitlePreview(
+    style: com.onefilm.android.tv.compose.bridge.AiSubtitleStyle,
+    mode: Int,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalTvosPalette.current
+    val fg = when (style.color) {
+        1 -> Color(0xFFEB5757)
+        2 -> Color(0xFF6FCF97)
+        3 -> Color(0xFFFFD060)
+        4 -> Color(0xFF8AE8FF)
+        else -> Color.White
+    }
+    val size = 24.sp * style.sizeScale
+    val family = when (style.font) {
+        1 -> androidx.compose.ui.text.font.FontFamily.SansSerif
+        2 -> androidx.compose.ui.text.font.FontFamily.Serif
+        else -> androidx.compose.ui.text.font.FontFamily.Default
+    }
+    val shadow = when (style.stroke) {
+        0 -> androidx.compose.ui.graphics.Shadow(Color(0xCC000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)
+        1 -> androidx.compose.ui.graphics.Shadow(Color(0xFF000000), androidx.compose.ui.geometry.Offset(1f, 1f), 2f)
+        else -> null
+    }
+    val textStyle = androidx.compose.ui.text.TextStyle(
+        color = fg,
+        fontSize = size,
+        fontWeight = if (style.bold) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
+        fontFamily = family,
+        shadow = shadow,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    )
+    TvosPreviewFrame(modifier = modifier) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF1A1D22), Color(0xFF2E3440), Color(0xFF111318)),
+                    ),
+                ),
+        ) {
+            Text(
+                "播放画面",
+                style = TvosType.hint.copy(fontSize = 14.sp),
+                color = Color(0x4DFFFFFF),
+                modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 28.dp)
+                    .offset(y = (-style.offsetDp).dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (mode == 0) {
+                    Text("It's a nice day — let's go out.", style = textStyle)
+                }
+                Text("今天天气不错，我们出去走走吧。", style = textStyle)
+            }
+        }
+    }
+    TvosPreviewHint(
+        text = "位置 ${if (style.offsetDp > 0) "+${style.offsetDp}" else style.offsetDp} dp · " +
+            "${if (mode == 0) "双语" else "仅译文"} · " +
+            "${"%.1fx".format(style.sizeScale)} · ${listOf("阴影", "描边", "无").getOrElse(style.stroke) { "" }}" +
+            (if (style.bold) " · 加粗" else ""),
+    )
 }

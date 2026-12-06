@@ -87,6 +87,64 @@ fun TvosSegmentedControl(
     }
 }
 
+/** 识别语言用：与分段控件同一套视觉，按 5 + 4 两行排（用户 2026-12-05 指定）。 */
+@Composable
+fun TvosSegmentedWrap(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    columns: Int = 5,
+    enabled: Boolean = true,
+    firstFocus: FocusRequester? = null,
+) {
+    val p = LocalTvosPalette.current
+    val shape = RoundedCornerShape(TvosDimens.segmentRadius)
+    var index = 0
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(p.track)
+            .padding(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                row.forEach { label ->
+                    val current = index++
+                    TvosFocusable(
+                        modifier = Modifier.weight(1f).then(
+                            if (current == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier,
+                        ),
+                        enabled = enabled,
+                        selected = current == selectedIndex,
+                        shape = RoundedCornerShape(8.dp),
+                        focusScale = 1f,
+                        selectedColor = p.segOn,
+                        contentDescription = label,
+                        onClick = { onSelect(current) },
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(TvosDimens.segmentHeight),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = TvosType.body.copy(fontSize = 18.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = LocalContentColor.current,
+                            )
+                        }
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
 /** 2–3 列选项网格：>6 项或标签太长时替代分段。 */
 @Composable
 fun TvosOptionGrid(
