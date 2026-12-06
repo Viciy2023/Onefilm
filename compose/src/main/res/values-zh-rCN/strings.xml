@@ -560,4 +560,6 @@
     <string name="netdisk_edit_title">编辑网盘</string>
     <string name="netdisk_token_label">Token</string>
     <string name="netdisk_field_hint">填写后点保存。</string>    <string name="netdisk_delete_action">删除网盘</string>
+    <string name="detail_type_series">剧集</string>
+    <string name="detail_type_movie">电影</string>
 </resources>

@@ -559,4 +559,6 @@
     <string name="netdisk_edit_title">編輯網盤</string>
     <string name="netdisk_token_label">Token</string>
     <string name="netdisk_field_hint">填寫後點儲存。</string>    <string name="netdisk_delete_action">刪除網盤</string>
+    <string name="detail_type_series">劇集</string>
+    <string name="detail_type_movie">電影</string>
 </resources>

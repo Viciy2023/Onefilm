@@ -50,9 +50,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -63,8 +65,12 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.onefilm.android.tv.compose.bridge.DetailInfo
 import com.onefilm.android.tv.compose.design.KeepScreenOn
+import com.onefilm.android.tv.compose.design.ThemeController
 import com.onefilm.android.tv.compose.design.component.AppLogoLoading
 import com.onefilm.android.tv.compose.design.component.RemoteImage
+import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import com.onefilm.android.tv.compose.feature.player.InlinePlayer
 import com.onefilm.android.tv.compose.feature.player.PlaybackSession
 import kotlinx.coroutines.delay
@@ -85,6 +91,14 @@ fun DetailScreen(
     previewPoster: String? = null,
     playingEpisodeUrl: String? = null,
 ) {
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
+    }
+    TvosTheme(darkTheme = dark) {
+        val p = LocalTvosPalette.current
+        Box(Modifier.fillMaxSize().background(p.canvas)) {
     when (state) {
         DetailUiState.Loading -> DetailContent(
             info = previewDetailInfo(previewTitle, previewPoster, stringResource(R.string.detail_unnamed)),
@@ -120,6 +134,8 @@ fun DetailScreen(
             playingEpisodeUrl,
         )
     }
+        }
+    }
 }
 
 private fun previewDetailInfo(title: String?, posterUrl: String?, fallbackTitle: String): DetailInfo = DetailInfo(
@@ -148,6 +164,7 @@ private fun DetailContent(
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
 ) {
+    val p = LocalTvosPalette.current
     var selectedFlagIndex by remember(info.title) { mutableIntStateOf(0) }
     var manualFlagSelection by remember(info.title) { mutableStateOf(false) }
     var reversed by remember(info.title) { mutableStateOf(false) }
@@ -176,25 +193,30 @@ private fun DetailContent(
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(start = 80.dp, end = 80.dp, top = 52.dp, bottom = 56.dp),
+    ) {
         Row(
-            Modifier.fillMaxWidth().weight(1.15f),
+            Modifier.fillMaxWidth().height(396.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Box(
                 Modifier
                     .weight(0.40f)
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.Black),
+                    .fillMaxHeight()
+                    .shadow(18.dp, RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.Black)
+                    .border(1.dp, p.ring, RoundedCornerShape(16.dp)),
             ) {
                 if (loading) {
                     Box(
                         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        AppLogoLoading(size = 48.dp)
+                        AppLogoLoading(size = 64.dp)
                     }
                 } else if (errorMessage != null) {
                     Column(
@@ -202,18 +224,19 @@ private fun DetailContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(errorMessage, color = Color.White, fontSize = 14.sp)
-                        Spacer(Modifier.height(8.dp))
-                        Button(onClick = onRetry) { Text(stringResource(R.string.detail_retry)) }
+                        Text(errorMessage, color = Color.White, fontSize = 20.sp)
+                        Spacer(Modifier.height(10.dp))
+                        Button(onClick = onRetry) {
+                            Text(stringResource(R.string.detail_retry), fontSize = 18.sp)
+                        }
                     }
                 } else if (playingUrl != null) {
                     if (inlineReady) {
-                        // 详情页内嵌播放同样可能长时间观看，播放/缓冲期间保持屏幕常亮
                         KeepScreenOn(PlaybackSession.isPlaying || PlaybackSession.isBuffering)
                         InlinePlayer(onExpand = onExpandPlayer, modifier = Modifier.fillMaxSize())
                     } else {
                         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                            AppLogoLoading(size = 64.dp)
+                            AppLogoLoading(size = 72.dp)
                         }
                     }
                 } else {
@@ -234,7 +257,7 @@ private fun DetailContent(
                     Text(
                         text = stringResource(R.string.detail_click_play),
                         color = Color.White,
-                        fontSize = 16.sp,
+                        fontSize = 24.sp,
                         modifier = Modifier
                             .align(Alignment.Center)
                             .clickable {
@@ -247,80 +270,117 @@ private fun DetailContent(
             Column(Modifier.weight(0.60f).fillMaxHeight()) {
                 Text(
                     text = info.title.ifBlank { stringResource(R.string.detail_unnamed) },
-                    fontSize = 20.sp,
+                    fontSize = 56.sp,
+                    lineHeight = 60.sp,
                     fontWeight = FontWeight.Bold,
+                    letterSpacing = (-1.2).sp,
+                    color = p.label,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.height(8.dp))
+                val seriesLabel = stringResource(R.string.detail_type_series)
                 val meta = buildList {
-                    if (!info.sourceName.isNullOrBlank()) add(stringResource(R.string.detail_source, info.sourceName))
-                    if (!info.year.isNullOrBlank()) add(stringResource(R.string.detail_year, info.year))
-                    if (!info.area.isNullOrBlank()) add(stringResource(R.string.detail_area, info.area))
+                    if (!info.year.isNullOrBlank()) add(info.year.orEmpty())
+                    if (episodes.size > 1) {
+                        add(seriesLabel)
+                    } else if (!info.area.isNullOrBlank()) {
+                        add(info.area.orEmpty())
+                    }
                     if (!info.remarks.isNullOrBlank()) add(info.remarks.orEmpty())
-                }.joinToString("    ")
+                }.joinToString(" · ")
                 if (meta.isNotBlank()) {
                     Text(
                         text = meta,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp,
-                        maxLines = 2,
+                        color = p.label2,
+                        fontSize = 24.sp,
+                        lineHeight = 30.sp,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    info.actor?.let {
-                        Text(stringResource(R.string.detail_actor, it), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    info.director?.let {
-                        Text(stringResource(R.string.detail_director, it), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    val address = selectedFlag?.episodes?.firstOrNull()?.url ?: info.playUrl
-                    if (!address.isNullOrBlank()) {
-                        Text(
-                            stringResource(R.string.detail_play_url, address),
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    info.description?.let {
-                        Text(
-                            stringResource(R.string.detail_content, it),
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 6,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                val actorLabel = info.actor?.takeIf { it.isNotBlank() }?.let {
+                    stringResource(R.string.detail_actor, it)
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val directorLabel = info.director?.takeIf { it.isNotBlank() }?.let {
+                    stringResource(R.string.detail_director, it)
+                }
+                val people = listOfNotNull(actorLabel, directorLabel).joinToString(" · ")
+                if (people.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = people,
+                        color = p.label2,
+                        fontSize = 20.sp,
+                        lineHeight = 26.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val playAddress = selectedFlag?.episodes?.firstOrNull()?.url ?: info.playUrl
+                if (!playAddress.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.detail_play_url, playAddress),
+                        fontSize = 20.sp,
+                        lineHeight = 26.sp,
+                        color = p.label2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                info.description?.takeIf { it.isNotBlank() }?.let {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = it,
+                        fontSize = 24.sp,
+                        lineHeight = 32.sp,
+                        color = p.label2,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 1000.dp),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DetailAction(
-                        label = if (reversed) stringResource(R.string.detail_asc_order) else stringResource(R.string.detail_desc_order),
+                        label = if (favorite) {
+                            stringResource(R.string.detail_favorited)
+                        } else {
+                            stringResource(R.string.detail_add_favorite)
+                        },
+                        active = favorite,
                         modifier = Modifier.focusRequester(firstActionFocus),
+                        onClick = onToggleFavorite,
+                    )
+                    DetailAction(
+                        label = if (reversed) {
+                            stringResource(R.string.detail_asc_order)
+                        } else {
+                            stringResource(R.string.detail_desc_order)
+                        },
                     ) {
                         reversed = !reversed
                     }
-                    DetailAction(
-                        label = if (favorite) stringResource(R.string.detail_favorited) else stringResource(R.string.detail_add_favorite),
-                        active = favorite,
-                        onClick = onToggleFavorite,
-                    )
                 }
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.detail_lines), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(52.dp))
+        Spacer(Modifier.height(20.dp))
+        Row(
+            Modifier.fillMaxWidth().height(56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.detail_lines),
+                fontSize = 21.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = p.label2,
+                modifier = Modifier.width(76.dp),
+            )
             LazyRow(
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 itemsIndexed(info.flags) { index, flag ->
                     DetailLineChip(
@@ -336,12 +396,12 @@ private fun DetailContent(
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(16.dp))
         LazyVerticalGrid(
             columns = GridCells.Fixed(6),
             modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             itemsIndexed(visibleEpisodes) { _, episode ->
                 EpisodeButton(
@@ -361,46 +421,23 @@ private fun DetailAction(
     active: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier
-            .height(32.dp)
-            .clip(shape)
-            .background(
-                if (focused) {
-                    Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.onSurface,
-                            MaterialTheme.colorScheme.onSurface,
-                        ),
-                    )
-                } else {
-                    Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.surface,
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        ),
-                    )
-                },
-            )
-            .border(
-                if (focused) 2.dp else 1.dp,
-                if (focused) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                shape,
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp),
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = modifier.height(64.dp),
+        shape = RoundedCornerShape(12.dp),
+        baseColor = if (active) p.sel else p.card,
+        baseForeground = p.label,
+        showOutline = true,
+        focusScale = 1.03f,
         contentAlignment = Alignment.Center,
+        onClick = onClick,
     ) {
         Text(
             text = label,
-            fontSize = 13.sp,
+            fontSize = 23.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (focused) MaterialTheme.colorScheme.background
-            else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 26.dp),
         )
     }
 }
@@ -411,56 +448,27 @@ private fun DetailLineChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
-    Text(
-        text = label,
-        color = when {
-            focused -> MaterialTheme.colorScheme.background
-            selected -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.onSurface
-        },
-        fontSize = 13.sp,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .clip(shape)
-            .background(
-                when {
-                    focused -> Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.onSurface,
-                            MaterialTheme.colorScheme.onSurface,
-                        ),
-                    )
-                    selected -> Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                        ),
-                    )
-                    else -> Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.surface,
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        ),
-                    )
-                },
-            )
-            .border(
-                if (focused || selected) 2.dp else 1.dp,
-                when {
-                    focused -> MaterialTheme.colorScheme.primary
-                    selected -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                },
-                shape,
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-    )
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = Modifier.height(56.dp),
+        shape = RoundedCornerShape(12.dp),
+        selected = selected,
+        selectedColor = p.sel,
+        baseColor = p.card,
+        showOutline = true,
+        focusScale = 1.03f,
+        contentAlignment = Alignment.Center,
+        onClick = onClick,
+    ) {
+        Text(
+            text = label,
+            fontSize = 20.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 22.dp),
+        )
+    }
 }
 
 @Composable
@@ -469,60 +477,21 @@ private fun EpisodeButton(
     playing: Boolean,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(32.dp)
-            .clip(shape)
-            .background(
-                when {
-                    focused -> Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.onSurface,
-                            MaterialTheme.colorScheme.onSurface,
-                        ),
-                    )
-                    playing -> Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                        ),
-                    )
-                    else -> Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.surface,
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        ),
-                    )
-                },
-            )
-            .border(
-                when {
-                    focused -> 2.dp
-                    playing -> 2.dp
-                    else -> 1.dp
-                },
-                when {
-                    focused -> MaterialTheme.colorScheme.primary
-                    playing -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                },
-                shape,
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = Modifier.fillMaxWidth().height(84.dp),
+        shape = RoundedCornerShape(12.dp),
+        selected = playing,
+        selectedColor = p.sel,
+        baseColor = p.card,
+        showOutline = true,
+        focusScale = 1.03f,
         contentAlignment = Alignment.Center,
+        onClick = onClick,
     ) {
         Text(
             text = label,
-            color = when {
-                focused -> MaterialTheme.colorScheme.background
-                playing -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.onSurface
-            },
-            fontSize = 13.sp,
+            fontSize = 26.sp,
             fontWeight = if (playing) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
