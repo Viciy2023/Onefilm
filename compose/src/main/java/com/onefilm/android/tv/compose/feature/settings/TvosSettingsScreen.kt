@@ -577,6 +577,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                     current.type == TvosSettingType.Choice ||
                                     current.type == TvosSettingType.Url
                                 ) {
+                                    // 先把焦点交给右栏，再切换 zone：先禁用左/中栏会让当前焦点节点失效，
+                                    // 焦点会回落到左栏，导致右键看起来没生效。
+                                    runCatching { detailFocus.requestFocus() }
                                     zone = "detail"
                                     true
                                 } else {
