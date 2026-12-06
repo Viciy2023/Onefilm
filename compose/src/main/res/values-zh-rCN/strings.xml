@@ -386,6 +386,7 @@
     <string name="player_color_yellow">黄</string>
     <string name="player_color_cyan">青</string>
     <string name="player_color_green">绿</string>
+    <string name="player_color_orange">橙</string>
     <string name="netdisk_err_type">不支持的网盘类型</string>
     <string name="netdisk_err_no_local_dir">本地目录未选择</string>
     <string name="netdisk_err_open_local_dir">无法打开本地目录</string>

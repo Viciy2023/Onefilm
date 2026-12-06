@@ -386,6 +386,7 @@
     <string name="player_color_yellow">Yellow</string>
     <string name="player_color_cyan">Cyan</string>
     <string name="player_color_green">Green</string>
+    <string name="player_color_orange">Orange</string>
     <string name="netdisk_err_type">Unsupported netdisk type</string>
     <string name="netdisk_err_no_local_dir">No local folder selected</string>
     <string name="netdisk_err_open_local_dir">Cannot open local folder</string>

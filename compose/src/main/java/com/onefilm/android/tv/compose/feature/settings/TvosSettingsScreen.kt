@@ -64,15 +64,22 @@ import com.onefilm.android.tv.compose.design.tvos.TvosFocusStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
 import com.onefilm.android.tv.compose.bridge.AiSubtitleStyle
 import com.onefilm.android.tv.compose.bridge.NetdiskDrive
+import com.onefilm.android.tv.compose.design.tvos.TvosAboutPreview
+import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
+import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
+import com.onefilm.android.tv.compose.design.tvos.TvosDanmakuPreview
 import com.onefilm.android.tv.compose.design.tvos.TvosInfoCard
 import com.onefilm.android.tv.compose.design.tvos.TvosLanguageSample
 import com.onefilm.android.tv.compose.design.tvos.TvosOptionGrid
 import com.onefilm.android.tv.compose.design.tvos.TvosPanel
 import com.onefilm.android.tv.compose.design.tvos.TvosPosterPreview
 import com.onefilm.android.tv.compose.design.tvos.TvosPreviewHint
+import com.onefilm.android.tv.compose.design.tvos.TvosQrPreview
 import com.onefilm.android.tv.compose.design.tvos.TvosSegmentedControl
 import com.onefilm.android.tv.compose.design.tvos.TvosSegmentedWrap
 import com.onefilm.android.tv.compose.design.tvos.TvosSplashPreview
+import com.onefilm.android.tv.compose.design.tvos.TvosStoragePreview
+import com.onefilm.android.tv.compose.design.tvos.TvosSubtitlePreview
 import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import com.onefilm.android.tv.compose.design.tvos.TvosThemePreview
 import com.onefilm.android.tv.compose.design.tvos.TvosType
@@ -144,7 +151,7 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
     )),
     TvosSettingCategory("字幕", Icons.Outlined.Subtitles, listOf(
         TvosSettingItem("字幕位置", TvosSettingType.Choice, "0", listOf("-5", "0", "5", "10", "20")),
-        TvosSettingItem("字幕颜色", TvosSettingType.Action, "白色"),
+        TvosSettingItem("字幕颜色", TvosSettingType.Choice, "白", listOf("白", "黄", "青", "绿", "橙")),
         TvosSettingItem("字幕描边", TvosSettingType.Choice, "1", listOf("0", "1", "2", "4")),
         TvosSettingItem("字幕大小", TvosSettingType.Choice, "1.0x", listOf("0.8x", "1.0x", "1.2x", "1.5x")),
         TvosSettingItem("字幕样式", TvosSettingType.Choice, "自定义", listOf("原始", "系统", "自定义")),
@@ -173,8 +180,8 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
         TvosSettingItem("缓冲区", TvosSettingType.Choice, "5 秒", listOf("1 秒", "2 秒", "5 秒", "10 秒")),
         TvosSettingItem("渲染方式", TvosSettingType.Choice, "Surface", listOf("Surface", "Texture")),
         TvosSettingItem("隧道解码", TvosSettingType.Switch, "由硬件隧道直接解码，需要 Surface 渲染", on = false),
-        TvosSettingItem("Dolby Vision 输出", TvosSettingType.Action, "自动"),
-        TvosSettingItem("播放超时", TvosSettingType.Action, "15 秒"),
+        TvosSettingItem("Dolby Vision 输出", TvosSettingType.Choice, "自动", listOf("自动", "强制支持", "强制不支持")),
+        TvosSettingItem("播放超时", TvosSettingType.Choice, "15 秒", listOf("5 秒", "10 秒", "15 秒", "30 秒", "60 秒")),
     )),
     TvosSettingCategory("音频", Icons.Outlined.VolumeUp, listOf(
         TvosSettingItem("音频直通", TvosSettingType.Switch, "HDMI / 功放透传，仅 MPV 引擎生效", on = false),
@@ -290,6 +297,22 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         var netdiskEditing by remember { androidx.compose.runtime.mutableStateOf<NetdiskDrive?>(null) }
         var pendingNetdiskDelete by remember { androidx.compose.runtime.mutableStateOf<NetdiskDrive?>(null) }
         var pendingModelDelete by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        // ---- S4.5 其余分类（字幕 / 弹幕 / 播放 / 音频 / 搜索 / 存储 / 关于）----
+        var latestVersion by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var pendingCacheClear by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var pendingResetUa by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var textEditLabel by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var showSearchSites by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var showContactQr by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var tipMessage by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var siteListRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val searchSitesNow = remember(snapshot?.configUrl, siteListRevision) {
+            runCatching { ComposeDependencies.settingsDataSource.searchSites() }.getOrDefault(emptyList())
+        }
+        val officialUrl = "https://film.onetv.de5.net/"
+        val officialQr = remember {
+            runCatching { ComposeDependencies.settingsDataSource.qrBitmap(officialUrl, 520) }.getOrNull()
+        }
         val aiInstalledCodes = remember(aiModelsRevision, aiLanguage) {
             aiModelOptions.filter { option ->
                 runCatching { aiModelBridge?.isInstalled(option.code) == true }.getOrDefault(false)
@@ -299,6 +322,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         val catalogItems = remember(
             categoryIndex, snapshot, languageLabels, dohOptions, wallpaperOptions,
             aiEnabled, aiLanguage, aiLanguages, aiConfig, aiStyle, aiInstalled, aiTesting,
+            latestVersion, searchSitesNow,
         ) {
             category.items.map { item ->
                 when {
@@ -363,6 +387,116 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                             options = listOf("跟随配置") + dohOptions.map { it.label },
                         )
                         "隐身模式" -> item.copy(on = snapshot?.incognito ?: false)
+                        else -> item
+                    }
+                    categoryIndex == 4 -> when (item.label) {
+                        "字幕位置" -> item.copy(value = (snapshot?.subtitlePosition ?: 0f).toInt().toString())
+                        "字幕颜色" -> item.copy(
+                            value = snapshot?.subtitleColorLabel?.takeIf { it.isNotBlank() } ?: "白",
+                        )
+                        "字幕描边" -> item.copy(value = "%.0f".format(snapshot?.subtitleEdgeWidth ?: 1f))
+                        "字幕大小" -> item.copy(value = "%.1fx".format(snapshot?.subtitleScale ?: 1f))
+                        "字幕样式" -> item.copy(
+                            value = listOf("原始", "系统", "自定义")[
+                                (snapshot?.subtitleStyle ?: 0).coerceIn(0, 2),
+                            ],
+                        )
+                        else -> item
+                    }
+                    categoryIndex == 5 -> when (item.label) {
+                        "显示弹幕" -> item.copy(on = snapshot?.danmakuShow ?: true)
+                        "弹幕加载" -> item.copy(on = snapshot?.danmakuLoad ?: true)
+                        "自动搜索" -> item.copy(on = snapshot?.danmakuAuto ?: true)
+                        "弹幕字号" -> item.copy(value = "%.1fx".format(snapshot?.danmakuScale ?: 1f))
+                        "弹幕透明度" -> item.copy(
+                            value = "${((snapshot?.danmakuTransparency ?: 0.25f) * 100).toInt()}%",
+                        )
+                        "弹幕速度" -> item.copy(value = "${(snapshot?.danmakuDurationMs ?: 8000L) / 1000}s")
+                        "滚动行数" -> item.copy(value = tvosRowsLabel(snapshot?.danmakuLines ?: 0))
+                        "弹幕样式" -> item.copy(
+                            value = listOf("无", "描边", "阴影", "投影")[
+                                (snapshot?.danmakuStyle ?: 1).coerceIn(0, 3),
+                            ],
+                        )
+                        "弹幕颜色" -> item.copy(
+                            value = listOf("默认", "白色", "随机", "彩色", "渐变")[
+                                (snapshot?.danmakuColorMode ?: 0).coerceIn(0, 4),
+                            ],
+                        )
+                        "加粗" -> item.copy(on = snapshot?.danmakuBold ?: false)
+                        "顶部行数" -> item.copy(value = tvosRowsLabel(snapshot?.danmakuTopLines ?: 0))
+                        "底部行数" -> item.copy(value = tvosRowsLabel(snapshot?.danmakuBottomLines ?: 0))
+                        "时间偏移" -> item.copy(
+                            value = tvosOffsetLabel(snapshot?.danmakuTimeOffsetMs ?: 0L),
+                        )
+                        "同屏上限" -> item.copy(value = "${snapshot?.danmakuMaxOnScreen ?: 100}")
+                        "弹幕屏蔽词" -> item.copy(
+                            value = snapshot?.danmakuBlockWords?.takeIf { it.isNotBlank() } ?: "未设置",
+                        )
+                        else -> item
+                    }
+                    categoryIndex == 6 -> when (item.label) {
+                        "广告过滤" -> item.copy(on = snapshot?.adblock ?: true)
+                        "播放引擎" -> item.copy(value = if (snapshot?.engineMpv == true) "MPV" else "Exo")
+                        "后台播放" -> item.copy(
+                            value = listOf("关闭", "后台", "PiP")[(snapshot?.background ?: 2).coerceIn(0, 2)],
+                        )
+                        "缓冲区" -> item.copy(value = "${snapshot?.bufferSeconds ?: 5} 秒")
+                        "渲染方式" -> item.copy(
+                            value = if (snapshot?.renderTexture == true) "Texture" else "Surface",
+                        )
+                        "隧道解码" -> item.copy(on = snapshot?.tunnel ?: false)
+                        "Dolby Vision 输出" -> item.copy(
+                            value = snapshot?.dvPolicyLabel?.takeIf { it.isNotBlank() } ?: "自动",
+                        )
+                        "播放超时" -> {
+                            val seconds = snapshot?.playTimeoutSeconds ?: 15
+                            // 历史值可能是 20/45 秒；不在固定 5 档时补进选项，避免「值 20 秒、选中 5 秒」。
+                            val base = listOf(5, 10, 15, 30, 60)
+                            val options = (if (seconds in base) base else (base + seconds).sorted())
+                                .map { "$it 秒" }
+                            item.copy(value = "$seconds 秒", options = options)
+                        }
+                        else -> item
+                    }
+                    categoryIndex == 7 -> when (item.label) {
+                        "音频直通" -> item.copy(on = snapshot?.audioPassThrough ?: false)
+                        "音频偏软解" -> item.copy(on = snapshot?.audioPrefer ?: false)
+                        "视频偏软解" -> item.copy(on = snapshot?.videoPrefer ?: false)
+                        else -> item
+                    }
+                    categoryIndex == 8 -> when (item.label) {
+                        "搜索线程" -> item.copy(
+                            value = "${snapshot?.searchThreads ?: 16}",
+                            options = com.onefilm.android.tv.compose.bridge.SEARCH_THREAD_OPTIONS.map { "$it" },
+                        )
+                        "参与搜索的站点" -> item.copy(
+                            value = when {
+                                searchSitesNow.isEmpty() -> "未加载"
+                                searchSitesNow.all { it.enabled } -> "全部 ${searchSitesNow.size} 个"
+                                else -> "${searchSitesNow.count { it.enabled }} / ${searchSitesNow.size}"
+                            },
+                        )
+                        "开启预加载" -> item.copy(on = snapshot?.preloadEnabled ?: true)
+                        "预加载下一集" -> item.copy(on = snapshot?.preloadNext ?: true)
+                        "预加载线程" -> item.copy(value = "${snapshot?.preloadThreads ?: 2}")
+                        else -> item
+                    }
+                    categoryIndex == 9 -> when (item.label) {
+                        "缓存大小" -> item.copy(value = "${snapshot?.preloadSizeMb ?: 512} MB")
+                        "历史保留天数" -> item.copy(value = "${snapshot?.cacheDays ?: 30} 天")
+                        "清除缓存" -> item.copy(value = snapshot?.cacheSizeLabel?.takeIf { it.isNotBlank() } ?: "—")
+                        "自定义 UA" -> item.copy(value = snapshot?.ua?.takeIf { it.isNotBlank() } ?: "默认")
+                        "检查更新" -> item.copy(on = snapshot?.updateCheck ?: true)
+                        "强制升级" -> item.copy(on = snapshot?.forceUpdate ?: false)
+                        else -> item
+                    }
+                    categoryIndex == 10 -> when (item.label) {
+                        "版本" -> item.copy(value = snapshot?.version?.takeIf { it.isNotBlank() } ?: "—")
+                        "最新版本" -> item.copy(
+                            value = latestVersion?.takeIf { it.isNotBlank() } ?: "获取中…",
+                        )
+                        "官方网址" -> item.copy(value = officialUrl)
                         else -> item
                     }
                     else -> item
@@ -435,6 +569,60 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                         runCatching { bridge?.setSubtitleStyle(aiStyle) }
                     }
                 }
+                return
+            }
+            if (categoryIndex in 4..10) {
+                val ds = ComposeDependencies.settingsDataSource
+                runCatching {
+                    when (categoryIndex) {
+                        4 -> when (label) {
+                            "字幕位置" -> ds.setSubtitlePosition(listOf(-5f, 0f, 5f, 10f, 20f)[optionIndex])
+                            "字幕颜色" -> ds.setSubtitleColor(optionIndex)
+                            "字幕描边" -> ds.setSubtitleEdgeWidth(listOf(0f, 1f, 2f, 4f)[optionIndex])
+                            "字幕大小" -> ds.setSubtitleScale(listOf(0.8f, 1.0f, 1.2f, 1.5f)[optionIndex])
+                            "字幕样式" -> ds.setSubtitleStyle(optionIndex)
+                        }
+                        5 -> when (label) {
+                            "弹幕字号" -> ds.setDanmakuScale(listOf(0.8f, 1.0f, 1.2f, 1.5f)[optionIndex])
+                            "弹幕透明度" -> ds.setDanmakuTransparency(listOf(0f, 0.25f, 0.5f, 0.7f)[optionIndex])
+                            "弹幕速度" -> ds.setDanmakuDuration(listOf(6000L, 8000L, 10000L)[optionIndex])
+                            "滚动行数" -> ds.setDanmakuLines(listOf(0, 4, 8, 12)[optionIndex])
+                            "弹幕样式" -> ds.setDanmakuStyle(listOf(1, 2, 3, 0)[optionIndex])
+                            "弹幕颜色" -> ds.setDanmakuColorMode(optionIndex)
+                            "顶部行数" -> ds.setDanmakuTopLines(listOf(0, 1, 2, 3, 5)[optionIndex])
+                            "底部行数" -> ds.setDanmakuBottomLines(listOf(0, 1, 2, 3, 5)[optionIndex])
+                            "时间偏移" -> ds.setDanmakuTimeOffsetMs(
+                                listOf(-2000L, -1000L, 0L, 1000L, 2000L)[optionIndex],
+                            )
+                            "同屏上限" -> ds.setDanmakuMaxOnScreen(
+                                listOf(50, 100, 150, 200, 300)[optionIndex],
+                            )
+                        }
+                        6 -> when (label) {
+                            "播放引擎" -> ds.setEngine(optionIndex == 1)
+                            "后台播放" -> ds.setBackground(optionIndex)
+                            "缓冲区" -> ds.setBufferSeconds(listOf(1, 2, 5, 10)[optionIndex])
+                            "渲染方式" -> ds.setRenderTexture(optionIndex == 1)
+                            "Dolby Vision 输出" -> ds.setDolbyVisionPolicy(optionIndex)
+                            "播放超时" -> ds.setPlayTimeout(
+                                current.options.getOrNull(optionIndex)
+                                    ?.removeSuffix(" 秒")?.trim()?.toIntOrNull() ?: 15,
+                            )
+                        }
+                        8 -> when (label) {
+                            "搜索线程" -> ds.setSearchThreads(
+                                com.onefilm.android.tv.compose.bridge.SEARCH_THREAD_OPTIONS[optionIndex],
+                            )
+                            "预加载线程" -> ds.setPreloadThreads(optionIndex + 1)
+                        }
+                        9 -> when (label) {
+                            "缓存大小" -> ds.setPreloadSizeMb(listOf(128, 256, 512, 1024)[optionIndex])
+                            "历史保留天数" -> ds.setCacheDays(listOf(7, 30, 60, 90)[optionIndex])
+                        }
+                    }
+                }
+                // 选项值以真实存储为准，避免显示值与落盘值不一致。
+                snapshot = runCatching { ds.load() }.getOrNull()
                 return
             }
             if (categoryIndex != 1) return
@@ -640,6 +828,13 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
             }.getOrDefault(emptyList())
         }
 
+        // 「关于 → 最新版本」异步读取更新清单，不阻塞面板打开。
+        LaunchedEffect(Unit) {
+            latestVersion = runCatching {
+                ComposeDependencies.settingsDataSource.latestVersion()
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+        }
+
         LaunchedEffect(categoryIndex, itemIndex) {
             if (categoryIndex == 3) netdiskEditing = null
             if (addressTypeOf(currentLabel) != Int.MIN_VALUE) {
@@ -752,7 +947,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                     current.type == TvosSettingType.Url ||
                                     current.type == TvosSettingType.Model ||
                                     current.type == TvosSettingType.Space ||
-                                    (current.type == TvosSettingType.Action && current.label == "测试翻译")
+                                    current.type == TvosSettingType.Action
                                 ) {
                                     // 先把焦点交给右栏，再切换 zone：先禁用左/中栏会让当前焦点节点失效，
                                     // 焦点会回落到左栏，导致右键看起来没生效。
@@ -834,7 +1029,11 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                     shape = RoundedCornerShape(12.dp),
                                     selectedColor = p.sel,
                                     focusScale = 1.015f,
-                                    onClick = { itemIndex = index; zone = "detail" },
+                                    onClick = {
+                                        itemIndex = index
+                                        // 信息类没有可聚焦控件，不进入右栏，避免焦点无处可落。
+                                        if (item.type != TvosSettingType.Info) zone = "detail"
+                                    },
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
@@ -887,13 +1086,31 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
 
                             when (current.type) {
                                 TvosSettingType.Switch -> {
-                                    if (current.value.isNotBlank()) {
+                                    // 弹幕开关项把描述放到预览下方（一行），给 720 宽预览留出高度。
+                                    if (current.value.isNotBlank() && categoryIndex != 5) {
                                         Text(current.value, style = TvosType.value, color = p.label2)
                                         Spacer(Modifier.height(22.dp))
                                     }
                                     val on = toggles[key] ?: current.on
+                                    // 设计 §12.1：依赖不满足的开关置灰并说明原因，焦点跳过。
+                                    val unavailableReason = when {
+                                        categoryIndex == 6 && current.label == "隧道解码" &&
+                                            snapshot?.renderTexture == true ->
+                                            "需要「渲染方式」为 Surface；当前是 Texture。"
+                                        categoryIndex == 7 && current.label == "音频直通" &&
+                                            snapshot?.engineMpv != true ->
+                                            "仅 MPV 播放引擎生效；当前是 Exo。"
+                                        categoryIndex == 8 && current.label == "预加载下一集" &&
+                                            snapshot?.engineMpv == true ->
+                                            "仅 Exo 播放引擎生效；当前是 MPV。"
+                                        categoryIndex == 9 && current.label == "强制升级" &&
+                                            snapshot?.updateCheck == false ->
+                                            "需要先开启「检查更新」。"
+                                        else -> null
+                                    }
                                     TvosFocusable(
                                         modifier = Modifier.focusRequester(detailFocus),
+                                        enabled = unavailableReason == null,
                                         selected = false,
                                         shape = RoundedCornerShape(12.dp),
                                         baseColor = p.sel,
@@ -928,6 +1145,37 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                                     }
                                                 }
                                             }
+                                            if (categoryIndex in 5..9) {
+                                                val ds = ComposeDependencies.settingsDataSource
+                                                runCatching {
+                                                    when (categoryIndex) {
+                                                        5 -> when (current.label) {
+                                                            "显示弹幕" -> ds.setDanmakuShow(next)
+                                                            "弹幕加载" -> ds.setDanmakuLoad(next)
+                                                            "自动搜索" -> ds.setDanmakuAuto(next)
+                                                            "加粗" -> ds.setDanmakuBold(next)
+                                                        }
+                                                        6 -> when (current.label) {
+                                                            "广告过滤" -> ds.setAdblock(next)
+                                                            "隧道解码" -> ds.setTunnel(next)
+                                                        }
+                                                        7 -> when (current.label) {
+                                                            "音频直通" -> ds.setAudioPassThrough(next)
+                                                            "音频偏软解" -> ds.setAudioPrefer(next)
+                                                            "视频偏软解" -> ds.setVideoPrefer(next)
+                                                        }
+                                                        8 -> when (current.label) {
+                                                            "开启预加载" -> ds.setPreloadEnabled(next)
+                                                            "预加载下一集" -> ds.setPreloadNext(next)
+                                                        }
+                                                        9 -> when (current.label) {
+                                                            "检查更新" -> ds.setUpdateCheck(next)
+                                                            "强制升级" -> ds.setForceUpdate(next)
+                                                        }
+                                                    }
+                                                }
+                                                snapshot = runCatching { ds.load() }.getOrNull()
+                                            }
                                         },
                                     ) { focused ->
                                         Row(
@@ -953,6 +1201,13 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                                 )
                                             }
                                         }
+                                    }
+                                    if (unavailableReason != null) {
+                                        Spacer(Modifier.height(20.dp))
+                                        TvosInfoCard(
+                                            title = "当前不可用",
+                                            lines = listOf(unavailableReason),
+                                        )
                                     }
                                     if (current.label == "隐身模式") {
                                         Spacer(Modifier.height(24.dp))
@@ -988,6 +1243,70 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                         if (lines.isNotEmpty()) {
                                             Spacer(Modifier.height(24.dp))
                                             TvosInfoCard(title = current.label + "说明", lines = lines)
+                                        }
+                                    }
+                                    if (categoryIndex == 5) {
+                                        // 弹幕开关直接反映在预览上：关闭时画面立即显示「弹幕已关闭」。
+                                        // 统一 720dp 预览；开关项不再显示上方的描述行，改用预览下的一条功能说明。
+                                        Spacer(Modifier.height(12.dp))
+                                        TvosDanmakuPreview(
+                                            show = snapshot?.danmakuShow ?: true,
+                                            scale = snapshot?.danmakuScale ?: 1f,
+                                            transparency = snapshot?.danmakuTransparency ?: 0.25f,
+                                            styleMode = snapshot?.danmakuStyle ?: 1,
+                                            colorMode = snapshot?.danmakuColorMode ?: 0,
+                                            bold = snapshot?.danmakuBold ?: false,
+                                            lines = snapshot?.danmakuLines ?: 0,
+                                            topLines = snapshot?.danmakuTopLines ?: 0,
+                                            bottomLines = snapshot?.danmakuBottomLines ?: 0,
+                                            speedSeconds = (snapshot?.danmakuDurationMs ?: 8000L) / 1000,
+                                            maxOnScreen = snapshot?.danmakuMaxOnScreen ?: 100,
+                                            offsetSeconds = (snapshot?.danmakuTimeOffsetMs ?: 0L) / 1000,
+                                            showHint = false,
+                                        )
+                                        TvosPreviewHint(
+                                            when (current.label) {
+                                                "显示弹幕" -> "关闭后整个弹幕区隐藏，已下载的弹幕也不会显示"
+                                                "弹幕加载" -> "从弹幕服务器加载弹幕；关闭后不发起任何请求"
+                                                "自动搜索" -> "播放时按片名和集数自动匹配；关闭后只匹配当前剧集"
+                                                "加粗" -> "弹幕文字使用粗体，远距离更易读"
+                                                else -> ""
+                                            },
+                                        )
+                                    }
+                                    if (categoryIndex >= 6 && current.label != "隧道解码" && unavailableReason == null) {
+                                        val lines = when (current.label) {
+                                            "广告过滤" -> listOf(
+                                                "播放时识别并跳过 m3u8 贴片广告",
+                                                "关闭后按原始分片顺序播放",
+                                            )
+                                            "音频直通" -> listOf(
+                                                "HDMI / 功放原样透传音轨",
+                                                "仅 MPV 引擎生效",
+                                            )
+                                            "音频偏软解" -> listOf(
+                                                "软解优先使用 Audio 解码器",
+                                                "少数音轨无法硬解时更稳",
+                                            )
+                                            "视频偏软解" -> listOf(
+                                                "软解优先使用 Video 解码器",
+                                                "兼容部分异常编码的片源",
+                                            )
+                                            "开启预加载" -> listOf(
+                                                "提前加载下一集，缩短起播等待",
+                                                "关闭后不再提前占用带宽",
+                                            )
+                                            "预加载下一集" -> listOf(
+                                                "仅 Exo 引擎生效",
+                                                "需要同时开启「开启预加载」总开关",
+                                            )
+                                            "检查更新" -> listOf("关闭后完全不再检查新版本")
+                                            "强制升级" -> listOf("检测到新版本后自动下载并强制更新")
+                                            else -> emptyList()
+                                        }
+                                        if (lines.isNotEmpty()) {
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosInfoCard(title = current.label, lines = lines)
                                         }
                                     }
                                 }
@@ -1035,46 +1354,184 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                         )
                                     }
                                     // 预览：接完一项立即补第三栏画面（教程 §8.6 / settings-tvos.md §15）。
-                                    when (current.label) {
-                                        "启动页" -> {
-                                            Spacer(Modifier.height(24.dp))
-                                            TvosSplashPreview(live = selectedValue == "直播")
+                                    when {
+                                        categoryIndex == 1 -> when (current.label) {
+                                            "启动页" -> {
+                                                Spacer(Modifier.height(24.dp))
+                                                TvosSplashPreview(live = selectedValue == "直播")
+                                            }
+                                            "界面语言" -> {
+                                                Spacer(Modifier.height(24.dp))
+                                                val tag = languageTags.getOrNull(languageLabels.indexOf(selectedValue)).orEmpty()
+                                                TvosLanguageSample(tag = tag)
+                                            }
+                                            "外观主题" -> {
+                                                Spacer(Modifier.height(24.dp))
+                                                TvosThemePreview(mode = current.options.indexOf(selectedValue).coerceAtLeast(0))
+                                            }
+                                            "海报样式" -> {
+                                                Spacer(Modifier.height(24.dp))
+                                                TvosPosterPreview(wide = selectedValue.startsWith("横"))
+                                            }
+                                            "DoH" -> {
+                                                Spacer(Modifier.height(24.dp))
+                                                TvosInfoCard(
+                                                    title = "当前 DoH",
+                                                    lines = listOf(
+                                                        "生效值：$selectedValue",
+                                                        "写入后立即刷新 DNS，无需重启",
+                                                        "列表来自接口配置（${dohOptions.size} 项），换接口会变",
+                                                    ),
+                                                )
+                                            }
                                         }
-                                        "界面语言" -> {
-                                            Spacer(Modifier.height(24.dp))
-                                            val tag = languageTags.getOrNull(languageLabels.indexOf(selectedValue)).orEmpty()
-                                            TvosLanguageSample(tag = tag)
+                                        categoryIndex == 2 -> when (current.label) {
+                                            "翻译服务" -> {
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosAiProviderPreview(
+                                                    provider = current.options.indexOf(selectedValue).coerceAtLeast(0),
+                                                )
+                                            }
+                                            "字幕样式", "字幕位置", "字幕颜色", "字幕大小",
+                                            "描边样式", "字幕加粗", "字幕字体" -> {
+                                                // 样式类共用一个实时预览：改哪一项都能立刻看到字幕变化。
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosAiStylePreview(style = aiStyle, mode = aiConfig?.mode ?: 0)
+                                            }
                                         }
-                                        "外观主题" -> {
-                                            Spacer(Modifier.height(24.dp))
-                                            TvosThemePreview(mode = current.options.indexOf(selectedValue).coerceAtLeast(0))
-                                        }
-                                        "海报样式" -> {
-                                            Spacer(Modifier.height(24.dp))
-                                            TvosPosterPreview(wide = selectedValue.startsWith("横"))
-                                        }
-                                        "DoH" -> {
-                                            Spacer(Modifier.height(24.dp))
-                                            TvosInfoCard(
-                                                title = "当前 DoH",
-                                                lines = listOf(
-                                                    "生效值：$selectedValue",
-                                                    "写入后立即刷新 DNS，无需重启",
-                                                    "列表来自接口配置（${dohOptions.size} 项），换接口会变",
-                                                ),
+                                        categoryIndex == 4 -> {
+                                            // 播放器字幕：位置/大小/颜色/描边/样式共用一张实时预览。
+                                            Spacer(Modifier.height(20.dp))
+                                            TvosSubtitlePreview(
+                                                position = snapshot?.subtitlePosition ?: 0f,
+                                                scale = snapshot?.subtitleScale ?: 1f,
+                                                colorLabel = snapshot?.subtitleColorLabel ?: "白",
+                                                edgeWidth = snapshot?.subtitleEdgeWidth ?: 1f,
+                                                styleMode = snapshot?.subtitleStyle ?: 0,
                                             )
                                         }
-                                        "翻译服务" -> {
+                                        categoryIndex == 5 -> {
+                                            // 弹幕：字号/透明度/样式/颜色/加粗/行数共用一张实时预览。
                                             Spacer(Modifier.height(20.dp))
-                                            TvosAiProviderPreview(
-                                                provider = current.options.indexOf(selectedValue).coerceAtLeast(0),
+                                            TvosDanmakuPreview(
+                                                show = snapshot?.danmakuShow ?: true,
+                                                scale = snapshot?.danmakuScale ?: 1f,
+                                                transparency = snapshot?.danmakuTransparency ?: 0.25f,
+                                                styleMode = snapshot?.danmakuStyle ?: 1,
+                                                colorMode = snapshot?.danmakuColorMode ?: 0,
+                                                bold = snapshot?.danmakuBold ?: false,
+                                                lines = snapshot?.danmakuLines ?: 0,
+                                                topLines = snapshot?.danmakuTopLines ?: 0,
+                                                bottomLines = snapshot?.danmakuBottomLines ?: 0,
+                                                speedSeconds = (snapshot?.danmakuDurationMs ?: 8000L) / 1000,
+                                                maxOnScreen = snapshot?.danmakuMaxOnScreen ?: 100,
+                                                offsetSeconds = (snapshot?.danmakuTimeOffsetMs ?: 0L) / 1000,
                                             )
                                         }
-                                        "字幕样式", "字幕位置", "字幕颜色", "字幕大小",
-                                        "描边样式", "字幕加粗", "字幕字体" -> {
-                                            // 样式类共用一个实时预览：改哪一项都能立刻看到字幕变化。
-                                            Spacer(Modifier.height(20.dp))
-                                            TvosAiStylePreview(style = aiStyle, mode = aiConfig?.mode ?: 0)
+                                        categoryIndex == 6 -> when (current.label) {
+                                            "播放引擎" -> {
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosInfoCard(
+                                                    title = "播放引擎",
+                                                    lines = listOf(
+                                                        "Exo：系统解码器，功耗低、兼容性好",
+                                                        "MPV：自建解码链，支持更多封装与音轨",
+                                                        "切换后下次播放生效",
+                                                    ),
+                                                )
+                                            }
+                                            "后台播放" -> {
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosInfoCard(
+                                                    title = "后台播放",
+                                                    lines = listOf(
+                                                        "关闭：回到桌面立即停止播放",
+                                                        "后台：在通知栏与后台继续播放",
+                                                        "PiP：缩成画中画小窗继续播放",
+                                                    ),
+                                                )
+                                            }
+                                            "缓冲区" -> {
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosInfoCard(
+                                                    title = "缓冲区",
+                                                    lines = listOf(
+                                                        "起播前预读的秒数",
+                                                        "数值越大越稳，但起播更慢、占用更多内存",
+                                                    ),
+                                                )
+                                            }
+                                            "渲染方式" -> {
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosInfoCard(
+                                                    title = "渲染方式",
+                                                    lines = listOf(
+                                                        "Surface：默认，支持隧道解码与 HDR",
+                                                        "Texture：兼容部分 Surface 花屏的设备，不支持隧道解码",
+                                                    ),
+                                                )
+                                            }
+                                            "Dolby Vision 输出" -> {
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosInfoCard(
+                                                    title = "Dolby Vision 输出",
+                                                    lines = listOf(
+                                                        "自动：按电视上报的能力协商",
+                                                        "强制支持：始终按 Dolby Vision 输出",
+                                                        "强制不支持：退回 HDR10 兼容输出",
+                                                    ),
+                                                )
+                                            }
+                                            "播放超时" -> {
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosInfoCard(
+                                                    title = "播放超时",
+                                                    lines = listOf(
+                                                        "解析地址在超时内没有起播就自动换源",
+                                                        "网速慢可调到 30 / 60 秒，快速切源可调到 5 / 10 秒",
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                        categoryIndex == 8 -> when (current.label) {
+                                            "搜索线程" -> {
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosInfoCard(
+                                                    title = "搜索线程",
+                                                    lines = listOf(
+                                                        "同时并发查询的站点数量",
+                                                        "过低会变慢，过高可能触发站点限流",
+                                                    ),
+                                                )
+                                            }
+                                            "预加载线程" -> {
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosInfoCard(
+                                                    title = "预加载线程",
+                                                    lines = listOf(
+                                                        "提前下载下一集的分片数量",
+                                                        "仅 Exo 引擎生效，线程越多占用带宽越高",
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                        categoryIndex == 9 -> when (current.label) {
+                                            "缓存大小" -> {
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosStoragePreview(
+                                                    usedLabel = snapshot?.cacheSizeLabel ?: "—",
+                                                    limitMb = snapshot?.preloadSizeMb ?: 512,
+                                                    days = snapshot?.cacheDays ?: 30,
+                                                )
+                                            }
+                                            "历史保留天数" -> {
+                                                Spacer(Modifier.height(20.dp))
+                                                TvosStoragePreview(
+                                                    usedLabel = snapshot?.cacheSizeLabel ?: "—",
+                                                    limitMb = snapshot?.preloadSizeMb ?: 512,
+                                                    days = snapshot?.cacheDays ?: 30,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1172,33 +1629,225 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 }
 
                                 TvosSettingType.Action -> {
-                                    if (current.label == "测试翻译") {
-                                        TvosAiTestSection(
-                                            buttonModifier = Modifier.focusRequester(detailFocus),
-                                            testing = aiTesting,
-                                            result = aiTestResult,
-                                            onTest = {
-                                                val bridge = ComposeDependencies.aiSubtitle
-                                                if (bridge == null) {
-                                                    aiTestResult = "✗ 当前设备未启用 AI 字幕"
-                                                } else {
-                                                    aiTesting = true
-                                                    aiTestResult = null
-                                                    bridge.testTranslation { ok, detail ->
-                                                        aiTesting = false
-                                                        aiTestResult = (if (ok) "✓ " else "✗ ") + detail
+                                    val ds = ComposeDependencies.settingsDataSource
+                                    fun reload() {
+                                        snapshot = runCatching { ds.load() }.getOrNull()
+                                    }
+                                    when (current.label) {
+                                        "测试翻译" -> {
+                                            TvosAiTestSection(
+                                                buttonModifier = Modifier.focusRequester(detailFocus),
+                                                testing = aiTesting,
+                                                result = aiTestResult,
+                                                onTest = {
+                                                    val bridge = ComposeDependencies.aiSubtitle
+                                                    if (bridge == null) {
+                                                        aiTestResult = "✗ 当前设备未启用 AI 字幕"
+                                                    } else {
+                                                        aiTesting = true
+                                                        aiTestResult = null
+                                                        bridge.testTranslation { ok, detail ->
+                                                            aiTesting = false
+                                                            aiTestResult = (if (ok) "✓ " else "✗ ") + detail
+                                                        }
                                                     }
-                                                }
-                                            },
-                                        )
-                                    } else {
-                                        Text(current.value, style = TvosType.value, color = p.label2)
+                                                },
+                                            )
+                                        }
+
+                                        "清除缓存" -> {
+                                            Text(
+                                                text = "当前占用：${current.value}",
+                                                style = TvosType.value,
+                                                color = p.label2,
+                                            )
+                                            Spacer(Modifier.height(20.dp))
+                                            TvosActionButton(
+                                                text = "清除缓存",
+                                                onClick = { pendingCacheClear = true },
+                                                style = TvosButtonStyle.Danger,
+                                                modifier = Modifier.focusRequester(detailFocus),
+                                            )
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosStoragePreview(
+                                                usedLabel = current.value,
+                                                limitMb = snapshot?.preloadSizeMb ?: 512,
+                                                days = snapshot?.cacheDays ?: 30,
+                                            )
+                                        }
+
+                                        "导出诊断" -> {
+                                            TvosActionButton(
+                                                text = "导出到 Download",
+                                                onClick = {
+                                                    val path = runCatching { ds.exportDiagnostics() }
+                                                        .getOrDefault("")
+                                                    tipMessage = if (path.isBlank()) {
+                                                        "导出失败，请检查存储权限"
+                                                    } else {
+                                                        "诊断已导出：$path"
+                                                    }
+                                                },
+                                                modifier = Modifier.focusRequester(detailFocus),
+                                            )
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosInfoCard(
+                                                title = "导出内容",
+                                                lines = listOf(
+                                                    "设备信息、应用版本、当前接口",
+                                                    "最近一次崩溃日志（如有）",
+                                                    "写入系统 Download 目录，可直接用文件管理器拷出",
+                                                ),
+                                            )
+                                        }
+
+                                        "自定义 UA" -> {
+                                            Text(
+                                                text = "当前 UA：${current.value}",
+                                                style = TvosType.value,
+                                                color = p.label2,
+                                            )
+                                            Spacer(Modifier.height(20.dp))
+                                            TvosActionButton(
+                                                text = "编辑 UA",
+                                                onClick = { textEditLabel = "自定义 UA" },
+                                                modifier = Modifier.focusRequester(detailFocus),
+                                            )
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosInfoCard(
+                                                title = "自定义 UA",
+                                                lines = listOf(
+                                                    "部分站点按 UA 返回不同清晰度",
+                                                    "留空即恢复默认 UA",
+                                                ),
+                                            )
+                                        }
+
+                                        "重置 UA" -> {
+                                            TvosActionButton(
+                                                text = "重置为默认",
+                                                onClick = { pendingResetUa = true },
+                                                style = TvosButtonStyle.Danger,
+                                                modifier = Modifier.focusRequester(detailFocus),
+                                            )
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosInfoCard(
+                                                title = "重置 UA",
+                                                lines = listOf("清空自定义 UA，恢复应用内置 UA"),
+                                            )
+                                        }
+
+                                        "弹幕屏蔽词" -> {
+                                            Text(
+                                                text = "当前：${current.value}",
+                                                style = TvosType.value,
+                                                color = p.label2,
+                                            )
+                                            Spacer(Modifier.height(20.dp))
+                                            TvosActionButton(
+                                                text = "编辑屏蔽词",
+                                                onClick = { textEditLabel = "弹幕屏蔽词" },
+                                                modifier = Modifier.focusRequester(detailFocus),
+                                            )
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosInfoCard(
+                                                title = "屏蔽规则",
+                                                lines = listOf(
+                                                    "命中的弹幕不再显示",
+                                                    "多个词用空格、逗号或换行分隔",
+                                                ),
+                                            )
+                                        }
+
+                                        "参与搜索的站点" -> {
+                                            Text(
+                                                text = "当前：${current.value}",
+                                                style = TvosType.value,
+                                                color = p.label2,
+                                            )
+                                            Spacer(Modifier.height(20.dp))
+                                            TvosActionButton(
+                                                text = "选择站点",
+                                                onClick = { showSearchSites = true },
+                                                modifier = Modifier.focusRequester(detailFocus),
+                                            )
+                                            Spacer(Modifier.height(24.dp))
+                                            TvosInfoCard(
+                                                title = "参与搜索的站点",
+                                                lines = listOf(
+                                                    "关闭的站点不会参与聚合搜索",
+                                                    "只影响搜索，不影响首页与详情",
+                                                ),
+                                            )
+                                        }
+
+                                        "联系我们" -> {
+                                            TvosActionButton(
+                                                text = if (showContactQr) "收起二维码" else "显示二维码",
+                                                onClick = { showContactQr = !showContactQr },
+                                                modifier = Modifier.focusRequester(detailFocus),
+                                            )
+                                            if (showContactQr) {
+                                                Spacer(Modifier.height(20.dp))
+                                                androidx.compose.foundation.Image(
+                                                    painter = androidx.compose.ui.res.painterResource(
+                                                        com.onefilm.android.tv.compose.R.drawable.telegram_qr,
+                                                    ),
+                                                    contentDescription = "Telegram 交流群二维码",
+                                                    modifier = Modifier.size(320.dp),
+                                                )
+                                            }
+                                        }
+
+                                        else -> {
+                                            Text(current.value, style = TvosType.value, color = p.label2)
+                                            Spacer(Modifier.height(18.dp))
+                                            Text(
+                                                "S4.x 接线：动作 / 信息 / 模型 / 网盘空间",
+                                                style = TvosType.hint,
+                                                color = p.label3,
+                                            )
+                                        }
+                                    }
+                                    tipMessage?.let { msg ->
                                         Spacer(Modifier.height(18.dp))
-                                        Text(
-                                            "S4.x 接线：动作 / 信息 / 模型 / 网盘空间",
-                                            style = TvosType.hint,
-                                            color = p.label3,
+                                        com.onefilm.android.tv.compose.design.tvos.TvosTip(
+                                            text = msg,
+                                            withPrefix = false,
                                         )
+                                    }
+                                }
+
+                                TvosSettingType.Info -> {
+                                    when (current.label) {
+                                        "版本" -> {
+                                            TvosAboutPreview(
+                                                version = snapshot?.version ?: "—",
+                                                latest = latestVersion.orEmpty(),
+                                            )
+                                        }
+                                        "最新版本" -> {
+                                            TvosAboutPreview(
+                                                version = snapshot?.version ?: "—",
+                                                latest = latestVersion.orEmpty(),
+                                            )
+                                            Spacer(Modifier.height(18.dp))
+                                            TvosInfoCard(
+                                                title = "检查更新",
+                                                lines = listOf(
+                                                    "最新版本来自更新清单，启动时自动读取",
+                                                    "可在「存储与维护 → 检查更新」彻底关闭",
+                                                ),
+                                            )
+                                        }
+                                        "官方网址" -> {
+                                            TvosQrPreview(
+                                                bitmap = officialQr,
+                                                label = officialUrl,
+                                                size = 220,
+                                            )
+                                        }
+                                        else -> Text(current.value, style = TvosType.value, color = p.label2)
                                     }
                                 }
 
@@ -1325,5 +1974,86 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                 onDismiss = { pendingClearKey = false },
             )
         }
+        if (pendingCacheClear) {
+            com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
+                title = "清除缓存",
+                message = "清除后首页与详情的临时数据、图片缓存都会重新加载。确定清除？",
+                confirmLabel = "清除",
+                confirmStyle = TvosButtonStyle.Danger,
+                onConfirm = {
+                    pendingCacheClear = false
+                    val ds = ComposeDependencies.settingsDataSource
+                    runCatching { ds.clearCache() }
+                    snapshot = runCatching { ds.load() }.getOrNull()
+                    tipMessage = "缓存已清除"
+                },
+                onDismiss = { pendingCacheClear = false },
+            )
+        }
+        if (pendingResetUa) {
+            com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
+                title = "重置 UA",
+                message = "清空自定义 UA，恢复应用内置 UA？",
+                confirmLabel = "重置",
+                confirmStyle = TvosButtonStyle.Danger,
+                onConfirm = {
+                    pendingResetUa = false
+                    val ds = ComposeDependencies.settingsDataSource
+                    runCatching { ds.resetUa() }
+                    snapshot = runCatching { ds.load() }.getOrNull()
+                    tipMessage = "已恢复默认 UA"
+                },
+                onDismiss = { pendingResetUa = false },
+            )
+        }
+        textEditLabel?.let { label ->
+            val isUa = label == "自定义 UA"
+            TvosTextEditDialog(
+                title = label,
+                hint = if (isUa) {
+                    "部分站点按 UA 返回不同清晰度；留空即恢复默认 UA。"
+                } else {
+                    "多个词用空格、逗号或换行分隔，命中的弹幕不再显示。"
+                },
+                initial = if (isUa) snapshot?.ua.orEmpty() else snapshot?.danmakuBlockWords.orEmpty(),
+                placeholder = if (isUa) "留空使用默认 UA" else "输入要屏蔽的词",
+                onConfirm = { value ->
+                    val ds = ComposeDependencies.settingsDataSource
+                    if (isUa) runCatching { ds.setUa(value) } else runCatching { ds.setDanmakuBlockWords(value) }
+                    textEditLabel = null
+                    snapshot = runCatching { ds.load() }.getOrNull()
+                    tipMessage = "已保存"
+                },
+                onDismiss = { textEditLabel = null },
+            )
+        }
+        if (showSearchSites) {
+            TvosSearchSitesDialog(
+                sites = searchSitesNow,
+                onToggle = { key, enabled ->
+                    runCatching { ComposeDependencies.settingsDataSource.setSearchSiteEnabled(key, enabled) }
+                    siteListRevision++
+                },
+                onAll = { enabled ->
+                    runCatching { ComposeDependencies.settingsDataSource.setAllSearchSites(enabled) }
+                    siteListRevision++
+                },
+                onDismiss = { showSearchSites = false },
+            )
+        }
+    }
+}
+
+
+/** 弹幕行数标签：0 = 自动。 */
+private fun tvosRowsLabel(lines: Int): String = if (lines <= 0) "自动" else "$lines 行"
+
+/** 弹幕时间偏移标签：+1s / -2s / 0s。 */
+private fun tvosOffsetLabel(ms: Long): String {
+    val seconds = ms / 1000
+    return when {
+        seconds > 0 -> "+${seconds}s"
+        seconds < 0 -> "${seconds}s"
+        else -> "0s"
     }
 }

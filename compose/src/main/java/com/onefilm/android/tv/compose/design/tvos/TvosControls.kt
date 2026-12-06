@@ -45,6 +45,8 @@ fun TvosSegmentedControl(
         options.size >= 5 -> 20.sp
         else -> 23.sp
     }
+    // 进入右栏时焦点落在「已选项」而不是第一项，避免焦点看似另一个值。
+    val focusIndex = if (options.isEmpty()) 0 else selectedIndex.coerceIn(0, options.lastIndex)
     val shape = RoundedCornerShape(TvosDimens.segmentRadius)
     Row(
         modifier = modifier
@@ -58,7 +60,7 @@ fun TvosSegmentedControl(
             val selected = index == selectedIndex
             TvosFocusable(
                 modifier = Modifier.weight(1f).then(
-                    if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier,
+                    if (index == focusIndex && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier,
                 ),
                 enabled = enabled,
                 selected = selected,
@@ -100,6 +102,7 @@ fun TvosSegmentedWrap(
 ) {
     val p = LocalTvosPalette.current
     val shape = RoundedCornerShape(TvosDimens.segmentRadius)
+    val focusIndex = if (options.isEmpty()) 0 else selectedIndex.coerceIn(0, options.lastIndex)
     var index = 0
     Column(
         modifier = modifier
@@ -115,7 +118,7 @@ fun TvosSegmentedWrap(
                     val current = index++
                     TvosFocusable(
                         modifier = Modifier.weight(1f).then(
-                            if (current == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier,
+                            if (current == focusIndex && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier,
                         ),
                         enabled = enabled,
                         selected = current == selectedIndex,
@@ -157,6 +160,7 @@ fun TvosOptionGrid(
     firstFocus: FocusRequester? = null,
 ) {
     val p = LocalTvosPalette.current
+    val focusIndex = if (options.isEmpty()) 0 else selectedIndex.coerceIn(0, options.lastIndex)
     var index = 0
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.chunked(columns).forEach { row ->
@@ -166,7 +170,7 @@ fun TvosOptionGrid(
                     val selected = current == selectedIndex
                     TvosFocusable(
                         modifier = Modifier.weight(1f).then(
-                            if (current == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier,
+                            if (current == focusIndex && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier,
                         ),
                         enabled = enabled,
                         selected = selected,

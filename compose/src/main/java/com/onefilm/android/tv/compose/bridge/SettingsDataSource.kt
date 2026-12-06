@@ -143,12 +143,21 @@ interface SettingsDataSource {
     fun setVideoPrefer(enabled: Boolean)
     fun cycleDolbyVisionPolicy()
 
+    /** Dolby Vision 输出策略：0=自动 1=强制支持 2=强制不支持。 */
+    fun setDolbyVisionPolicy(index: Int) {}
+
+    /** 播放超时（秒）。 */
+    fun setPlayTimeout(seconds: Int) {}
+
     fun setSubtitleStyle(style: Int)
     fun setSubtitleScale(scale: Float)
     fun setSubtitlePosition(position: Float)
     fun setSubtitleEdgeWidth(width: Float)
     fun setDanmakuBlockWords(words: String)
     fun cycleSubtitleColor()
+
+    /** 字幕颜色：按固定顺序（白/黄/青/绿/橙）直接选。 */
+    fun setSubtitleColor(index: Int) {}
 
     fun setDanmakuShow(show: Boolean)
     fun setDanmakuLoad(enabled: Boolean)

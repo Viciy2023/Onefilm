@@ -192,6 +192,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         context.getString(R.string.player_color_yellow) to SubtitleSetting.SUBTITLE_COLOR_YELLOW,
         context.getString(R.string.player_color_cyan) to SubtitleSetting.SUBTITLE_COLOR_CYAN,
         context.getString(R.string.player_color_green) to SubtitleSetting.SUBTITLE_COLOR_GREEN,
+        context.getString(R.string.player_color_orange) to SubtitleSetting.SUBTITLE_COLOR_ORANGE,
     )
 
     override fun load(): SettingsSnapshot {        ensureWallpaperLoadedIfNeeded()
@@ -324,6 +325,19 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         DecodeSetting.putDolbyVisionOutputPolicy(next)
     }
 
+    override fun setDolbyVisionPolicy(index: Int) {
+        val next = when (index.coerceIn(0, 2)) {
+            1 -> DolbyVisionOutputPolicy.ASSUME_SUPPORTED
+            2 -> DolbyVisionOutputPolicy.ASSUME_UNSUPPORTED
+            else -> DolbyVisionOutputPolicy.AUTO
+        }
+        DecodeSetting.putDolbyVisionOutputPolicy(next)
+    }
+
+    override fun setPlayTimeout(seconds: Int) {
+        PlayerSetting.putPlayTimeout(seconds)
+    }
+
     override fun setSubtitleStyle(style: Int) {
         SubtitleSetting.putStyleMode(style)
     }
@@ -349,6 +363,11 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         val index = subtitleColors.indexOfFirst { it.second == current }
         val next = subtitleColors[(index + 1).takeIf { it >= 0 }?.mod(subtitleColors.size) ?: 0]
         SubtitleSetting.putTextColor(next.second)
+    }
+
+    override fun setSubtitleColor(index: Int) {
+        val color = subtitleColors[index.coerceIn(0, subtitleColors.lastIndex)].second
+        SubtitleSetting.putTextColor(color)
     }
 
     override fun setDanmakuShow(show: Boolean) {

@@ -386,6 +386,7 @@
     <string name="player_color_yellow">เหลือง</string>
     <string name="player_color_cyan">ฟ้า</string>
     <string name="player_color_green">เขียว</string>
+    <string name="player_color_orange">สีส้ม</string>
     <string name="netdisk_err_type">ประเภทคลาวด์ดิสก์ไม่รองรับ</string>
     <string name="netdisk_err_no_local_dir">ยังไม่ได้เลือกโฟลเดอร์ในเครื่อง</string>
     <string name="netdisk_err_open_local_dir">เปิดโฟลเดอร์ในเครื่องไม่ได้</string>

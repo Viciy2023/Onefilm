@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -591,3 +592,378 @@ fun TvosAiSubtitlePreview(
             (if (style.bold) " · 加粗" else ""),
     )
 }
+
+/**
+ * 播放器字幕预览（设置 → 字幕）：位置 / 大小 / 颜色 / 描边 / 样式作用在同一句字幕上。
+ *
+ * 「原始 / 系统」按播放器自身样式显示，忽略自定义颜色与描边；「自定义」才应用下面的参数。
+ * 位置为正数时字幕上移，与 `SubtitleSetting.getPosition()` 的语义一致。
+ */
+@Composable
+fun TvosSubtitlePreview(
+    position: Float,
+    scale: Float,
+    colorLabel: String,
+    edgeWidth: Float,
+    styleMode: Int,
+    modifier: Modifier = Modifier,
+) {
+    val custom = styleMode == 2
+    val fg = when {
+        !custom -> Color.White
+        colorLabel.startsWith("黄") -> Color(0xFFFFD060)
+        colorLabel.startsWith("青") -> Color(0xFF8AE8FF)
+        colorLabel.startsWith("绿") -> Color(0xFF6FCF97)
+        colorLabel.startsWith("橙") -> Color(0xFFFF9800)
+        else -> Color.White
+    }
+    // 原始 / 系统模式由内嵌字幕或系统字幕样式决定，播放器只强制加一圈黑色描边。
+    val shadow = when {
+        !custom -> androidx.compose.ui.graphics.Shadow(
+            Color(0xCC000000),
+            androidx.compose.ui.geometry.Offset(1f, 1f),
+            2f,
+        )
+        edgeWidth <= 0f -> null
+        edgeWidth <= 2f -> androidx.compose.ui.graphics.Shadow(
+            Color(0xCC000000),
+            androidx.compose.ui.geometry.Offset(1f, 1f),
+            3f,
+        )
+        else -> androidx.compose.ui.graphics.Shadow(
+            Color(0xFF000000),
+            androidx.compose.ui.geometry.Offset(2f, 2f),
+            8f,
+        )
+    }
+    TvosPreviewFrame(modifier = modifier) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xFF15171C), Color(0xFF2C3340), Color(0xFF0E1013))),
+                ),
+        ) {
+            Text(
+                text = "播放画面",
+                style = TvosType.hint.copy(fontSize = 14.sp),
+                color = Color(0x4DFFFFFF),
+                modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
+            )
+            Text(
+                text = "今天天气不错，我们出去走走吧。",
+                style = androidx.compose.ui.text.TextStyle(
+                    color = fg,
+                    fontSize = (23f * scale).sp,
+                    shadow = shadow,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 24.dp)
+                    // 播放器：bottomPaddingFraction = 1 - position/100，正值把字幕压向底边。
+                    .padding(bottom = 28.dp)
+                    .offset(y = (position * 1.4f).dp),
+            )
+        }
+    }
+    TvosPreviewHint(
+        text = "${listOf("原始", "系统", "自定义").getOrElse(styleMode) { "自定义" }} · " +
+            "位置 ${if (position > 0) "+${position.toInt()}" else position.toInt()} · " +
+            "${"%.1fx".format(scale)} · $colorLabel · 描边 ${edgeWidth.toInt()}" +
+            (if (!custom) " · 原始/系统模式忽略颜色与描边" else ""),
+    )
+}
+
+/**
+ * 弹幕预览（设置 → 弹幕）：字号 / 透明度 / 样式 / 颜色 / 加粗 / 顶部·底部行数 / 开关。
+ * 速度与同屏上限没有静态视觉差异，写在下方说明行。
+ */
+@Composable
+fun TvosDanmakuPreview(
+    show: Boolean,
+    scale: Float,
+    transparency: Float,
+    styleMode: Int,
+    colorMode: Int,
+    bold: Boolean,
+    lines: Int,
+    topLines: Int,
+    bottomLines: Int,
+    speedSeconds: Long,
+    maxOnScreen: Int,
+    offsetSeconds: Long = 0L,
+    showHint: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalTvosPalette.current
+    val alpha = (1f - transparency).coerceIn(0.2f, 1f)
+    val shadow = when (styleMode) {
+        1 -> androidx.compose.ui.graphics.Shadow(
+            Color.Black, androidx.compose.ui.geometry.Offset(1.5f, 1.5f), 2f,
+        )
+        2 -> androidx.compose.ui.graphics.Shadow(
+            Color(0xCC000000), androidx.compose.ui.geometry.Offset(0f, 3f), 6f,
+        )
+        3 -> androidx.compose.ui.graphics.Shadow(
+            Color(0xB3000000), androidx.compose.ui.geometry.Offset(0f, 6f), 10f,
+        )
+        else -> null
+    }
+    val rainbow = listOf(
+        Color.White, Color(0xFFFFD060), Color(0xFF8AE8FF), Color(0xFF6FCF97), Color(0xFFFF9F9F),
+    )
+    fun colorOf(index: Int): Color = when (colorMode) {
+        2 -> rainbow[index % rainbow.size]
+        3 -> rainbow[(index + 2) % rainbow.size]
+        4 -> rainbow[(index * 2) % rainbow.size]
+        else -> Color.White
+    }
+    // 预览文案使用项目相关的内容，避免假弹幕；密度按字号动态调整，1.5x 时减少行数防止溢出。
+    val samples = listOf(
+        "ONEFILM 真是太棒了",
+        "非常好的 APP",
+        "膜拜作者",
+        "可以自动翻译电视节目，太牛了",
+        "还能自动翻译日文，实在太方便了",
+        "ONETV 实在是太牛啦",
+        "字幕翻译真的顶",
+        "多语言字幕太香了",
+        "追剧神器，界面也清爽",
+        "直播不卡，画质真好",
+        "这波更新太顶了",
+        "作者太懂我们了",
+        "一口气看完，停不下来",
+        "粤语也能识别，绝了",
+    )
+    TvosPreviewFrame(modifier = modifier) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xFF15171C), Color(0xFF33404F), Color(0xFF0E1013))),
+                ),
+        ) {
+            Text(
+                text = "播放画面",
+                style = TvosType.hint.copy(fontSize = 14.sp),
+                color = Color(0x4DFFFFFF),
+                modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
+            )
+            if (!show) {
+                Text(
+                    text = "弹幕已关闭",
+                    style = TvosType.heading.copy(fontSize = 22.sp),
+                    color = p.label2,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else {
+                val topCount = (if (topLines == 0) 2 else topLines).coerceIn(1, 3)
+                val bottomCount = (if (bottomLines == 0) 1 else bottomLines).coerceIn(1, 2)
+                val scrollCount = (if (lines == 0) 5 else lines)
+                    .coerceIn(2, if (scale >= 1.3f) 4 else 5)
+                // 行与行均匀铺满，接近真实弹幕的密度，而不是上下两大块空白。
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    repeat(topCount) { row ->
+                        Text(
+                            text = samples[row],
+                            style = androidx.compose.ui.text.TextStyle(
+                                color = colorOf(row).copy(alpha = alpha),
+                                fontSize = (17f * scale).sp,
+                                fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+                                shadow = shadow,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                    repeat(scrollCount) { row ->
+                        val align = when (row % 3) {
+                            0 -> androidx.compose.ui.text.style.TextAlign.Start
+                            1 -> androidx.compose.ui.text.style.TextAlign.Center
+                            else -> androidx.compose.ui.text.style.TextAlign.End
+                        }
+                        Text(
+                            text = samples[topCount + row],
+                            style = androidx.compose.ui.text.TextStyle(
+                                color = colorOf(row + 1).copy(alpha = alpha),
+                                fontSize = (17f * scale).sp,
+                                fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+                                shadow = shadow,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = align,
+                        )
+                    }
+                    repeat(bottomCount) { row ->
+                        Text(
+                            text = samples[topCount + scrollCount + row],
+                            style = androidx.compose.ui.text.TextStyle(
+                                color = colorOf(row + 3).copy(alpha = alpha),
+                                fontSize = (17f * scale).sp,
+                                fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+                                shadow = shadow,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (showHint) {
+        TvosPreviewHint(
+            text = "字号 ${"%.1fx".format(scale)} · 透明度 ${(transparency * 100).toInt()}% · " +
+                "样式 ${listOf("无", "描边", "阴影", "投影").getOrElse(styleMode) { "无" }} · " +
+                "颜色 ${listOf("默认", "白色", "随机", "彩色", "渐变").getOrElse(colorMode) { "默认" }}" +
+                (if (bold) " · 加粗" else "") + " · 行数 ${tvosRowsText(lines)}/" +
+                "${tvosRowsText(topLines)}/${tvosRowsText(bottomLines)} · 偏移 ${if (offsetSeconds > 0) "+" else ""}${offsetSeconds}s · " +
+                "${speedSeconds}s · 同屏 $maxOnScreen",
+        )
+    }
+}
+
+/** 存储容量条：缓存上限 + 已用量 + 历史保留天数。 */
+@Composable
+fun TvosStoragePreview(
+    usedLabel: String,
+    limitMb: Int,
+    days: Int,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalTvosPalette.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 720.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(p.sel)
+            .padding(horizontal = 22.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("缓存占用", style = TvosType.value.copy(fontSize = 18.sp), color = p.label2)
+            Text(usedLabel, style = TvosType.heading.copy(fontSize = 26.sp), color = p.label)
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(14.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(p.track),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(0.38f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(p.green),
+            )
+        }
+        Text(
+            text = "上限 $limitMb MB · 历史保留 $days 天 · 清理后回到 0 B",
+            style = TvosType.hint.copy(fontSize = 15.sp),
+            color = p.label3,
+        )
+    }
+}
+
+/** 关于卡：应用名 + 当前版本 + 是否有新版本。 */
+@Composable
+fun TvosAboutPreview(
+    version: String,
+    latest: String,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalTvosPalette.current
+    // 测试包版本名带 -next 后缀，比较时只取数字部分，避免把同版本误判为「有新版本」。
+    val currentNumber = version.substringBefore("-")
+    val hasUpdate = latest.isNotBlank() && latest != "—" && latest != currentNumber
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 720.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(p.sel)
+            .padding(horizontal = 22.dp, vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(p.focus),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "壹",
+                style = TvosType.heading.copy(fontSize = 30.sp),
+                color = p.focusFg,
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("壹家影院 OneFilm", style = TvosType.value.copy(fontSize = 22.sp), color = p.label)
+            Text("当前版本 $version", style = TvosType.hint.copy(fontSize = 16.sp), color = p.label2)
+            Text(
+                text = when {
+                    latest.isBlank() -> "最新版本获取中…"
+                    hasUpdate -> "发现新版本 $latest"
+                    else -> "已是最新版本"
+                },
+                style = TvosType.hint.copy(fontSize = 16.sp),
+                color = if (hasUpdate) p.green else p.label3,
+            )
+        }
+    }
+}
+
+/** 二维码卡：官方网址 / 联系我们；bitmap 为空时显示占位文案。 */
+@Composable
+fun TvosQrPreview(
+    bitmap: android.graphics.Bitmap?,
+    label: String,
+    modifier: Modifier = Modifier,
+    size: Int = 240,
+) {
+    val p = LocalTvosPalette.current
+    Column(
+        modifier = modifier.widthIn(max = 720.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(size.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White)
+                .padding(14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (bitmap != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = label,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(
+                    text = "二维码不可用",
+                    style = TvosType.hint.copy(fontSize = 14.sp),
+                    color = Color(0xFF636366),
+                )
+            }
+        }
+        Text(label, style = TvosType.hint.copy(fontSize = 15.sp), color = p.label2)
+    }
+}
+
+private fun tvosRowsText(lines: Int): String = if (lines <= 0) "自动" else "$lines 行"

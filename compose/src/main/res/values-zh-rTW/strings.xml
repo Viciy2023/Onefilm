@@ -386,6 +386,7 @@
     <string name="player_color_yellow">黃</string>
     <string name="player_color_cyan">青</string>
     <string name="player_color_green">綠</string>
+    <string name="player_color_orange">橙</string>
     <string name="netdisk_err_type">不支援的網盤類型</string>
     <string name="netdisk_err_no_local_dir">本機目錄未選擇</string>
     <string name="netdisk_err_open_local_dir">無法開啟本機目錄</string>

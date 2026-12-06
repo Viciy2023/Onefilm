@@ -386,6 +386,7 @@
     <string name="player_color_yellow">Vàng</string>
     <string name="player_color_cyan">Xanh lơ</string>
     <string name="player_color_green">Xanh lá</string>
+    <string name="player_color_orange">Cam</string>
     <string name="netdisk_err_type">Loại ổ mạng không được hỗ trợ</string>
     <string name="netdisk_err_no_local_dir">Chưa chọn thư mục cục bộ</string>
     <string name="netdisk_err_open_local_dir">Không mở được thư mục cục bộ</string>
