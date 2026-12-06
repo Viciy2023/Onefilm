@@ -343,7 +343,7 @@ private fun TvosLineRow(
 
 /** 表单字段：标签 112 + 输入框；聚焦时弹系统输入法。 */
 @Composable
-private fun TvosField(
+internal fun TvosField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
