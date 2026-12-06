@@ -1,4 +1,4 @@
-package com.onefilm.android.tv.compose.feature.settings
+package com.onefilm.android.tv.compose.design.tvos
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,10 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,91 +31,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.onefilm.android.tv.compose.bridge.SearchSiteItem
-import com.onefilm.android.tv.compose.design.tvos.LocalTvosIsDark
-import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
-import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
-import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
-import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
-import com.onefilm.android.tv.compose.design.tvos.TvosTheme
-import com.onefilm.android.tv.compose.design.tvos.TvosType
-import com.onefilm.android.tv.compose.design.tvos.tvosText
 import kotlinx.coroutines.delay
 
 /**
- * 文本编辑弹窗（弹幕屏蔽词 / 自定义 UA）。
+ * 参与搜索的站点面板（TVOS 共享组件）。
  *
- * 输入框复用设置面板的 [TvosField]（与地址二屏同一套外观），不再引入 Material3 OutlinedTextField。
- * 弹层是独立窗口，必须重新提供 palette / 主题，否则简约主题下会变回深色。
+ * 站点数量随当前点播接口变化（常见 20–40 个），两列滚动列表，每项带复选框；开关即时写回。
+ * 任何 TV/LITE 页面需要「选择参与搜索的站点」，都必须复用它，不得再写第二套列表。
  */
 @Composable
-internal fun TvosTextEditDialog(
-    title: String,
-    hint: String,
-    initial: String,
-    placeholder: String,
-    confirmLabel: String = "保存",
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val isDark = LocalTvosIsDark.current
-    var draft by remember { mutableStateOf(initial) }
-    val fieldFocus = remember { FocusRequester() }
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        TvosTheme(darkTheme = isDark) {
-            val p = LocalTvosPalette.current
-            val shape = RoundedCornerShape(16.dp)
-            Column(
-                modifier = Modifier
-                    .width(820.dp)
-                    .clip(shape)
-                    .background(p.card, shape)
-                    .border(1.dp, p.ring, shape)
-                    .padding(horizontal = 26.dp, vertical = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(tvosText(title), style = TvosType.heading.copy(fontSize = 28.sp), color = p.label)
-                Text(hint, style = TvosType.hint.copy(fontSize = 16.sp), color = p.label2)
-                TvosField(
-                    label = "内容",
-                    value = draft,
-                    onValueChange = { draft = it },
-                    placeholder = placeholder,
-                    modifier = Modifier.focusRequester(fieldFocus),
-                )
-                Spacer(Modifier.height(2.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TvosActionButton(
-                        text = "取消",
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TvosActionButton(
-                        text = confirmLabel,
-                        onClick = { onConfirm(draft.trim()) },
-                        style = TvosButtonStyle.Primary,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-    }
-    LaunchedEffect(Unit) {
-        delay(80)
-        runCatching { fieldFocus.requestFocus() }
-    }
-}
-
-/**
- * 参与搜索的站点列表：逐项开关 + 全部启用 / 全部关闭。
- *
- * 站点数量随当前点播接口变化（常见 20–40 个），两列滚动列表，每项带复选框；开关即时写回，
- * 与旧设置页的 SearchSitesDialog 行为一致。
- */
-@Composable
-internal fun TvosSearchSitesDialog(
+fun TvosSearchSitesDialog(
     sites: List<SearchSiteItem>,
     loading: Boolean = false,
     onToggle: (String, Boolean) -> Unit,
@@ -157,7 +77,11 @@ internal fun TvosSearchSitesDialog(
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = if (sites.isEmpty()) (if (loading) "加载中…" else "接口未加载") else "$enabledCount / ${sites.size}",
+                        text = if (sites.isEmpty()) {
+                            if (loading) "加载中…" else "接口未加载"
+                        } else {
+                            "$enabledCount / ${sites.size}"
+                        },
                         style = TvosType.value.copy(fontSize = 20.sp),
                         color = p.label2,
                     )
@@ -244,7 +168,6 @@ internal fun TvosSearchSitesDialog(
         runCatching { firstFocus.requestFocus() }
     }
 }
-
 
 /** 站点复选框：勾选 = 参与搜索；只用描边 + 勾号，焦点反色时也清晰。 */
 @Composable

@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosTextEditDialog
+import com.onefilm.android.tv.compose.design.tvos.TvosSearchSitesDialog
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
 import com.onefilm.android.tv.compose.bridge.AiSubtitleStyle

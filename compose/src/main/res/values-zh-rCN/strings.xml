@@ -293,7 +293,7 @@
     <string name="netdisk_local_dir">本地目录</string>
     <string name="netdisk_type_folder">文件夹</string>
     <string name="netdisk_sort_name">名称</string>
-    <string name="netdisk_sort_date">时间</string>
+    <string name="netdisk_sort_date">修改时间</string>
     <string name="netdisk_sort_type">类型</string>
     <string name="netdisk_sort_size">大小</string>
     <string name="netdisk_space_name">空间名称</string>
@@ -544,13 +544,20 @@
     <string name="netdisk_space_count">%1$d 个空间</string>
     <string name="netdisk_path_count">%1$s · %2$d 项</string>
     <string name="netdisk_group_space">空间</string>
-    <string name="netdisk_list_hint">按 OK 进入空间；⋯ 打开 / 编辑 / 删除。</string>
+    <string name="netdisk_list_hint">按 OK 进入空间；右侧 ⋯ 打开 / 编辑 / 删除。WebDAV 需填写完整地址，含端口与路径。</string>
     <string name="netdisk_more_actions">更多操作</string>
     <string name="netdisk_add_types">本地文件夹 / WebDAV / Alist 网页</string>
     <string name="netdisk_form_hint">选择类型后填写地址。</string>
     <string name="netdisk_type_label">类型</string>
-    <string name="netdisk_delete_title">删除空间</string>
-    <string name="netdisk_delete_message">删除「%1$s」？只移除这个空间，不会删除网盘里的文件。</string>
+    <string name="netdisk_delete_title">删除「%1$s」？</string>
+    <string name="netdisk_delete_message">该空间的地址、账号与 Token 会一并删除，无法恢复。要删除的是 %1$s 空间。</string>
     <string name="netdisk_open">打开</string>
     <string name="netdisk_folder">文件夹</string>
-    <string name="netdisk_file">文件</string></resources>
+    <string name="netdisk_file">文件</string>    <string name="netdisk_empty_title">还没有网盘</string>
+    <string name="netdisk_empty_hint">在下面添加 WebDAV、Alist 网页或本地文件夹</string>
+    <string name="netdisk_root">根目录</string>
+    <string name="netdisk_status_configured">已配置</string>
+    <string name="netdisk_edit_title">编辑网盘</string>
+    <string name="netdisk_token_label">Token</string>
+    <string name="netdisk_field_hint">填写后点保存。</string>    <string name="netdisk_delete_action">删除网盘</string>
+</resources>

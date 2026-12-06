@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.onefilm.android.tv.compose.bridge.ConfigLine
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosField
 import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
@@ -342,86 +343,6 @@ private fun TvosLineRow(
     }
 }
 
-/** 表单字段：标签 112 + 输入框；聚焦时弹系统输入法。 */
-@Composable
-internal fun TvosField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-    password: Boolean = false,
-    focusable: Boolean = true,
-) {
-    val p = LocalTvosPalette.current
-    var focused by remember { mutableStateOf(false) }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 80.dp)
-            .clip(shape)
-            .background(if (focused) p.card else p.sel, shape)
-            .border(if (focused) 2.dp else 1.dp, if (focused) p.focus else p.track, shape),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = tvosText(label),
-            style = TvosType.hint.copy(fontSize = 19.sp),
-            color = p.label2,
-            modifier = Modifier.width(112.dp).padding(start = 18.dp),
-        )
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = TextStyle(fontSize = 21.sp, color = p.label),
-            cursorBrush = SolidColor(p.focus),
-            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-            modifier = modifier
-                .weight(1f)
-                .focusProperties { canFocus = focusable }
-                .onFocusChanged { focused = it.isFocused }
-                // 聚焦不自动弹输入法（空列表时焦点会落在字段上，弹窗会挡住整页）；按 OK 才调出。
-                // ↑↓ 交给焦点系统而不是光标：单行输入框会吞掉上下键，导致字段之间走不动。
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    when (event.key) {
-                        Key.DirectionUp -> {
-                            focusManager.moveFocus(FocusDirection.Up)
-                            true
-                        }
-                        Key.DirectionDown -> {
-                            focusManager.moveFocus(FocusDirection.Down)
-                            true
-                        }
-                        Key.DirectionCenter, Key.Enter -> {
-                            runCatching { keyboard?.show() }
-                            true
-                        }
-                        else -> false
-                    }
-                }
-                .padding(end = 18.dp),
-            decorationBox = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isBlank()) {
-                        Text(
-                            text = placeholder,
-                            style = TvosType.hint.copy(fontSize = 17.sp),
-                            color = p.label3,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    inner()
-                }
-            },
-        )
-    }
-}
 
 /** 行内动作（如「清除已保存的密钥」），不占按钮行。 */
 @Composable
