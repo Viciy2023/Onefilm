@@ -63,6 +63,7 @@ import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
 import com.onefilm.android.tv.compose.bridge.AiSubtitleStyle
+import com.onefilm.android.tv.compose.bridge.NetdiskDrive
 import com.onefilm.android.tv.compose.design.tvos.TvosInfoCard
 import com.onefilm.android.tv.compose.design.tvos.TvosLanguageSample
 import com.onefilm.android.tv.compose.design.tvos.TvosOptionGrid
@@ -267,6 +268,13 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         var aiTestResult by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var aiDownloadError by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var aiModelsRevision by remember { androidx.compose.runtime.mutableStateOf(0) }
+        // ---- S4.4 网盘 ----
+        var netdiskDrives by remember {
+            androidx.compose.runtime.mutableStateOf<List<NetdiskDrive>>(emptyList())
+        }
+        var netdiskRevision by remember { androidx.compose.runtime.mutableStateOf(0) }
+        var netdiskEditing by remember { androidx.compose.runtime.mutableStateOf<NetdiskDrive?>(null) }
+        var pendingNetdiskDelete by remember { androidx.compose.runtime.mutableStateOf<NetdiskDrive?>(null) }
         var pendingModelDelete by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         val aiInstalledCodes = remember(aiModelsRevision, aiLanguage) {
             aiModelOptions.filter { option ->
@@ -274,7 +282,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
             }.map { it.code }.toSet()
         }
 
-        val items = remember(
+        val catalogItems = remember(
             categoryIndex, snapshot, languageLabels, dohOptions, wallpaperOptions,
             aiEnabled, aiLanguage, aiLanguages, aiConfig, aiStyle, aiInstalled, aiTesting,
         ) {
@@ -347,6 +355,20 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                 }
             }
         }
+        val netdiskItems = remember(netdiskDrives) {
+            netdiskDrives.map { drive ->
+                TvosSettingItem(
+                    label = drive.name.ifBlank { netdiskTypeLabel(drive.type) },
+                    type = TvosSettingType.Space,
+                    value = netdiskAddressOf(drive),
+                )
+            } + TvosSettingItem(
+                label = "添加网盘",
+                type = TvosSettingType.Space,
+                value = "本地文件夹 / WebDAV / Alist 网页",
+            )
+        }
+        val items = if (categoryIndex == 3) netdiskItems else catalogItems
         val current = items[itemIndex.coerceIn(0, items.lastIndex)]
         val key = "$categoryIndex/$itemIndex"
 
@@ -594,7 +616,15 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         val currentLabel = items[itemIndex.coerceIn(0, items.lastIndex)].label
         val currentAddressType = addressTypeOf(currentLabel)
 
+        // 只在启动和增删后刷新；随分类切换刷新会让右栏重组、进入焦点丢一次。
+        LaunchedEffect(netdiskRevision) {
+            netdiskDrives = runCatching {
+                ComposeDependencies.netdiskDataSource.listDrives()
+            }.getOrDefault(emptyList())
+        }
+
         LaunchedEffect(categoryIndex, itemIndex) {
+            if (categoryIndex == 3) netdiskEditing = null
             if (addressTypeOf(currentLabel) != Int.MIN_VALUE) {
                 refreshAddress(addressTypeOf(currentLabel))
                 if (pushQr == null) {
@@ -641,6 +671,11 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                     "items" -> itemFocus[itemIndex.coerceIn(0, itemFocus.lastIndex)].requestFocus()
                     "detail" -> detailFocus.requestFocus()
                 }
+            }
+            // 右栏可能因为禁用左/中栏而重组一次，首次请求会丢；补一次重试。
+            if (zone == "detail") {
+                delay(120)
+                runCatching { detailFocus.requestFocus() }
             }
         }
 
@@ -690,6 +725,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                     current.type == TvosSettingType.Choice ||
                                     current.type == TvosSettingType.Url ||
                                     current.type == TvosSettingType.Model ||
+                                    current.type == TvosSettingType.Space ||
                                     (current.type == TvosSettingType.Action && current.label == "测试翻译")
                                 ) {
                                     // 先把焦点交给右栏，再切换 zone：先禁用左/中栏会让当前焦点节点失效，
@@ -1052,6 +1088,47 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                     )
                                 }
 
+                                TvosSettingType.Space -> {
+                                    if (categoryIndex == 3) {
+                                        val drive = netdiskDrives.getOrNull(itemIndex)
+                                        val saveEdited: (NetdiskDrive) -> Unit = { edited ->
+                                            runCatching {
+                                                ComposeDependencies.netdiskDataSource.saveDrive(edited)
+                                            }
+                                            netdiskEditing = null
+                                            netdiskRevision++
+                                        }
+                                        when {
+                                            netdiskEditing != null || drive == null -> TvosNetdiskEditor(
+                                                initial = netdiskEditing,
+                                                onSave = saveEdited,
+                                                onCancel = { netdiskEditing = null },
+                                                firstFocus = detailFocus,
+                                            )
+                                            else -> TvosNetdiskDetail(
+                                                drive = drive,
+                                                address = netdiskAddressOf(drive),
+                                                onOpen = {
+                                                    runCatching {
+                                                        ComposeDependencies.openNetdisk?.invoke(drive.id)
+                                                    }
+                                                },
+                                                onEdit = { netdiskEditing = drive },
+                                                onDelete = { pendingNetdiskDelete = drive },
+                                                firstFocus = detailFocus,
+                                            )
+                                        }
+                                    } else {
+                                        Text(current.value, style = TvosType.value, color = p.label2)
+                                        Spacer(Modifier.height(18.dp))
+                                        Text(
+                                            "S4.x 接线：动作 / 信息 / 模型 / 网盘空间",
+                                            style = TvosType.hint,
+                                            color = p.label3,
+                                        )
+                                    }
+                                }
+
                                 TvosSettingType.Action -> {
                                     if (current.label == "测试翻译") {
                                         TvosAiTestSection(
@@ -1156,6 +1233,20 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                     deleteAddressLine(line)
                 },
                 onDismiss = { pendingDelete = null },
+            )
+        }
+        pendingNetdiskDelete?.let { drive ->
+            com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
+                title = "删除空间",
+                message = "删除「${drive.name.ifBlank { netdiskTypeLabel(drive.type) }}」？只移除这个空间，不会删除网盘里的文件。",
+                confirmLabel = "删除",
+                onConfirm = {
+                    pendingNetdiskDelete = null
+                    runCatching { ComposeDependencies.netdiskDataSource.deleteDrive(drive.id) }
+                    netdiskEditing = null
+                    netdiskRevision++
+                },
+                onDismiss = { pendingNetdiskDelete = null },
             )
         }
         pendingModelDelete?.let { code ->

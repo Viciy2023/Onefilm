@@ -126,6 +126,8 @@ private object TvHomeKeyState {
 }
 
 class ComposeMainActivity : ComponentActivity() {
+    /** 从设置页「打开网盘」进来时要展开的空间 id；-1 表示空间列表。 */
+    private var pendingNetdiskDrive: Int = -1
 
     @Volatile
     private var playerRouteActive = false
@@ -136,6 +138,35 @@ class ComposeMainActivity : ComponentActivity() {
         setIntent(intent)
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.tvosAddressReadOnly =
             intent?.getBooleanExtra("tvosAddressRO", false) == true
+        pendingNetdiskDrive = intent?.getIntExtra("netdiskDrive", -1) ?: -1
+        // 调试：种一个本地网盘空间，便于真机验证详情/编辑/删除（S11 前删除）。
+        if (intent?.getBooleanExtra("tvosNetdiskUnseed", false) == true) {
+            runCatching {
+                ComposeDependencies.netdiskDataSource.listDrives()
+                    .filter { it.name == "测试空间" }
+                    .forEach { ComposeDependencies.netdiskDataSource.deleteDrive(it.id) }
+            }
+        }
+        if (intent?.getBooleanExtra("tvosNetdiskSeed", false) == true) {
+            runCatching {
+                ComposeDependencies.netdiskDataSource.saveDrive(
+                    com.onefilm.android.tv.compose.bridge.NetdiskDrive(
+                        id = 0,
+                        name = "测试空间",
+                        type = 0,
+                        configJson = "{\"uri\":\"/storage/emulated/0/Movies\"}",
+                    ),
+                )
+            }
+        }
+        // 设置页「打开网盘」：宿主负责导航到网盘页并直接展开该空间。
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.openNetdisk = { id ->
+            startActivity(
+                android.content.Intent(this, ComposeMainActivity::class.java).apply {
+                    putExtra("netdiskDrive", id ?: -1)
+                },
+            )
+        }
         handleExternalIntent(intent)
     }
 
@@ -243,6 +274,35 @@ class ComposeMainActivity : ComponentActivity() {
         }
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.tvosAddressReadOnly =
             intent?.getBooleanExtra("tvosAddressRO", false) == true
+        pendingNetdiskDrive = intent?.getIntExtra("netdiskDrive", -1) ?: -1
+        // 调试：种一个本地网盘空间，便于真机验证详情/编辑/删除（S11 前删除）。
+        if (intent?.getBooleanExtra("tvosNetdiskUnseed", false) == true) {
+            runCatching {
+                ComposeDependencies.netdiskDataSource.listDrives()
+                    .filter { it.name == "测试空间" }
+                    .forEach { ComposeDependencies.netdiskDataSource.deleteDrive(it.id) }
+            }
+        }
+        if (intent?.getBooleanExtra("tvosNetdiskSeed", false) == true) {
+            runCatching {
+                ComposeDependencies.netdiskDataSource.saveDrive(
+                    com.onefilm.android.tv.compose.bridge.NetdiskDrive(
+                        id = 0,
+                        name = "测试空间",
+                        type = 0,
+                        configJson = "{\"uri\":\"/storage/emulated/0/Movies\"}",
+                    ),
+                )
+            }
+        }
+        // 设置页「打开网盘」：宿主负责导航到网盘页并直接展开该空间。
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.openNetdisk = { id ->
+            startActivity(
+                android.content.Intent(this, ComposeMainActivity::class.java).apply {
+                    putExtra("netdiskDrive", id ?: -1)
+                },
+            )
+        }
         handleExternalIntent(intent)
         // TV/LITE 只会启动本 Activity，方向由清单固定为 sensorLandscape；
         // 手机端走 MobileComposeActivity（清单 portrait），这里不再做设备类型/方向判断。
@@ -339,6 +399,13 @@ class ComposeMainActivity : ComponentActivity() {
                 },
             ) {
                 val navController = rememberNavController()
+        LaunchedEffect(Unit) {
+            if (pendingNetdiskDrive >= 0) {
+                navController.navigate(com.onefilm.android.tv.compose.navigation.Routes.NETDISK) {
+                    launchSingleTop = true
+                }
+            }
+        }
                 val pendingSearch = pendingSearchQuery.value
                 LaunchedEffect(pendingSearch) {
                     if (!pendingSearch.isNullOrBlank()) {
@@ -983,6 +1050,7 @@ class ComposeMainActivity : ComponentActivity() {
                         netdiskContent = {
                             com.onefilm.android.tv.compose.feature.netdisk.NetdiskScreen(
                                 dataSource = ComposeDependencies.netdiskDataSource,
+                                initialDriveId = pendingNetdiskDrive.takeIf { it >= 0 },
                             ) { playback, entry ->
                                 val name = entry.name.ifBlank { getString(R.string.netdisk_video_name) }
                                 PlaybackSession.setQueue(

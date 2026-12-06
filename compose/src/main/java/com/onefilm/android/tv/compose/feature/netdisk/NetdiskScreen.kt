@@ -80,10 +80,14 @@ private val NetdiskRowHeight = 32.dp
 @Composable
 fun NetdiskScreen(
     dataSource: NetdiskDataSource,
+    /** 从设置「打开」进入时直接展开该空间。 */
+    initialDriveId: Int? = null,
     onPlay: (NetdiskPlayback, NetdiskEntry) -> Unit,
 ) {
     var drives by remember { mutableStateOf(dataSource.listDrives()) }
-    var currentDrive by remember { mutableStateOf<NetdiskDrive?>(null) }
+    var currentDrive by remember {
+        mutableStateOf(initialDriveId?.let { id -> drives.firstOrNull { it.id == id } })
+    }
     var currentPath by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf<List<NetdiskEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
