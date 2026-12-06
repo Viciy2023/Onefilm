@@ -3,10 +3,13 @@ package com.onefilm.android.tv.compose.feature.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -26,6 +29,7 @@ import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import com.onefilm.android.tv.compose.design.tvos.TvosAiSubtitlePreview
 import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
+import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
 import com.onefilm.android.tv.compose.design.tvos.TvosType
 
 /** AI 字幕设置项的可选值（与 SettingsScreen 的旧实现保持一致）。 */
@@ -50,13 +54,12 @@ internal fun tvosAiPositionLabel(dp: Int): String = if (dp > 0) "+$dp" else dp.t
 fun TvosAiModelLibrary(
     options: List<TvosAiModelOption>,
     currentCode: String,
-    installed: Boolean,
-    downloading: Boolean,
+    installedCodes: Set<String>,
+    downloadingCode: String?,
     progressPct: Int,
-    installedBytesLabel: String,
     error: String?,
-    onDownload: () -> Unit,
-    onDelete: () -> Unit,
+    onDownload: (String) -> Unit,
+    onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
     actionModifier: Modifier = Modifier,
 ) {
@@ -70,12 +73,14 @@ fun TvosAiModelLibrary(
         ) {
             options.forEachIndexed { index, model ->
                 val isCurrent = model.code == currentCode
+                val installed = model.code in installedCodes
+                val isDownloading = model.code == downloadingCode
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 11.dp),
+                        .padding(start = 18.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
                         text = model.label,
@@ -86,28 +91,76 @@ fun TvosAiModelLibrary(
                     )
                     Text(
                         text = model.sizeLabel.ifBlank { "—" },
-                        style = TvosType.hint.copy(fontSize = 16.sp),
+                        style = TvosType.hint.copy(fontSize = 15.sp),
                         color = p.label2,
                     )
                     if (isCurrent) {
                         Text(
-                            text = if (installed) "已安装" else "未安装",
-                            style = TvosType.hint.copy(fontSize = 15.sp),
-                            color = if (installed) p.green else p.label3,
-                            modifier = Modifier
-                                .border(1.dp, if (installed) p.green else p.label3, RoundedCornerShape(9.dp))
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                        Text(
                             text = "当前",
-                            style = TvosType.hint.copy(fontSize = 15.sp),
+                            style = TvosType.hint.copy(fontSize = 14.sp),
                             color = p.label2,
+                            modifier = Modifier
+                                .border(1.dp, p.label3, RoundedCornerShape(9.dp))
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
                         )
-                    } else {
+                    }
+                    Text(
+                        text = when {
+                            isDownloading -> "$progressPct%"
+                            installed -> "已安装"
+                            else -> "未安装"
+                        },
+                        style = TvosType.hint.copy(fontSize = 14.sp),
+                        color = when {
+                            isDownloading -> p.label
+                            installed -> p.green
+                            else -> p.label3
+                        },
+                        modifier = Modifier.widthIn(min = 44.dp),
+                    )
+                    // 每行一个独立按钮：未安装 → 下载；已安装 → 删除；下载中 → 进度。
+                    TvosFocusable(
+                        enabled = !isDownloading,
+                        shape = RoundedCornerShape(9.dp),
+                        baseColor = if (installed) Color.Transparent else p.card,
+                        onClick = {
+                            if (isDownloading) return@TvosFocusable
+                            if (installed) onDelete(model.code) else onDownload(model.code)
+                        },
+                        modifier = if (index == 0) actionModifier else Modifier,
+                    ) { focused ->
                         Text(
-                            text = "—",
+                            text = when {
+                                isDownloading -> "$progressPct%"
+                                installed -> "删除"
+                                else -> "下载"
+                            },
                             style = TvosType.hint.copy(fontSize = 15.sp),
-                            color = p.label3,
+                            color = when {
+                                isDownloading -> p.label2
+                                installed -> Color(0xFFFF453A)
+                                // 聚焦时底色反白，文字必须用反色，否则下载按钮会白字白底看不见。
+                                focused -> p.focusFg
+                                else -> p.label
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+                if (isDownloading) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 2.dp)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(p.track),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth((progressPct.coerceIn(0, 100) / 100f))
+                                .fillMaxHeight()
+                                .background(p.focus),
                         )
                     }
                 }
@@ -122,46 +175,92 @@ fun TvosAiModelLibrary(
                 }
             }
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = when {
-                    downloading -> "下载中 $progressPct%"
-                    installed -> "当前语种已安装 · $installedBytesLabel"
-                    else -> "当前语种未安装"
-                },
-                style = TvosType.hint.copy(fontSize = 16.sp),
-                color = p.label2,
-                modifier = Modifier.weight(1f),
-            )
-            TvosActionButton(
-                modifier = actionModifier,
-                text = when {
-                    downloading -> "$progressPct%"
-                    installed -> "删除模型"
-                    else -> "下载模型"
-                },
-                onClick = { if (installed) onDelete() else onDownload() },
-                enabled = !downloading,
-                style = if (installed) TvosButtonStyle.Secondary else TvosButtonStyle.Primary,
-            )
-        }
         error?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = TvosType.hint.copy(fontSize = 15.sp), color = Color(0xFFFF453A))
         }
         Text(
-            text = "识别语言决定下载哪一个模型；换语言后需要重新安装对应模型。",
+            text = "每行独立下载/删除；「当前」是正在使用的识别语言模型。下载进度显示在该行。",
             style = TvosType.hint.copy(fontSize = 14.sp),
             color = p.label3,
         )
     }
 }
 
-/** 测试翻译：按钮 + 结果（成功含译文与耗时）。 */
+private data class AiProviderInfo(
+    val name: String,
+    val badge: String,
+    val color: Color,
+    val note: String,
+)
+
+/**
+ * 翻译服务供应商预览：品牌色卡 + 名称 + 端点说明。
+ *
+ * 仓库里没有各家的官方 LOGO 素材，这里用品牌色 + 缩写徽章，避免伪造商标；
+ * 拿到 LOGO 后只需替换徽章内容。
+ */
+@Composable
+fun TvosAiProviderPreview(provider: Int, modifier: Modifier = Modifier) {
+    val p = LocalTvosPalette.current
+    val info = when (provider) {
+        1 -> AiProviderInfo(
+            "MTranServer", "MT", Color(0xFF1E6FFF),
+            "自建/局域网翻译服务，地址在「网络接口」里配置",
+        )
+        2 -> AiProviderInfo(
+            "大模型", "AI", Color(0xFF6B4DFF),
+            "OpenAI 兼容接口，需要地址、密钥与模型名",
+        )
+        3 -> AiProviderInfo(
+            "腾讯翻译", "腾", Color(0xFF0052D9),
+            "需要腾讯云翻译服务的密钥",
+        )
+        4 -> AiProviderInfo(
+            "Bing 翻译", "Bing", Color(0xFF0F6CBD),
+            "需要 Azure 翻译订阅密钥",
+        )
+        else -> AiProviderInfo(
+            "有道翻译", "道", Color(0xFFE01F22),
+            "公共端点，无需密钥；适合快速验证",
+        )
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 720.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(p.sel)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(info.color),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                info.badge,
+                style = TvosType.value.copy(fontSize = 22.sp),
+                color = Color.White,
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(info.name, style = TvosType.value.copy(fontSize = 22.sp))
+            Text(info.note, style = TvosType.hint.copy(fontSize = 15.sp), color = p.label2)
+        }
+        Text(
+            "当前",
+            style = TvosType.hint.copy(fontSize = 14.sp),
+            color = p.label2,
+            modifier = Modifier
+                .border(1.dp, p.label3, RoundedCornerShape(9.dp))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}
 @Composable
 fun TvosAiTestSection(
     testing: Boolean,

@@ -31,9 +31,11 @@ class AppAiModelBridge(private val context: Context) : AiModelBridge {
 
     private val downloadingState = mutableStateOf(false)
     private val progressState = mutableStateOf(0)
+    private val downloadingCodeState = mutableStateOf<String?>(null)
 
     override val downloading: State<Boolean> get() = downloadingState
     override val progressPct: State<Int> get() = progressState
+    override val downloadingCode: State<String?> get() = downloadingCodeState
 
     override val dataset: String
         get() = AiSubtitleEngine.dataset()
@@ -51,24 +53,56 @@ class AppAiModelBridge(private val context: Context) : AiModelBridge {
         runCatching { AiSubtitleEngine.modelDir(context).listFiles()?.sumOf { it.length() } ?: 0L }
             .getOrDefault(0L)
 
+    /** 旧入口：下载当前语种模型。 */
     override fun download(
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+        onDone: (ok: Boolean, message: String?) -> Unit,
+    ): AutoCloseable {
+        val catalog = runCatching { AiSubtitleEngine.selectedModel() }.getOrNull()
+        val code = catalog?.code.orEmpty()
+        val offline = runCatching { AiSubtitleEngine.selectedModel().kind.isOffline() }.getOrDefault(false)
+        return downloadModel(code, dataset, AiSubtitleEngine.modelDir(context), offline, onProgress, onDone)
+    }
+
+    /** 按模型 code 下载（不影响当前识别语种）。 */
+    override fun download(
+        code: String,
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+        onDone: (ok: Boolean, message: String?) -> Unit,
+    ): AutoCloseable {
+        val catalog = com.onefilm.android.tv.aisubtitle.AsrCatalog.fromCode(code) ?: return AutoCloseable {}
+        val base = AiSubtitleEngine.modelDir(context).parentFile
+        return downloadModel(
+            code = code,
+            dataset = catalog.dataset,
+            dir = File(base, catalog.dataset),
+            offline = catalog.kind.isOffline(),
+            onProgress = onProgress,
+            onDone = onDone,
+        )
+    }
+
+    private fun downloadModel(
+        code: String,
+        dataset: String,
+        dir: File,
+        offline: Boolean,
         onProgress: (downloaded: Long, total: Long) -> Unit,
         onDone: (ok: Boolean, message: String?) -> Unit,
     ): AutoCloseable {
         val cancelled = AtomicBoolean(false)
         if (downloadingState.value) return AutoCloseable { cancelled.set(true) }
         downloadingState.value = true
+        downloadingCodeState.value = code
         progressState.value = 0
         Thread {
             try {
                 val model = fetchEntry(dataset) ?: throw IllegalStateException("清单中没有该语种")
-                label = model.optString("label", label)
                 totalBytes = model.optLong("totalBytes", 0L)
                 val files = model.getJSONArray("files")
-                val dir = AiSubtitleEngine.modelDir(context)
                 if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("无法创建模型目录")
                 // 离线语种（粤语/日语）需要 silero-vad 切段模型（共用目录，只装一次）
-                if (AiSubtitleEngine.selectedModel().kind.isOffline()) installVadIfNeeded()
+                if (offline) installVadIfNeeded()
                 var done = 0L
                 for (i in 0 until files.length()) {
                     if (cancelled.get()) {
@@ -115,10 +149,12 @@ class AppAiModelBridge(private val context: Context) : AiModelBridge {
                     mainHandler.post { onProgress(done, totalBytes) }
                 }
                 downloadingState.value = false
+                downloadingCodeState.value = null
                 progressState.value = 100
                 mainHandler.post { onDone(true, null) }
             } catch (t: Throwable) {
                 downloadingState.value = false
+                downloadingCodeState.value = null
                 mainHandler.post { onDone(false, t.message ?: "下载失败") }
             }
         }.apply { isDaemon = true }.start()
@@ -158,6 +194,26 @@ class AppAiModelBridge(private val context: Context) : AiModelBridge {
 
     override fun delete() {
         runCatching { AiSubtitleEngine.modelDir(context).deleteRecursively() }
+    }
+
+    override fun isInstalled(code: String): Boolean = runCatching {
+        val catalog = com.onefilm.android.tv.aisubtitle.AsrCatalog.fromCode(code) ?: return@runCatching false
+        val base = AiSubtitleEngine.modelDir(context).parentFile
+        catalog.isInstalled(File(base, catalog.dataset))
+    }.getOrDefault(false)
+
+    override fun installedBytes(code: String): Long = runCatching {
+        val catalog = com.onefilm.android.tv.aisubtitle.AsrCatalog.fromCode(code) ?: return@runCatching 0L
+        val base = AiSubtitleEngine.modelDir(context).parentFile
+        File(base, catalog.dataset).listFiles()?.sumOf { it.length() } ?: 0L
+    }.getOrDefault(0L)
+
+    override fun delete(code: String) {
+        runCatching {
+            val catalog = com.onefilm.android.tv.aisubtitle.AsrCatalog.fromCode(code) ?: return@runCatching
+            val base = AiSubtitleEngine.modelDir(context).parentFile
+            File(base, catalog.dataset).deleteRecursively()
+        }
     }
 
     private fun fetchEntry(dataset: String): JSONObject? {

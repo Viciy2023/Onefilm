@@ -266,6 +266,12 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         var aiTesting by remember { androidx.compose.runtime.mutableStateOf(false) }
         var aiTestResult by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var aiDownloadError by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var aiModelsRevision by remember { androidx.compose.runtime.mutableStateOf(0) }
+        val aiInstalledCodes = remember(aiModelsRevision, aiLanguage) {
+            aiModelOptions.filter { option ->
+                runCatching { aiModelBridge?.isInstalled(option.code) == true }.getOrDefault(false)
+            }.map { it.code }.toSet()
+        }
 
         val items = remember(
             categoryIndex, snapshot, languageLabels, dohOptions, wallpaperOptions,
@@ -996,6 +1002,12 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                                 ),
                                             )
                                         }
+                                        "翻译服务" -> {
+                                            Spacer(Modifier.height(20.dp))
+                                            TvosAiProviderPreview(
+                                                provider = current.options.indexOf(selectedValue).coerceAtLeast(0),
+                                            )
+                                        }
                                         "字幕样式", "字幕位置", "字幕颜色", "字幕大小",
                                         "描边样式", "字幕加粗", "字幕字体" -> {
                                             // 样式类共用一个实时预览：改哪一项都能立刻看到字幕变化。
@@ -1009,26 +1021,27 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                     TvosAiModelLibrary(
                                         options = aiModelOptions,
                                         currentCode = aiLanguage,
-                                        installed = aiInstalled,
-                                        downloading = aiModelBridge?.downloading?.value ?: false,
+                                        installedCodes = aiInstalledCodes,
+                                        downloadingCode = aiModelBridge?.downloadingCode?.value,
                                         progressPct = aiModelBridge?.progressPct?.value ?: 0,
-                                        installedBytesLabel = "%.1f MB".format(
-                                            (aiModelBridge?.installedBytes() ?: 0L) / 1048576.0,
-                                        ),
                                         error = aiDownloadError,
-                                        onDownload = {
+                                        onDownload = { code ->
                                             aiDownloadError = null
                                             aiModelBridge?.download(
+                                                code,
                                                 onProgress = { _, _ -> },
                                                 onDone = { ok, message ->
-                                                    aiInstalled = ok
+                                                    aiModelsRevision++
+                                                    aiInstalled = aiModelBridge?.isInstalled(aiLanguage) == true
                                                     aiDownloadError = message
+                                                    if (!ok && message == null) aiDownloadError = "下载失败"
                                                 },
                                             )
                                         },
-                                        onDelete = {
-                                            runCatching { aiModelBridge?.delete() }
-                                            aiInstalled = false
+                                        onDelete = { code ->
+                                            runCatching { aiModelBridge?.delete(code) }
+                                            aiModelsRevision++
+                                            aiInstalled = aiModelBridge?.isInstalled(aiLanguage) == true
                                         },
                                         actionModifier = Modifier.focusRequester(detailFocus),
                                     )
