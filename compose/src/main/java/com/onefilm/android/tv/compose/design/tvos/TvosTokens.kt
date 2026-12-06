@@ -84,6 +84,9 @@ val TvosLightPalette = TvosPalette(
 
 val LocalTvosPalette = staticCompositionLocalOf { TvosDarkPalette }
 
+/** 当前是否为深色外观；弹层是独立窗口，需要用它重新提供主题。 */
+val LocalTvosIsDark = staticCompositionLocalOf { true }
+
 @Composable
 fun TvosTheme(
     darkTheme: Boolean = true,
@@ -96,6 +99,7 @@ fun TvosTheme(
     val scale = (configuration.screenWidthDp / 1920f).coerceIn(0.35f, 1.5f)
     CompositionLocalProvider(
         LocalTvosPalette provides if (darkTheme) TvosDarkPalette else TvosLightPalette,
+        LocalTvosIsDark provides darkTheme,
         androidx.compose.ui.platform.LocalDensity provides
             androidx.compose.ui.unit.Density(base.density * scale, base.fontScale),
         content = content,

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.onefilm.android.tv.compose.bridge.NetdiskDrive
+import com.onefilm.android.tv.compose.design.tvos.LocalTvosIsDark
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
@@ -321,13 +322,31 @@ fun TvosFolderPicker(
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
 ) {
+    // TV 上除了内部存储，还可能有 /storage/<卷>（U 盘/移动硬盘）；枚举可读根目录，避免只看到手机路径。
+    val roots = remember {
+        buildList {
+            runCatching { android.os.Environment.getExternalStorageDirectory() }
+                .getOrNull()
+                ?.takeIf { it.isDirectory }
+                ?.let { add(it) }
+            runCatching { java.io.File("/storage").listFiles() }
+                .getOrNull()
+                ?.filter {
+                    it.isDirectory && it.canRead() &&
+                        !it.name.equals("emulated", true) &&
+                        !it.name.equals("self", true)
+                }
+                ?.sortedBy { it.name.lowercase() }
+                ?.forEach { add(it) }
+        }.distinctBy { it.absolutePath }
+    }
     val startDir = remember(initial) {
         val raw = initial.removePrefix("file://")
         val candidate = if (raw.startsWith("/")) java.io.File(raw) else null
-        if (candidate != null && candidate.isDirectory) {
-            candidate
-        } else {
-            android.os.Environment.getExternalStorageDirectory() ?: java.io.File("/storage")
+        when {
+            candidate != null && candidate.isDirectory -> candidate
+            roots.isNotEmpty() -> roots.first()
+            else -> java.io.File("/storage")
         }
     }
     var dir by remember { mutableStateOf(startDir) }
@@ -345,33 +364,54 @@ fun TvosFolderPicker(
         runCatching { firstFocus.requestFocus() }
     }
 
+    // 弹层是独立窗口：用当前主题重新提供 palette，简约/暗黑都能正确显示。
+    val isDark = LocalTvosIsDark.current
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        TvosTheme(darkTheme = true) {
+        TvosTheme(darkTheme = isDark) {
             val p = LocalTvosPalette.current
             val shape = RoundedCornerShape(16.dp)
             Column(
                 modifier = Modifier
                     .width(720.dp)
                     .clip(shape)
-                    .background(Color(0xFF1C1C1E), shape)
-                    .border(1.dp, Color(0x14FFFFFF), shape)
+                    .background(p.card, shape)
+                    .border(1.dp, p.ring, shape)
                     .padding(horizontal = 24.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
                     text = "选择目录",
                     style = TvosType.value.copy(fontSize = 27.sp),
-                    color = Color.White,
+                    color = p.label,
                 )
                 Text(
                     text = middleEllipsis(dir.path, 64),
                     style = TvosType.hint.copy(fontSize = 17.sp),
-                    color = Color(0xFF98989D),
+                    color = p.label2,
                     maxLines = 1,
                 )
+                if (roots.size > 1) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        roots.forEach { root ->
+                            val selected = dir.absolutePath.startsWith(root.absolutePath)
+                            TvosFocusable(
+                                selected = selected,
+                                shape = RoundedCornerShape(9.dp),
+                                selectedColor = p.sel,
+                                onClick = { dir = root },
+                            ) {
+                                Text(
+                                    text = if (root.name == "0") "内部存储" else root.name,
+                                    style = TvosType.hint.copy(fontSize = 15.sp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(2.dp))
 
                 Column(
@@ -385,7 +425,7 @@ fun TvosFolderPicker(
                         Text(
                             text = "此文件夹为空",
                             style = TvosType.hint.copy(fontSize = 18.sp),
-                            color = Color(0xFF8E8E93),
+                            color = p.label3,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
                         )
                     } else {
@@ -397,6 +437,7 @@ fun TvosFolderPicker(
                                     dir = child
                                 },
                             ) { focused ->
+                                val rowColor = androidx.compose.material3.LocalContentColor.current
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -408,13 +449,13 @@ fun TvosFolderPicker(
                                     androidx.compose.material3.Icon(
                                         androidx.compose.material.icons.Icons.Outlined.Folder,
                                         contentDescription = null,
-                                        tint = if (focused) Color.Black else Color(0xFF98989D),
+                                        tint = rowColor,
                                         modifier = Modifier.size(22.dp),
                                     )
                                     Text(
                                         text = child.name,
                                         style = TvosType.value.copy(fontSize = 20.sp),
-                                        color = if (focused) Color.Black else Color.White,
+                                        color = rowColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )

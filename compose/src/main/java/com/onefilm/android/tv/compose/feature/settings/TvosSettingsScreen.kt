@@ -220,16 +220,27 @@ private fun addressTypeOf(label: String): Int = when (label) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun TvosSettingsScreen(initialCategory: Int = 0) {
-    TvosTheme(darkTheme = true) {
+    var themeMode by remember { androidx.compose.runtime.mutableIntStateOf(com.onefilm.android.tv.compose.design.ThemeController.mode) }
+    val effectiveDark = when (themeMode) {
+        0 -> false
+        1 -> true
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
+    TvosTheme(darkTheme = effectiveDark) {
         val p = LocalTvosPalette.current
         val hostContext = androidx.compose.ui.platform.LocalContext.current
-        var categoryIndex by remember { mutableIntStateOf(initialCategory.coerceIn(0, CATALOG.lastIndex)) }
-        var itemIndex by remember { mutableIntStateOf(0) }
+        // 语言切换会 recreate：用 rememberSaveable 保留当前分类/条目与区域，重建后回到原位置。
+        var categoryIndex by androidx.compose.runtime.saveable.rememberSaveable {
+            mutableIntStateOf(initialCategory.coerceIn(0, CATALOG.lastIndex))
+        }
+        var itemIndex by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
         val values = remember { mutableStateMapOf<String, String>() }
         val toggles = remember { mutableStateMapOf<String, Boolean>() }
         // 中栏值即时同步：设计 §3 要求「选项/开关 OK 后状态同步到中栏的值」，不等重启重读快照。
         val rowOverrides = remember { mutableStateMapOf<Int, String>() }
-        var zone by remember { androidx.compose.runtime.mutableStateOf("cats") }
+        var zone by androidx.compose.runtime.saveable.rememberSaveable {
+            androidx.compose.runtime.mutableStateOf("cats")
+        }
         // 焦点真正进入右栏后才禁用左/中栏：禁用时若焦点还在列表行，会被导航列抢回（网盘分支复现）。
         val navFocus = remember { List(CATALOG.size) { FocusRequester() } }
         val itemFocus = remember { List(20) { FocusRequester() } }
@@ -431,11 +442,14 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                 when (label) {
                     "启动页" -> ds.setStartupTarget(optionIndex)
                     "界面语言" -> languageTags.getOrNull(optionIndex)?.let {
+                        // 重建前把区域设为中栏，重建后焦点回到「界面语言」这一行。
+                        zone = "items"
                         com.onefilm.android.tv.compose.bridge.LanguageBridge.apply(it)
                     }
                     "外观主题" -> {
                         ds.setThemeMode(optionIndex)
                         com.onefilm.android.tv.compose.design.ThemeController.apply(optionIndex)
+                        themeMode = optionIndex
                     }
                     "海报样式" -> ds.setPosterStyle(optionIndex)
                     "壁纸切换" -> ds.setWallpaper(
