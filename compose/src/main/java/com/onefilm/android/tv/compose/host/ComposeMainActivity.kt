@@ -132,6 +132,8 @@ class ComposeMainActivity : ComponentActivity() {
     @Volatile
     private var playerRouteActive = false
     private val pendingSearchQuery = mutableStateOf<String?>(null)
+    /** 「打开网盘」请求（Compose 状态）：onNewIntent 收到后要能触发重组并导航。 */
+    private val netdiskRequest = mutableStateOf<Int?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -139,6 +141,7 @@ class ComposeMainActivity : ComponentActivity() {
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.tvosAddressReadOnly =
             intent?.getBooleanExtra("tvosAddressRO", false) == true
         pendingNetdiskDrive = intent?.getIntExtra("netdiskDrive", -1) ?: -1
+        netdiskRequest.value = pendingNetdiskDrive.takeIf { it >= 0 }
         // 调试：种一个本地网盘空间，便于真机验证详情/编辑/删除（S11 前删除）。
         if (intent?.getBooleanExtra("tvosNetdiskUnseed", false) == true) {
             runCatching {
@@ -154,7 +157,7 @@ class ComposeMainActivity : ComponentActivity() {
                         id = 0,
                         name = "测试空间",
                         type = 0,
-                        configJson = "{\"uri\":\"/storage/emulated/0/Movies\"}",
+                        configJson = "{\"uri\":\"file:///storage/emulated/0\"}",
                     ),
                 )
             }
@@ -275,6 +278,7 @@ class ComposeMainActivity : ComponentActivity() {
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.tvosAddressReadOnly =
             intent?.getBooleanExtra("tvosAddressRO", false) == true
         pendingNetdiskDrive = intent?.getIntExtra("netdiskDrive", -1) ?: -1
+        netdiskRequest.value = pendingNetdiskDrive.takeIf { it >= 0 }
         // 调试：种一个本地网盘空间，便于真机验证详情/编辑/删除（S11 前删除）。
         if (intent?.getBooleanExtra("tvosNetdiskUnseed", false) == true) {
             runCatching {
@@ -290,7 +294,7 @@ class ComposeMainActivity : ComponentActivity() {
                         id = 0,
                         name = "测试空间",
                         type = 0,
-                        configJson = "{\"uri\":\"/storage/emulated/0/Movies\"}",
+                        configJson = "{\"uri\":\"file:///storage/emulated/0\"}",
                     ),
                 )
             }
@@ -335,13 +339,14 @@ class ComposeMainActivity : ComponentActivity() {
 
         setContent {
             // S2 组件验证入口：仅显式 extra 触发；next 分支调试用，S11 发版前删除。
+            val netdiskTarget = netdiskRequest.value
             val showTvosGallery = intent?.getBooleanExtra("tvosGallery", false) == true
             if (showTvosGallery) {
                 com.onefilm.android.tv.compose.design.tvos.TvosGalleryScreen()
                 return@setContent
             }
             // S4 设置面板骨架：--ez tvosSettings true
-            if (intent?.getBooleanExtra("tvosSettings", false) == true) {
+            if (intent?.getBooleanExtra("tvosSettings", false) == true && netdiskTarget == null) {
                 com.onefilm.android.tv.compose.feature.settings.TvosSettingsScreen()
                 return@setContent
             }
@@ -399,8 +404,8 @@ class ComposeMainActivity : ComponentActivity() {
                 },
             ) {
                 val navController = rememberNavController()
-        LaunchedEffect(Unit) {
-            if (pendingNetdiskDrive >= 0) {
+        LaunchedEffect(netdiskTarget) {
+            if (netdiskTarget != null) {
                 navController.navigate(com.onefilm.android.tv.compose.navigation.Routes.NETDISK) {
                     launchSingleTop = true
                 }
@@ -1050,7 +1055,7 @@ class ComposeMainActivity : ComponentActivity() {
                         netdiskContent = {
                             com.onefilm.android.tv.compose.feature.netdisk.NetdiskScreen(
                                 dataSource = ComposeDependencies.netdiskDataSource,
-                                initialDriveId = pendingNetdiskDrive.takeIf { it >= 0 },
+                                initialDriveId = netdiskTarget,
                             ) { playback, entry ->
                                 val name = entry.name.ifBlank { getString(R.string.netdisk_video_name) }
                                 PlaybackSession.setQueue(

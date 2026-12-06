@@ -601,7 +601,7 @@ private fun DriveDialog(
 }
 
 @Composable
-private fun LocalFolderPicker(
+internal fun LocalFolderPicker(
     initial: String,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,

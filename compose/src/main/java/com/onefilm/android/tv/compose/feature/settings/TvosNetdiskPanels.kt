@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -152,6 +153,7 @@ fun TvosNetdiskEditor(
     var token by remember(initial?.id) { mutableStateOf("") }
     var localPath by remember(initial?.id) { mutableStateOf("") }
     var error by remember(initial?.id) { mutableStateOf<String?>(null) }
+    var showPicker by remember(initial?.id) { mutableStateOf(false) }
 
     LaunchedEffect(initial?.id) {
         if (initial != null) {
@@ -184,12 +186,23 @@ fun TvosNetdiskEditor(
             modifier = Modifier.focusRequester(firstFocus),
         )
         when (type) {
-            0 -> TvosField(
-                label = "目录",
-                value = localPath,
-                onValueChange = { localPath = it },
-                placeholder = "/storage/emulated/0/Movies",
-            )
+            0 -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = localPath.ifBlank { "尚未选择目录" },
+                        style = TvosType.hint.copy(fontSize = 17.sp),
+                        color = if (localPath.isBlank()) p.label3 else p.label,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    TvosActionButton(text = "选择目录", onClick = { showPicker = true })
+                }
+            }
             1 -> {
                 TvosField(
                     label = "地址",
@@ -234,7 +247,12 @@ fun TvosNetdiskEditor(
                         else -> {
                             val json = JSONObject().apply {
                                 when (type) {
-                                    0 -> put("uri", localPath.trim())
+                                    0 -> put(
+                                        "uri",
+                                        localPath.trim().let {
+                                            if (it.startsWith("file://")) it else "file://$it"
+                                        },
+                                    )
                                     1 -> {
                                         put("url", url.trim().trimEnd('/') + "/")
                                         put("initPath", initPath.trim().trim('/'))
@@ -263,9 +281,22 @@ fun TvosNetdiskEditor(
             )
         }
         Text(
-            text = "本地文件夹需要完整路径；WebDAV 需含端口与路径。",
+            text = "WebDAV 需含端口与路径；本地文件夹用「选择目录」挑选。",
             style = TvosType.hint.copy(fontSize = 14.sp),
             color = p.label3,
+        )
+    }
+    if (showPicker) {
+        com.onefilm.android.tv.compose.feature.netdisk.LocalFolderPicker(
+            initial = localPath.removePrefix("file://"),
+            onDismiss = { showPicker = false },
+            onPick = { picked ->
+                localPath = picked.removePrefix("file://")
+                if (name.isBlank()) {
+                    name = picked.trimEnd('/').substringAfterLast('/')
+                }
+                showPicker = false
+            },
         )
     }
 }

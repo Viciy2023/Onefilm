@@ -222,6 +222,7 @@ private fun addressTypeOf(label: String): Int = when (label) {
 fun TvosSettingsScreen(initialCategory: Int = 0) {
     TvosTheme(darkTheme = true) {
         val p = LocalTvosPalette.current
+        val hostContext = androidx.compose.ui.platform.LocalContext.current
         var categoryIndex by remember { mutableIntStateOf(initialCategory.coerceIn(0, CATALOG.lastIndex)) }
         var itemIndex by remember { mutableIntStateOf(0) }
         val values = remember { mutableStateMapOf<String, String>() }
@@ -229,6 +230,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         // 中栏值即时同步：设计 §3 要求「选项/开关 OK 后状态同步到中栏的值」，不等重启重读快照。
         val rowOverrides = remember { mutableStateMapOf<Int, String>() }
         var zone by remember { androidx.compose.runtime.mutableStateOf("cats") }
+        // 焦点真正进入右栏后才禁用左/中栏：禁用时若焦点还在列表行，会被导航列抢回（网盘分支复现）。
         val navFocus = remember { List(CATALOG.size) { FocusRequester() } }
         val itemFocus = remember { List(20) { FocusRequester() } }
         val detailFocus = remember { FocusRequester() }
@@ -658,12 +660,15 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         androidx.activity.compose.BackHandler(enabled = zone != "cats") {
             if (imeVisible) {
                 runCatching { keyboardCtl?.hide() }
+            } else if (zone == "detail") {
+                zone = "items"
             } else {
-                zone = if (zone == "detail") "items" else "cats"
+                zone = "cats"
             }
         }
 
         LaunchedEffect(zone, categoryIndex, itemIndex) {
+            android.util.Log.d("TvosFocus", "effect start zone=$zone")
             delay(30)
             runCatching {
                 when (zone) {
@@ -674,7 +679,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
             }
             // 右栏可能因为禁用左/中栏而重组一次，首次请求会丢；补一次重试。
             if (zone == "detail") {
+                android.util.Log.d("TvosFocus", "effect requested, zone=$zone")
                 delay(120)
+                android.util.Log.d("TvosFocus", "effect retry, zone=$zone")
                 runCatching { detailFocus.requestFocus() }
             }
         }
@@ -719,6 +726,10 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 true
                             }
                             Key.DirectionRight -> {
+                                android.util.Log.d(
+                                    "TvosFocus",
+                                    "right zone=$zone label=${current.label} type=${current.type}",
+                                )
                                 // 显式把焦点交给右栏第一个控件：默认焦点搜索在分段控件上找不到目标。
                                 if (
                                     current.type == TvosSettingType.Switch ||
@@ -731,6 +742,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                     // 先把焦点交给右栏，再切换 zone：先禁用左/中栏会让当前焦点节点失效，
                                     // 焦点会回落到左栏，导致右键看起来没生效。
                                     runCatching { detailFocus.requestFocus() }
+                                    android.util.Log.d("TvosFocus", "detail requested for ${current.label}")
                                     zone = "detail"
                                     true
                                 } else {
@@ -755,15 +767,13 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                 Column(
                     modifier = Modifier
                         .width(300.dp)
-                        .fillMaxHeight()
-                        .onFocusChanged { if (it.hasFocus) zone = "cats" },
+                        .fillMaxHeight(),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     CATALOG.forEachIndexed { index, cat ->
                         val selected = index == categoryIndex
                         TvosFocusable(
                             modifier = Modifier.focusRequester(navFocus[index]),
-                            focusable = zone != "detail",
                             selected = selected,
                             shape = RoundedCornerShape(13.dp),
                             selectedColor = p.sel,
@@ -797,7 +807,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                             modifier = Modifier
                                 .width(560.dp)
                                 .fillMaxHeight()
-                                .onFocusChanged { if (it.hasFocus) zone = "items" }
                                 .background(p.sidebar)
                                 .verticalScroll(rememberScrollState())
                                 .padding(vertical = 8.dp),
@@ -806,7 +815,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 val selected = index == itemIndex
                                 TvosFocusable(
                                     modifier = Modifier.focusRequester(itemFocus[index]),
-                                    focusable = zone != "detail",
                                     selected = selected,
                                     shape = RoundedCornerShape(12.dp),
                                     selectedColor = p.sel,
@@ -845,7 +853,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .onFocusChanged { if (it.hasFocus) zone = "detail" }
                                 .verticalScroll(rememberScrollState())
                                 .padding(horizontal = 36.dp, vertical = 30.dp),
                         ) {
@@ -1109,8 +1116,25 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                                 drive = drive,
                                                 address = netdiskAddressOf(drive),
                                                 onOpen = {
+                                                    android.util.Log.d(
+                                                        "TvosFocus",
+                                                        "open click id=${drive.id} hook=${ComposeDependencies.openNetdisk != null}",
+                                                    )
                                                     runCatching {
-                                                        ComposeDependencies.openNetdisk?.invoke(drive.id)
+                                                        val hook = ComposeDependencies.openNetdisk
+                                                        if (hook != null) {
+                                                            hook(drive.id)
+                                                        } else {
+                                                            // 调试设置页没有挂宿主导航时，自己带参数启动网盘页。
+                                                            hostContext.startActivity(
+                                                                android.content.Intent(
+                                                                    hostContext,
+                                                                    com.onefilm.android.tv.compose.host.ComposeMainActivity::class.java,
+                                                                )
+                                                                    .putExtra("netdiskDrive", drive.id)
+                                                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                            )
+                                                        }
                                                     }
                                                 },
                                                 onEdit = { netdiskEditing = drive },
