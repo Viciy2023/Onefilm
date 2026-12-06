@@ -45,6 +45,7 @@ import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
 import com.onefilm.android.tv.compose.design.tvos.TvosSegmentedControl
 import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import com.onefilm.android.tv.compose.design.tvos.TvosType
+import com.onefilm.android.tv.compose.design.tvos.tvosText
 import org.json.JSONObject
 
 internal fun netdiskTypeLabel(type: Int): String = when (type) {
@@ -99,7 +100,7 @@ fun TvosNetdiskDetail(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${netdiskTypeLabel(drive.type)} · ${address.ifBlank { "未填写地址" }}",
+                    "${tvosText(netdiskTypeLabel(drive.type))} · ${address.ifBlank { "未填写地址" }}",
                     style = TvosType.hint.copy(fontSize = 16.sp),
                     color = p.label2,
                     maxLines = 2,

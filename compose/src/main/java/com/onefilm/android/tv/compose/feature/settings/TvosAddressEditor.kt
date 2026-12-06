@@ -56,6 +56,7 @@ import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
 import com.onefilm.android.tv.compose.design.tvos.TvosType
+import com.onefilm.android.tv.compose.design.tvos.tvosText
 
 /**
  * 网络接口 / 地址二屏（tvOS）。
@@ -367,7 +368,7 @@ internal fun TvosField(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = label,
+            text = tvosText(label),
             style = TvosType.hint.copy(fontSize = 19.sp),
             color = p.label2,
             modifier = Modifier.width(112.dp).padding(start = 18.dp),

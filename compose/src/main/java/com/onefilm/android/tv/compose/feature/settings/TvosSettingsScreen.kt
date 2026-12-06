@@ -76,6 +76,7 @@ import com.onefilm.android.tv.compose.design.tvos.TvosSplashPreview
 import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import com.onefilm.android.tv.compose.design.tvos.TvosThemePreview
 import com.onefilm.android.tv.compose.design.tvos.TvosType
+import com.onefilm.android.tv.compose.design.tvos.tvosText
 import com.onefilm.android.tv.compose.design.tvos.TvosWallpaperCards
 import kotlinx.coroutines.delay
 
@@ -807,7 +808,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 ) {
                                     Icon(cat.icon, null, tint = p.icoFg, modifier = Modifier.size(19.dp))
                                 }
-                                Text(cat.title, style = TvosType.value.copy(fontSize = 24.sp), color = Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tvosText(cat.title), style = TvosType.value.copy(fontSize = 24.sp), color = Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -841,13 +842,16 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                                     ) {
                                         Column(Modifier.weight(1f)) {
-                                            Text(item.label, style = TvosType.row, color = Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(tvosText(item.label), style = TvosType.row, color = Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                         Text(
-                                            text = when (item.type) {
-                                                TvosSettingType.Switch -> if (toggles["$categoryIndex/$index"] ?: item.on) "开启" else "关闭"
-                                                else -> rowOverrides[categoryIndex * 100 + index] ?: item.value
-                                            },
+                                            text = tvosText(
+                                                when (item.type) {
+                                                    TvosSettingType.Switch ->
+                                                        if (toggles["$categoryIndex/$index"] ?: item.on) "开启" else "关闭"
+                                                    else -> rowOverrides[categoryIndex * 100 + index] ?: item.value
+                                                },
+                                            ),
                                             modifier = Modifier.widthIn(max = 240.dp),
                                             style = TvosType.value,
                                             color = p.label2,
@@ -877,7 +881,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 ) {
                                     Icon(category.icon, null, tint = p.icoFg, modifier = Modifier.size(28.dp))
                                 }
-                                Text(current.label, style = TvosType.page, color = p.label)
+                                Text(tvosText(current.label), style = TvosType.page, color = p.label)
                             }
                             Spacer(Modifier.height(10.dp))
 

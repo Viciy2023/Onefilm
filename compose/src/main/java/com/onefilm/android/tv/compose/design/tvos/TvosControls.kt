@@ -75,7 +75,7 @@ fun TvosSegmentedControl(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = label,
+                        text = tvosText(label),
                         style = TvosType.body.copy(fontSize = fontSize),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -130,7 +130,7 @@ fun TvosSegmentedWrap(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = label,
+                                text = tvosText(label),
                                 style = TvosType.body.copy(fontSize = 18.sp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -184,7 +184,7 @@ fun TvosOptionGrid(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = label,
+                                text = tvosText(label),
                                 style = TvosType.body,
                                 modifier = Modifier.weight(1f),
                                 maxLines = 1,
@@ -252,7 +252,7 @@ fun TvosActionButton(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = text,
+                text = tvosText(text),
                 style = TvosType.body.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
                 color = LocalContentColor.current,
