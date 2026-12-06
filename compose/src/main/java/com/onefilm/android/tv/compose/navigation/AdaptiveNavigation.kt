@@ -16,9 +16,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.onefilm.android.tv.compose.R
@@ -34,6 +39,10 @@ fun AdaptiveNavigation(
     categoryBar: (@Composable () -> Unit)? = null,
     transparentBackground: Boolean = false,
     wallpaper: (@Composable () -> Unit)? = null,
+    drawerOpen: Boolean = false,
+    drawer: (@Composable () -> Unit)? = null,
+    onDrawerClose: () -> Unit = {},
+    onMenuKey: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val items = listOf(
@@ -51,6 +60,19 @@ fun AdaptiveNavigation(
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         wallpaper?.invoke()
         if (isTv) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onPreviewKeyEvent { event ->
+                        // 遥控器 MENU 键呼出左侧抽屉（隐藏式）。
+                        if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                            event.key == androidx.compose.ui.input.key.Key.Menu
+                        ) {
+                            onMenuKey()
+                            true
+                        } else false
+                    },
+            ) {
             Column(Modifier.fillMaxSize()) {
                 if (tvHeader != null) {
                     tvHeader()
@@ -77,9 +99,24 @@ fun AdaptiveNavigation(
                 } else {
                     Column(Modifier.weight(1f)) {
                         categoryBar?.invoke()
-                        Box(Modifier.weight(1f).statusBarsPadding()) { content() }
+                        Box(Modifier.weight(1f).statusBarsPadding()) {
+                            content()
+                            if (drawerOpen && drawer != null) {
+                                // 抽屉只在内容区（顶栏下方）展开，顶栏保持可见。
+                                val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.48f))
+                                        .clickable(interactionSource = interaction, indication = null, onClick = onDrawerClose),
+                                )
+                                Box(Modifier.align(Alignment.CenterStart)) { drawer() }
+                                androidx.activity.compose.BackHandler(enabled = true) { onDrawerClose() }
+                            }
+                        }
                     }
                 }
+            }
             }
         } else {
             Column(Modifier.fillMaxSize()) {

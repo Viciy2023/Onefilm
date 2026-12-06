@@ -28,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import com.onefilm.android.tv.compose.design.OneFilmTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -114,13 +115,43 @@ fun ConfigScreen(
         onDismissRequest = { if (!loading && loadingLineKey == null) onBack() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        // 统一 tvOS 弹层：暗色圆角面板 + 1dp 描边，内部控件沿用。
+        OneFilmTheme(darkTheme = true) {
         Surface(
-            modifier = Modifier.width(560.dp),
+            modifier = Modifier
+                .width(560.dp)
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                    RoundedCornerShape(20.dp),
+                ),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
         ) {
             Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "配置",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "关闭",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onBack() }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = stringResource(R.string.config_tip, pushUrl.ifBlank { stringResource(R.string.config_push_off) }),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -254,6 +285,7 @@ fun ConfigScreen(
                     )
                 }
             }
+        }
         }
     }
 }

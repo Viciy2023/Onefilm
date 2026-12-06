@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import com.onefilm.android.tv.compose.design.OneFilmTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,22 +86,44 @@ fun LinesScreen(
         onDismissRequest = { if (loadingKey == null) onDone() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        // 统一 tvOS 弹层：暗色圆角面板 + 1dp 描边，内部控件沿用。
+        OneFilmTheme(darkTheme = true) {
         Surface(
-            modifier = Modifier.width(460.dp),
+            modifier = Modifier
+                .width(460.dp)
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                    RoundedCornerShape(18.dp),
+                ),
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
         ) {
             Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
-                Text(
-                    text = if (depotName.isBlank()) stringResource(R.string.detail_lines) else stringResource(R.string.lines_depot, depotName),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (depotName.isBlank()) stringResource(R.string.detail_lines) else stringResource(R.string.lines_depot, depotName),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
+                    Text(
+                        text = "关闭",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onDone() }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -174,6 +197,7 @@ fun LinesScreen(
                     )
                 }
             }
+        }
         }
     }
 }

@@ -227,7 +227,7 @@ private fun addressTypeOf(label: String): Int = when (label) {
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun TvosSettingsScreen(initialCategory: Int = 0) {
+fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {}) {
     var themeMode by remember { androidx.compose.runtime.mutableIntStateOf(com.onefilm.android.tv.compose.design.ThemeController.mode) }
     val effectiveDark = when (themeMode) {
         0 -> false
@@ -678,6 +678,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
 
         fun reloadSnapshot() {
             snapshot = runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+            // 接口/线路发生变化时通知首页刷新，避免关闭设置后首页仍是旧接口内容。
+            onConfigChanged()
         }
 
         /** 读当前项的真实线路与草稿；type = -1 表示 EPG。 */
