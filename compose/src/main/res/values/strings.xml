@@ -540,4 +540,17 @@
     <string name="live_epg_replay">Replay</string>
     <string name="live_epg_replay_unavailable">Replay is not available for this channel</string>
     <string name="live_replay_now">Replaying: %1$s</string>
-</resources>
+    <string name="netdisk_title">Netdisk</string>
+    <string name="netdisk_space_count">%1$d spaces</string>
+    <string name="netdisk_path_count">%1$s · %2$d items</string>
+    <string name="netdisk_group_space">Spaces</string>
+    <string name="netdisk_list_hint">Press OK to open a space; use ⋯ for open / edit / delete.</string>
+    <string name="netdisk_more_actions">More actions</string>
+    <string name="netdisk_add_types">Local folder / WebDAV / Alist web</string>
+    <string name="netdisk_form_hint">Choose a type, then fill in the address.</string>
+    <string name="netdisk_type_label">Type</string>
+    <string name="netdisk_delete_title">Delete space</string>
+    <string name="netdisk_delete_message">Delete “%1$s”? This only removes the space, not the files.</string>
+    <string name="netdisk_open">Open</string>
+    <string name="netdisk_folder">Folder</string>
+    <string name="netdisk_file">File</string></resources>

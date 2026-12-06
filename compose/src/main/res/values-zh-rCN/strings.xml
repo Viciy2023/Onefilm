@@ -540,4 +540,17 @@
     <string name="live_epg_replay">回放</string>
     <string name="live_epg_replay_unavailable">该频道不支持回放</string>
     <string name="live_replay_now">正在回放：%1$s</string>
-</resources>
+    <string name="netdisk_title">网盘</string>
+    <string name="netdisk_space_count">%1$d 个空间</string>
+    <string name="netdisk_path_count">%1$s · %2$d 项</string>
+    <string name="netdisk_group_space">空间</string>
+    <string name="netdisk_list_hint">按 OK 进入空间；⋯ 打开 / 编辑 / 删除。</string>
+    <string name="netdisk_more_actions">更多操作</string>
+    <string name="netdisk_add_types">本地文件夹 / WebDAV / Alist 网页</string>
+    <string name="netdisk_form_hint">选择类型后填写地址。</string>
+    <string name="netdisk_type_label">类型</string>
+    <string name="netdisk_delete_title">删除空间</string>
+    <string name="netdisk_delete_message">删除「%1$s」？只移除这个空间，不会删除网盘里的文件。</string>
+    <string name="netdisk_open">打开</string>
+    <string name="netdisk_folder">文件夹</string>
+    <string name="netdisk_file">文件</string></resources>

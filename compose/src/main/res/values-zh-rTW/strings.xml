@@ -539,4 +539,17 @@
     <string name="live_epg_replay">回放</string>
     <string name="live_epg_replay_unavailable">該頻道不支援回放</string>
     <string name="live_replay_now">正在回放：%1$s</string>
-</resources>
+    <string name="netdisk_title">網盤</string>
+    <string name="netdisk_space_count">%1$d 個空間</string>
+    <string name="netdisk_path_count">%1$s · %2$d 項</string>
+    <string name="netdisk_group_space">空間</string>
+    <string name="netdisk_list_hint">按 OK 進入空間；⋯ 打開 / 編輯 / 刪除。</string>
+    <string name="netdisk_more_actions">更多操作</string>
+    <string name="netdisk_add_types">本機資料夾 / WebDAV / Alist 網頁</string>
+    <string name="netdisk_form_hint">選擇類型後填寫地址。</string>
+    <string name="netdisk_type_label">類型</string>
+    <string name="netdisk_delete_title">刪除空間</string>
+    <string name="netdisk_delete_message">刪除「%1$s」？只移除這個空間，不會刪除網盤裡的檔案。</string>
+    <string name="netdisk_open">打開</string>
+    <string name="netdisk_folder">資料夾</string>
+    <string name="netdisk_file">檔案</string></resources>
