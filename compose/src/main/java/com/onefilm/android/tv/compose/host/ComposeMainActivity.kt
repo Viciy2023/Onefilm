@@ -134,6 +134,8 @@ class ComposeMainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.tvosAddressReadOnly =
+            intent?.getBooleanExtra("tvosAddressRO", false) == true
         handleExternalIntent(intent)
     }
 
@@ -239,6 +241,8 @@ class ComposeMainActivity : ComponentActivity() {
             com.onefilm.android.tv.compose.bridge.HomeFeedCache.feed = null
             recreate()
         }
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.tvosAddressReadOnly =
+            intent?.getBooleanExtra("tvosAddressRO", false) == true
         handleExternalIntent(intent)
         // TV/LITE 只会启动本 Activity，方向由清单固定为 sensorLandscape；
         // 手机端走 MobileComposeActivity（清单 portrait），这里不再做设备类型/方向判断。

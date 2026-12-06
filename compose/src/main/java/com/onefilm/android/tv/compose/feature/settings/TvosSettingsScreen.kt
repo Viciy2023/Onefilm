@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -80,9 +82,7 @@ import kotlinx.coroutines.delay
  * 左：11 分类；中：当前分类全部设置项；右：当前项设置区。
  * 本阶段开关/选择为本地状态，地址/动作/信息/模型/网盘在 S4.x 接线到 SettingsDataSource。
  */
-private enum class TvosSettingType { Switch, Choice, Url, Action, Info, Model, Space }
-
-private data class TvosSettingItem(
+private enum class TvosSettingType { Switch, Choice, Url, Action, Info, Model, Space }private data class TvosSettingItem(
     val label: String,
     val type: TvosSettingType,
     val value: String = "",
@@ -98,13 +98,13 @@ private data class TvosSettingCategory(
 
 private val CATALOG: List<TvosSettingCategory> = listOf(
     TvosSettingCategory("网络接口", Icons.Outlined.Public, listOf(
-        TvosSettingItem("点播接口", TvosSettingType.Url, "http://192.168.1.81:8899/onefilm/stable.json"),
-        TvosSettingItem("直播接口", TvosSettingType.Url, "http://192.168.1.20:8899/onefilm/live.json"),
-        TvosSettingItem("EPG 接口", TvosSettingType.Url, "跟随直播接口"),
-        TvosSettingItem("壁纸接口", TvosSettingType.Url, "https://www.loliapi.com/acg/"),
-        TvosSettingItem("弹幕 API", TvosSettingType.Url, "http://192.168.1.81:9321"),
-        TvosSettingItem("MTranServer字幕接口", TvosSettingType.Url, "http://192.168.1.25:8989"),
-        TvosSettingItem("AI字幕模型接口", TvosSettingType.Url, "https://api.deepseek.com"),
+        TvosSettingItem("点播接口", TvosSettingType.Url),
+        TvosSettingItem("直播接口", TvosSettingType.Url),
+        TvosSettingItem("EPG 接口", TvosSettingType.Url),
+        TvosSettingItem("壁纸接口", TvosSettingType.Url),
+        TvosSettingItem("弹幕 API", TvosSettingType.Url),
+        TvosSettingItem("MTranServer字幕接口", TvosSettingType.Url),
+        TvosSettingItem("AI字幕模型接口", TvosSettingType.Url),
     )),
     TvosSettingCategory("系统与外观", Icons.Outlined.Palette, listOf(
         TvosSettingItem("启动页", TvosSettingType.Choice, "点播界面", listOf("点播界面", "直播")),
@@ -202,6 +202,19 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
     )),
 )
 
+/** 地址项 → SettingsDataSource 的接口类型（-1 = EPG 专用接口）。 */
+private fun addressTypeOf(label: String): Int = when (label) {
+    "点播接口" -> 0
+    "直播接口" -> 1
+    "EPG 接口" -> -1
+    "壁纸接口" -> 2
+    "弹幕 API" -> 3
+    "MTranServer字幕接口" -> 4
+    "AI字幕模型接口" -> 5
+    else -> Int.MIN_VALUE
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun TvosSettingsScreen(initialCategory: Int = 0) {
     TvosTheme(darkTheme = true) {
@@ -218,8 +231,10 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
         val detailFocus = remember { FocusRequester() }
 
         val category = CATALOG[categoryIndex]
-        val snapshot = remember {
-            runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+        var snapshot by remember {
+            androidx.compose.runtime.mutableStateOf(
+                runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull(),
+            )
         }
         val languageTags = remember { com.onefilm.android.tv.compose.bridge.LanguageBridge.tags() }
         val languageLabels = remember(languageTags) {
@@ -296,6 +311,215 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
             }
         }
 
+        // ---- S4.2b 地址二屏状态 ----
+        var addressLines by remember {
+            androidx.compose.runtime.mutableStateOf<List<com.onefilm.android.tv.compose.bridge.ConfigLine>>(emptyList())
+        }
+        var depotLines by remember {
+            androidx.compose.runtime.mutableStateOf<List<com.onefilm.android.tv.compose.bridge.ConfigLine>>(emptyList())
+        }
+        var depotTitle by remember { androidx.compose.runtime.mutableStateOf("") }
+        var addressName by remember { androidx.compose.runtime.mutableStateOf("") }
+        var addressUrl by remember { androidx.compose.runtime.mutableStateOf("") }
+        var addressKey by remember { androidx.compose.runtime.mutableStateOf("") }
+        var addressModel by remember { androidx.compose.runtime.mutableStateOf("") }
+        var addressLoading by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var addressMessage by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var addressMessageError by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var pendingDelete by remember {
+            androidx.compose.runtime.mutableStateOf<com.onefilm.android.tv.compose.bridge.ConfigLine?>(null)
+        }
+        var pendingClearKey by remember { androidx.compose.runtime.mutableStateOf(false) }
+        val dummyFocus = remember { FocusRequester() }
+        var pushQr by remember {
+            androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null)
+        }
+
+        fun reloadSnapshot() {
+            snapshot = runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+        }
+
+        /** 读当前项的真实线路与草稿；type = -1 表示 EPG。 */
+        fun refreshAddress(type: Int) {
+            val ds = ComposeDependencies.settingsDataSource
+            addressMessage = null
+            addressMessageError = false
+            addressKey = ""
+            fun syncRowValue() {
+                val shown = when {
+                    type == -1 && addressUrl.isBlank() -> "跟随直播接口"
+                    addressUrl.isBlank() -> "未配置"
+                    else -> addressUrl
+                }
+                rowOverrides[categoryIndex * 100 + itemIndex] = shown
+            }
+            if (type == -1) {
+                val s = snapshot
+                addressLines = s?.epgSaved.orEmpty().map { e ->
+                    com.onefilm.android.tv.compose.bridge.ConfigLine(
+                        name = e.name,
+                        url = e.url,
+                        current = e.current,
+                        type = -1,
+                    )
+                }
+                depotLines = emptyList()
+                depotTitle = ""
+                addressName = s?.epgName.orEmpty()
+                addressUrl = s?.epgUrl.orEmpty()
+                addressModel = ""
+                syncRowValue()
+            } else {
+                addressLines = runCatching { ds.configLines(type) }.getOrDefault(emptyList())
+                depotLines = if (type == 0) {
+                    runCatching { ds.depotLines() }.getOrDefault(emptyList())
+                } else {
+                    emptyList()
+                }
+                depotTitle = if (type == 0) runCatching { ds.depotName() }.getOrDefault("") else ""
+                val current = addressLines.firstOrNull { it.current }
+                addressName = current?.name.orEmpty()
+                addressUrl = current?.url.orEmpty()
+                addressModel = current?.model.orEmpty()
+                syncRowValue()
+            }
+        }
+
+        fun loadAddressLine(line: com.onefilm.android.tv.compose.bridge.ConfigLine) {
+            val ds = ComposeDependencies.settingsDataSource
+            if (line.type == -1) {
+                ds.selectEpg(line.url)
+                reloadSnapshot()
+                refreshAddress(-1)
+                addressMessage = "已切换到该 EPG 接口"
+            } else if (line.type in 3..5) {
+                ds.applyEndpointLine(line.type, line.url)
+                reloadSnapshot()
+                refreshAddress(line.type)
+                addressMessage = "已切换到该接口"
+            } else {
+                addressLoading = true
+                ds.loadConfig(line.type, line.url, line.name) { ok, msg ->
+                    addressLoading = false
+                    if (ok) {
+                        reloadSnapshot()
+                        refreshAddress(line.type)
+                        addressMessage = msg.ifBlank { "已保存并加载" }
+                    } else {
+                        addressMessage = msg.ifBlank { "加载失败" }
+                        addressMessageError = true
+                    }
+                }
+            }
+        }
+
+        fun saveAddress(type: Int) {
+            val ds = ComposeDependencies.settingsDataSource
+            val name = addressName.trim()
+            val url = addressUrl.trim()
+            if (url.isEmpty()) {
+                addressMessage = "地址不能为空"
+                addressMessageError = true
+                return
+            }
+            when (type) {
+                -1 -> {
+                    ds.saveEpg(name, url)
+                    reloadSnapshot()
+                    refreshAddress(-1)
+                    addressMessage = "已保存"
+                }
+                3 -> {
+                    ds.saveEndpointLine(3, name, url, "", "")
+                    runCatching { com.onefilm.android.tv.compose.feature.player.DanmakuController.invalidate() }
+                    reloadSnapshot()
+                    refreshAddress(3)
+                    addressMessage = "已保存"
+                }
+                4, 5 -> {
+                    ds.saveEndpointLine(type, name, url, addressKey, if (type == 5) addressModel else "")
+                    reloadSnapshot()
+                    refreshAddress(type)
+                    addressMessage = "已保存"
+                }
+                else -> {
+                    addressLoading = true
+                    ds.loadConfig(type, url, name) { ok, msg ->
+                        addressLoading = false
+                        if (ok) {
+                            reloadSnapshot()
+                            refreshAddress(type)
+                            addressMessage = msg.ifBlank { "已保存并加载" }
+                        } else {
+                            addressMessage = msg.ifBlank { "保存失败" }
+                            addressMessageError = true
+                        }
+                    }
+                }
+            }
+        }
+
+        fun deleteAddressLine(line: com.onefilm.android.tv.compose.bridge.ConfigLine) {
+            val ds = ComposeDependencies.settingsDataSource
+            if (line.type == -1) {
+                ds.deleteEpg(line.url)
+                reloadSnapshot()
+                refreshAddress(-1)
+                return
+            }
+            ds.deleteConfigLine(line.type, line.url)
+            val wasCurrent = line.current
+            reloadSnapshot()
+            refreshAddress(line.type)
+            // 删掉的是当前接口：切到剩余列表的第一条，避免直接变成「无接口」（与旧设置页一致）。
+            if (wasCurrent && line.type in 0..2) {
+                val next = runCatching { ds.configLines(line.type) }.getOrDefault(emptyList()).firstOrNull()
+                if (next != null) loadAddressLine(next)
+            }
+        }
+
+        val currentLabel = items[itemIndex.coerceIn(0, items.lastIndex)].label
+        val currentAddressType = addressTypeOf(currentLabel)
+
+        LaunchedEffect(categoryIndex, itemIndex) {
+            if (addressTypeOf(currentLabel) != Int.MIN_VALUE) {
+                refreshAddress(addressTypeOf(currentLabel))
+                if (pushQr == null) {
+                    pushQr = runCatching {
+                        val ds = ComposeDependencies.settingsDataSource
+                        ds.qrBitmap(ds.configPushUrl(), 640)
+                    }.getOrNull()
+                }
+            }
+        }
+
+        // 网页端推送：地址/名称直接填进当前二屏草稿（与旧 ConfigScreen 行为一致）。
+        LaunchedEffect(Unit) {
+            com.onefilm.android.tv.compose.bridge.ServerEventBridge.settings.collect { pushed ->
+                when (pushed.name) {
+                    // 推送约定：#key / #model 写进密钥 / 模型字段（网页端一次只能推一对）。
+                    "#key" -> if (pushed.text.isNotBlank()) addressKey = pushed.text
+                    "#model" -> if (pushed.text.isNotBlank()) addressModel = pushed.text
+                    else -> {
+                        if (pushed.text.isNotBlank()) addressUrl = pushed.text
+                        if (pushed.name.isNotBlank()) addressName = pushed.name
+                    }
+                }
+            }
+        }
+
+        // 返回键必须一直拦截：输入法可见时先收键盘；否则再回退层级。
+        // 交给 Activity 处理会直接退出 App（输入法不一定消费 Back）。
+        val imeVisible = WindowInsets.isImeVisible
+        val keyboardCtl = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        androidx.activity.compose.BackHandler(enabled = zone != "cats") {
+            if (imeVisible) {
+                runCatching { keyboardCtl?.hide() }
+            } else {
+                zone = if (zone == "detail") "items" else "cats"
+            }
+        }
+
         LaunchedEffect(zone, categoryIndex, itemIndex) {
             delay(30)
             runCatching {
@@ -348,7 +572,11 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                             }
                             Key.DirectionRight -> {
                                 // 显式把焦点交给右栏第一个控件：默认焦点搜索在分段控件上找不到目标。
-                                if (current.type == TvosSettingType.Switch || current.type == TvosSettingType.Choice) {
+                                if (
+                                    current.type == TvosSettingType.Switch ||
+                                    current.type == TvosSettingType.Choice ||
+                                    current.type == TvosSettingType.Url
+                                ) {
                                     zone = "detail"
                                     true
                                 } else {
@@ -356,6 +584,13 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 }
                             }
                             else -> false
+                        }
+                        "detail" -> if (key == Key.DirectionLeft) {
+                            // 右栏里 ← 显式回中栏；↑↓ 只允许在右栏内部移动（左/中栏此时不可聚焦）。
+                            zone = "items"
+                            true
+                        } else {
+                            false
                         }
                         else -> false
                     }
@@ -379,6 +614,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                         val selected = index == categoryIndex
                         TvosFocusable(
                             modifier = Modifier.focusRequester(navFocus[index]),
+                            focusable = zone != "detail",
                             selected = selected,
                             shape = RoundedCornerShape(13.dp),
                             selectedColor = p.sel,
@@ -421,6 +657,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 val selected = index == itemIndex
                                 TvosFocusable(
                                     modifier = Modifier.focusRequester(itemFocus[index]),
+                                    focusable = zone != "detail",
                                     selected = selected,
                                     shape = RoundedCornerShape(12.dp),
                                     selectedColor = p.sel,
@@ -599,19 +836,98 @@ fun TvosSettingsScreen(initialCategory: Int = 0) {
                                 }
 
                                 else -> {
-                                    Text(current.value, style = TvosType.value, color = p.label2)
-                                    Spacer(Modifier.height(18.dp))
-                                    Text(
-                                        "S4.x 接线：地址编辑 / 动作 / 信息 / 模型 / 网盘空间",
-                                        style = TvosType.hint,
-                                        color = p.label3,
-                                    )
+                                    val addressType = addressTypeOf(current.label)
+                                    if (addressType != Int.MIN_VALUE) {
+                                        TvosAddressEditor(
+                                            showKey = addressType == 4 || addressType == 5,
+                                            showModel = addressType == 5,
+                                            name = addressName,
+                                            onNameChange = { addressName = it },
+                                            url = addressUrl,
+                                            onUrlChange = { addressUrl = it },
+                                            key = addressKey,
+                                            onKeyChange = { addressKey = it },
+                                            model = addressModel,
+                                            onModelChange = { addressModel = it },
+                                            depotTitle = depotTitle,
+                                            depotLines = depotLines,
+                                            savedLines = addressLines,
+                                            qrBitmap = pushQr,
+                                            qrHint = "手机扫码打开配置页，可推送接口地址",
+                                            loading = addressLoading,
+                                            message = addressMessage,
+                                            messageIsError = addressMessageError,
+                                            saving = addressLoading,
+                                            onLoadDepot = { line -> loadAddressLine(line) },
+                                            onLoadSaved = { line -> loadAddressLine(line) },
+                                            onDeleteSaved = { line -> pendingDelete = line },
+                                            onSave = { saveAddress(addressType) },
+                                            onCancel = {
+                                                refreshAddress(addressType)
+                                                zone = "items"
+                                            },
+                                            onBack = { zone = "items" },
+                                            onClearKey = { pendingClearKey = true },
+                                            firstFieldFocus = if (addressLines.isEmpty() && depotLines.isEmpty()) {
+                                                detailFocus
+                                            } else {
+                                                dummyFocus
+                                            },
+                                            firstSavedFocus = if (addressLines.isNotEmpty()) detailFocus else dummyFocus,
+                                            firstDepotFocus = if (addressLines.isEmpty() && depotLines.isNotEmpty()) {
+                                                detailFocus
+                                            } else {
+                                                dummyFocus
+                                            },
+                                            readOnlyFields = ComposeDependencies.tvosAddressReadOnly,
+                                        )
+                                    } else {
+                                        Text(current.value, style = TvosType.value, color = p.label2)
+                                        Spacer(Modifier.height(18.dp))
+                                        Text(
+                                            "S4.x 接线：动作 / 信息 / 模型 / 网盘空间",
+                                            style = TvosType.hint,
+                                            color = p.label3,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+
+        pendingDelete?.let { line ->
+            com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
+                title = "删除线路",
+                message = "删除「${line.name.ifBlank { line.url }}」？删除后不可恢复。",
+                confirmLabel = "删除",
+                onConfirm = {
+                    pendingDelete = null
+                    deleteAddressLine(line)
+                },
+                onDismiss = { pendingDelete = null },
+            )
+        }
+        if (pendingClearKey) {
+            com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
+                title = "清除密钥",
+                message = "清除这条线路已保存的密钥？",
+                confirmLabel = "清除",
+                onConfirm = {
+                    pendingClearKey = false
+                    val type = currentAddressType
+                    if (type == 4 || type == 5) {
+                        runCatching {
+                            ComposeDependencies.settingsDataSource.clearEndpointKey(type, addressUrl.trim())
+                        }
+                    }
+                    addressKey = ""
+                    addressMessage = "密钥已清除"
+                },
+                onDismiss = { pendingClearKey = false },
+            )
         }
     }
 }

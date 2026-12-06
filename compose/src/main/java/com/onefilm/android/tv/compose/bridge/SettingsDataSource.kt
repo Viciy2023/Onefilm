@@ -86,6 +86,10 @@ data class ConfigLine(
     val type: Int = 0,
     /** 0=未探测 1=单仓 2=多仓，仅用于「配置」列表的标签。 */
     val kind: Int = 0,
+    /** 大模型端点的模型名（Config.home），仅 type=5 有值。 */
+    val model: String = "",
+    /** 该线路是否已保存密钥（仅 type=4/5），用于列表上的「已存密钥」标记。 */
+    val hasKey: Boolean = false,
 )
 
 /** 已保存的 EPG 接口；current 表示当前生效（与直播接口的已保存线路同一套状态语义）。 */

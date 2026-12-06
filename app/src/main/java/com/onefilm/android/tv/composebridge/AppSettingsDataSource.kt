@@ -545,6 +545,14 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
                 current = config.url.orEmpty() == currentUrl,
                 type = type,
                 kind = if (type == 0) DepotStore.kind(config.url.orEmpty()) else 0,
+                model = if (type == 5) config.home.orEmpty() else "",
+                hasKey = if (type in 4..5) {
+                    runCatching {
+                        AiSecretStore.getScoped(AppAiTranslator.secretScope(config.url.orEmpty())).isNotEmpty()
+                    }.getOrDefault(false)
+                } else {
+                    false
+                },
             )
         }
     }

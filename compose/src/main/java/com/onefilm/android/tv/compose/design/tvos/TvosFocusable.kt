@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +44,8 @@ enum class TvosFocusStyle {
 fun TvosFocusable(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** 是否参与焦点遍历；false 只影响焦点，不改变外观（enabled=false 会置灰）。 */
+    focusable: Boolean = true,
     selected: Boolean = false,
     shape: Shape = RoundedCornerShape(12.dp),
     focusStyle: TvosFocusStyle = TvosFocusStyle.Pill,
@@ -95,6 +98,7 @@ fun TvosFocusable(
             .padding(ringWidth)
             .clip(shape)
             .background(background, shape)
+            .focusProperties { canFocus = focusable }
             // clickable 必须在 focusable 外层：焦点节点收到 D-pad 中心键后向上冒泡，
             // 顺序反过来（focusable 在外）按键传不到 clickable，中心键会失效。
             .clickable(

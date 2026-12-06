@@ -32,4 +32,6 @@ object ComposeDependencies {
     var aiModel: AiModelBridge? = null
     /** S3：TVOS UI 只读数据出口（DoH / 壁纸 / 模型 / 网盘空间）。 */
     var tvosCatalog: TvosCatalog? = null
+    /** 调试专用：地址二屏只读字段模式（手机输入法会抢焦点，S11 前删除）。 */
+    var tvosAddressReadOnly: Boolean = false
 }
