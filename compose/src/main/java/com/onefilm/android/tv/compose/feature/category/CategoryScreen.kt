@@ -148,8 +148,8 @@ private fun CategoryContent(
                     posterUrl = card.posterUrl,
                     landscapeUrl = card.landscapeUrl,
                     subtitle = card.subtitle,
-                    titleSize = 27.sp,
-                    subtitleSize = 23.sp,
+                    titleSize = 30.sp,
+                    subtitleSize = 25.sp,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { onCardClick(card) },
                 )
@@ -251,7 +251,7 @@ private fun FilterBottomSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = group.name,
-                        style = TvosType.body.copy(fontSize = 32.sp),
+                        style = TvosType.body.copy(fontSize = 30.sp),
                         color = p.label3,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -326,7 +326,7 @@ private fun FilterOption(
             Text(
                 text = text,
                 style = TvosType.body.copy(
-                    fontSize = 25.sp,
+                    fontSize = 28.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 ),
                 color = androidx.compose.material3.LocalContentColor.current,

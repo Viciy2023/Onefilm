@@ -63,3 +63,4 @@ buglybin/
 /.tmp-*
 # 视觉复核工具的本地缓存
 /.dsh-vision-router/
+build.log

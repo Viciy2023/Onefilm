@@ -180,17 +180,17 @@ fun TvosAddressEditor(
                     )
                 }
                 if (url.isBlank() && !loading) {
-                    Text("地址不能为空", style = TvosType.hint.copy(fontSize = 21.sp), color = Color(0xFFFF453A))
+                    Text("地址不能为空", style = TvosType.hint.copy(fontSize = 25.sp), color = Color(0xFFFF453A))
                 }
                 Text(
                     "按 OK 调出输入法；电视没有输入法时，请用扫码推送或载入已保存线路",
-                    style = TvosType.hint.copy(fontSize = 21.sp),
+                    style = TvosType.hint.copy(fontSize = 25.sp),
                     color = p.label3,
                 )
                 message?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         text = it,
-                        style = TvosType.hint.copy(fontSize = 23.sp),
+                        style = TvosType.hint.copy(fontSize = 25.sp),
                         color = if (messageIsError) Color(0xFFFF453A) else p.label2,
                     )
                 }
@@ -214,14 +214,14 @@ fun TvosAddressEditor(
                     )
                     Text(
                         text = qrHint.ifBlank { "扫码打开配置页推送地址" },
-                        style = TvosType.hint.copy(fontSize = 21.sp),
+                        style = TvosType.hint.copy(fontSize = 25.sp),
                         color = p.label2,
                     )
                 }
             } else {
                 Column(Modifier.width(190.dp)) {
-                    Text("二维码不可用", style = TvosType.hint.copy(fontSize = 21.sp), color = p.label3)
-                    Text("服务未启动时无法扫码推送", style = TvosType.hint.copy(fontSize = 21.sp), color = p.label3)
+                    Text("二维码不可用", style = TvosType.hint.copy(fontSize = 25.sp), color = p.label3)
+                    Text("服务未启动时无法扫码推送", style = TvosType.hint.copy(fontSize = 25.sp), color = p.label3)
                 }
             }
         }
@@ -253,7 +253,7 @@ fun TvosAddressEditor(
 @Composable
 private fun TvosSectionTitle(text: String) {
     val p = LocalTvosPalette.current
-    Text(text, style = TvosType.small.copy(fontSize = 25.sp), color = p.label2, modifier = Modifier.padding(top = 4.dp))
+    Text(text, style = TvosType.small.copy(fontSize = 28.sp), color = p.label2, modifier = Modifier.padding(top = 4.dp))
 }
 
 /** 已保存 / 仓库线路一行：整行可载入，右侧独立「删除」块。 */
@@ -291,13 +291,13 @@ private fun TvosLineRow(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = line.name.ifBlank { line.url },
-                        style = TvosType.value.copy(fontSize = 34.sp),
+                        style = TvosType.value.copy(fontSize = 30.sp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = line.url,
-                        style = TvosType.hint.copy(fontSize = 23.sp),
+                        style = TvosType.hint.copy(fontSize = 25.sp),
                         color = p.label2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -306,7 +306,7 @@ private fun TvosLineRow(
                 if (line.hasKey) {
                     Text(
                         text = "已存密钥",
-                        style = TvosType.hint.copy(fontSize = 21.sp),
+                        style = TvosType.hint.copy(fontSize = 25.sp),
                         color = p.label2,
                         modifier = Modifier
                             .border(1.dp, p.label3, RoundedCornerShape(10.dp))
@@ -316,14 +316,14 @@ private fun TvosLineRow(
                 if (line.current) {
                     Text(
                         text = "当前",
-                        style = TvosType.hint.copy(fontSize = 21.sp),
+                        style = TvosType.hint.copy(fontSize = 25.sp),
                         color = p.label2,
                         modifier = Modifier
                             .border(1.dp, p.label3, RoundedCornerShape(10.dp))
                             .padding(horizontal = 10.dp, vertical = 3.dp),
                     )
                 }
-                Text("载入", style = TvosType.hint.copy(fontSize = 23.sp), color = p.label2)
+                Text("载入", style = TvosType.hint.copy(fontSize = 25.sp), color = p.label2)
             }
         }
         if (showDelete) {
@@ -334,7 +334,7 @@ private fun TvosLineRow(
             ) {
                 Text(
                     text = "删除",
-                    style = TvosType.hint.copy(fontSize = 23.sp),
+                    style = TvosType.hint.copy(fontSize = 25.sp),
                     color = Color(0xFFFF453A),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 26.dp),
                 )
@@ -354,7 +354,7 @@ private fun TvosInlineAction(text: String, enabled: Boolean, onClick: () -> Unit
     ) {
         Text(
             text = text,
-            style = TvosType.hint.copy(fontSize = 23.sp),
+            style = TvosType.hint.copy(fontSize = 25.sp),
             color = Color(0xFFFF453A),
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         )

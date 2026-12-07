@@ -65,8 +65,8 @@ fun TvosTextEditDialog(
                     .padding(horizontal = 26.dp, vertical = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(tvosText(title), style = TvosType.heading.copy(fontSize = 43.sp), color = p.label)
-                Text(hint, style = TvosType.hint.copy(fontSize = 23.sp), color = p.label2)
+                Text(tvosText(title), style = TvosType.heading.copy(fontSize = 30.sp), color = p.label)
+                Text(hint, style = TvosType.hint.copy(fontSize = 25.sp), color = p.label2)
                 TvosField(
                     label = "内容",
                     value = draft,

@@ -78,14 +78,14 @@ fun TvosField(
         ) {
             Text(
                 text = tvosText(label),
-                style = TvosType.hint.copy(fontSize = 21.sp),
+                style = TvosType.hint.copy(fontSize = 25.sp),
                 color = p.label2,
             )
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                textStyle = TextStyle(fontSize = 32.sp, color = p.label),
+                textStyle = TextStyle(fontSize = 30.sp, color = p.label),
                 cursorBrush = SolidColor(p.focus),
                 visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
                 modifier = Modifier
@@ -116,7 +116,7 @@ fun TvosField(
                         if (value.isBlank()) {
                             Text(
                                 text = placeholder,
-                                style = TvosType.hint.copy(fontSize = 23.sp),
+                                style = TvosType.hint.copy(fontSize = 25.sp),
                                 color = p.label3,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -140,7 +140,7 @@ fun TvosField(
     ) {
         Text(
             text = tvosText(label),
-            style = TvosType.hint.copy(fontSize = 25.sp),
+            style = TvosType.hint.copy(fontSize = 28.sp),
             color = p.label2,
             modifier = Modifier.width(112.dp).padding(start = 18.dp),
         )
@@ -148,7 +148,7 @@ fun TvosField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            textStyle = TextStyle(fontSize = 32.sp, color = p.label),
+            textStyle = TextStyle(fontSize = 30.sp, color = p.label),
             cursorBrush = SolidColor(p.focus),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             modifier = modifier
@@ -181,7 +181,7 @@ fun TvosField(
                     if (value.isBlank()) {
                         Text(
                             text = placeholder,
-                            style = TvosType.hint.copy(fontSize = 23.sp),
+                            style = TvosType.hint.copy(fontSize = 25.sp),
                             color = p.label3,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

@@ -227,7 +227,7 @@ private fun SearchField(query: String) {
             Spacer(Modifier.width(12.dp))
             Text(
                 text = query.ifBlank { stringResource(R.string.search_hint) },
-                fontSize = 34.sp,
+                fontSize = 30.sp,
                 color = if (query.isBlank()) p.label3 else fg,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -274,7 +274,7 @@ private fun TvActionButton(
     ) {
         Text(
             text = label,
-            fontSize = 25.sp,
+            fontSize = 28.sp,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal,
             color = LocalContentColor.current,
             maxLines = 1,
@@ -328,7 +328,7 @@ private fun TvKey(key: String, modifier: Modifier = Modifier, onClick: () -> Uni
     ) {
         Text(
             text = key,
-            fontSize = 34.sp,
+            fontSize = 30.sp,
             color = LocalContentColor.current,
         )
     }
@@ -385,13 +385,13 @@ private fun SectionGroup(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
-                fontSize = 34.sp,
+                fontSize = 30.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = p.label,
             )
             if (hint != null) {
                 Spacer(Modifier.width(12.dp))
-                Text(hint, fontSize = 21.sp, color = p.label2)
+                Text(hint, fontSize = 25.sp, color = p.label2)
             }
             Spacer(Modifier.weight(1f))
             if (action != null && onAction != null) {
@@ -402,7 +402,7 @@ private fun SectionGroup(
                 ) {
                     Text(
                         text = action,
-                        fontSize = 25.sp,
+                        fontSize = 28.sp,
                         color = LocalContentColor.current,
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
@@ -412,7 +412,7 @@ private fun SectionGroup(
         Spacer(Modifier.height(14.dp))
         if (words.isEmpty()) {
             if (emptyText != null) {
-                Text(emptyText, fontSize = 25.sp, color = p.label2)
+                Text(emptyText, fontSize = 28.sp, color = p.label2)
             }
         } else {
             FlowRow(
@@ -440,7 +440,7 @@ private fun WordChip(text: String, onSearch: (String) -> Unit) {
     ) {
         Text(
             text = text,
-            fontSize = 25.sp,
+            fontSize = 28.sp,
             color = LocalContentColor.current,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 18.dp),
@@ -462,14 +462,14 @@ private fun MatchContent(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.search_match_result),
-                fontSize = 34.sp,
+                fontSize = 30.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = p.label,
             )
             Spacer(Modifier.width(12.dp))
             Text(
                 text = query,
-                fontSize = 25.sp,
+                fontSize = 28.sp,
                 color = p.label2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -478,7 +478,7 @@ private fun MatchContent(
         if (suggestions.isEmpty()) {
             Text(
                 text = stringResource(R.string.search_matching),
-                fontSize = 25.sp,
+                fontSize = 28.sp,
                 color = p.label2,
             )
         } else {
@@ -571,14 +571,14 @@ private fun SearchResults(
             ) {
                 Text(
                     text = stringResource(R.string.search_source),
-                    fontSize = 25.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = content?.let { "${it.completed}/${it.total}" } ?: "",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 21.sp,
+                    fontSize = 25.sp,
                 )
             }
             Column(
@@ -622,13 +622,13 @@ private fun SearchResults(
                 ) {
                     Text(
                         stringResource(R.string.search_no_result, state.keyword),
-                        fontSize = 46.sp,
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
                         stringResource(R.string.search_empty_hint),
-                        fontSize = 25.sp,
+                        fontSize = 28.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -639,18 +639,18 @@ private fun SearchResults(
                 ) {
                     Text(
                         stringResource(R.string.search_error),
-                        fontSize = 46.sp,
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
                         state.message.ifBlank { stringResource(R.string.search_load_failed) },
-                        fontSize = 25.sp,
+                        fontSize = 28.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = onRetry) {
-                        Text(stringResource(R.string.detail_retry), fontSize = 25.sp)
+                        Text(stringResource(R.string.detail_retry), fontSize = 28.sp)
                     }
                 }
                 is SearchUiState.Content -> LazyVerticalGrid(
@@ -678,9 +678,9 @@ private fun SearchResults(
                                 SearchFocusState.cardKey = cardKey
                                 onCardClick(card)
                             },
-                            titleSize = 27.sp,
-                            subtitleSize = 23.sp,
-                            sourceSize = 21.sp,
+                            titleSize = 30.sp,
+                            subtitleSize = 25.sp,
+                            sourceSize = 25.sp,
                             focusScale = 1.06f,
                         )
                     }
@@ -723,7 +723,7 @@ private fun SiteButton(
                     focused -> MaterialTheme.colorScheme.background
                     else -> MaterialTheme.colorScheme.onSurface
                 },
-                fontSize = 25.sp,
+                fontSize = 28.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -737,7 +737,7 @@ private fun SiteButton(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    fontSize = 23.sp,
+                    fontSize = 25.sp,
                     modifier = Modifier.padding(start = 12.dp),
                 )
             }

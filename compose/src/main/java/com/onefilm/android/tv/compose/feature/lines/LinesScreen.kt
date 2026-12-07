@@ -99,7 +99,7 @@ fun LinesScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = stringResource(R.string.detail_lines),
-                        fontSize = 46.sp,
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.5).sp,
                         color = p.label,
@@ -111,13 +111,13 @@ fun LinesScreen(
                         } else {
                             stringResource(R.string.lines_depot, depotName) + " · " + stringResource(R.string.lines_count, lines.size)
                         },
-                        fontSize = 21.sp,
+                        fontSize = 25.sp,
                         color = p.label2,
                     )
                     Spacer(Modifier.width(16.dp))
                     Text(
                         text = stringResource(R.string.lines_hint),
-                        fontSize = 21.sp,
+                        fontSize = 25.sp,
                         color = p.label2,
                     )
                     Spacer(Modifier.weight(1f))
@@ -131,7 +131,7 @@ fun LinesScreen(
                 ) {
                     Text(
                         text = "仓库线路",
-                        fontSize = 21.sp,
+                        fontSize = 25.sp,
                         color = p.label2,
                         modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 10.dp),
                     )
@@ -142,7 +142,7 @@ fun LinesScreen(
                             } else {
                                 stringResource(R.string.lines_no_line)
                             },
-                            fontSize = 25.sp,
+                            fontSize = 28.sp,
                             color = p.label2,
                             modifier = Modifier.padding(20.dp),
                         )
@@ -191,7 +191,7 @@ fun LinesScreen(
                 error?.let {
                     Text(
                         text = it,
-                        fontSize = 23.sp,
+                        fontSize = 25.sp,
                         color = p.red,
                     )
                 }
@@ -240,7 +240,7 @@ private fun LineRow(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (loading) stringResource(R.string.settings_loading) else line.name.ifBlank { line.url },
-                    fontSize = 34.sp,
+                    fontSize = 30.sp,
                     fontWeight = if (line.current) FontWeight.SemiBold else FontWeight.Medium,
                     color = fg,
                     maxLines = 1,
@@ -250,13 +250,13 @@ private fun LineRow(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = "$kindLabel-$typeLabel",
-                    fontSize = 21.sp,
+                    fontSize = 25.sp,
                     color = fg.copy(alpha = 0.62f),
                     maxLines = 1,
                 )
                 if (line.current) {
                     Spacer(Modifier.width(8.dp))
-                    Text("✓", fontSize = 25.sp, color = fg.copy(alpha = 0.62f))
+                    Text("✓", fontSize = 28.sp, color = fg.copy(alpha = 0.62f))
                 }
             }
         }
@@ -274,7 +274,7 @@ private fun LineRow(
         ) {
             Text(
                 text = stringResource(R.string.common_delete),
-                fontSize = 25.sp,
+                fontSize = 28.sp,
                 color = androidx.compose.material3.LocalContentColor.current,
                 modifier = Modifier.padding(horizontal = 14.dp),
             )

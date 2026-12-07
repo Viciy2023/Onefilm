@@ -80,7 +80,7 @@ fun TvosPreviewHint(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier.fillMaxWidth().padding(top = 10.dp),
-        style = TvosType.hint.copy(fontSize = 21.sp),
+        style = TvosType.hint.copy(fontSize = 25.sp),
         color = p.label2,
     )
 }
@@ -120,7 +120,7 @@ fun TvosSplashPreview(live: Boolean, modifier: Modifier = Modifier) {
                 } else {
                     Text(
                         text = if (live) "ONETV" else "ONEFILM",
-                        style = TvosType.heading.copy(fontSize = 43.sp, fontWeight = FontWeight.Black),
+                        style = TvosType.heading.copy(fontSize = 30.sp, fontWeight = FontWeight.Black),
                         color = fg,
                     )
                 }
@@ -159,7 +159,7 @@ fun TvosSplashPreview(live: Boolean, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(12.dp))
             Text(
                 text = if (live) "正在连接直播…" else "正在加载…",
-                style = TvosType.hint.copy(fontSize = 17.sp),
+                style = TvosType.hint.copy(fontSize = 20.sp),
                 color = if (live) Color(0x8CFFFFFF) else Color(0xFF8E8E93),
             )
         }
@@ -190,9 +190,9 @@ private fun TvosThemeMock(dark: Boolean, modifier: Modifier = Modifier) {
         val s = (maxWidth.value / 720f).coerceIn(0.5f, 1.6f)
         Column(Modifier.fillMaxSize().padding(16.dp * s, 14.dp * s), verticalArrangement = Arrangement.spacedBy(12.dp * s)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp * s)) {
-                Text("OneFilm", color = fg, fontSize = 17.sp * s, fontWeight = FontWeight.ExtraBold)
+                Text("OneFilm", color = fg, fontSize = 20.sp * s, fontWeight = FontWeight.ExtraBold)
                 listOf("首页", "电影", "剧集", "我的").forEach {
-                    Text(it, color = fg.copy(alpha = 0.92f), fontSize = 17.sp * s)
+                    Text(it, color = fg.copy(alpha = 0.92f), fontSize = 20.sp * s)
                 }
             }
             Box(
@@ -214,7 +214,7 @@ private fun TvosThemeMock(dark: Boolean, modifier: Modifier = Modifier) {
                         .background(focus)
                         .padding(horizontal = 13.dp * s, vertical = 6.dp * s),
                 ) {
-                    Text("立即观看", color = focusFg, fontSize = 17.sp * s, fontWeight = FontWeight.Bold)
+                    Text("立即观看", color = focusFg, fontSize = 20.sp * s, fontWeight = FontWeight.Bold)
                 }
             }
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp * s)) {
@@ -242,13 +242,13 @@ fun TvosThemePreview(mode: Int, modifier: Modifier = Modifier) {
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) {
                     TvosThemeMock(dark = false)
                 }
-                Text("简约", style = TvosType.hint.copy(fontSize = 21.sp), color = p.label2, modifier = Modifier.padding(top = 6.dp).fillMaxWidth())
+                Text("简约", style = TvosType.hint.copy(fontSize = 25.sp), color = p.label2, modifier = Modifier.padding(top = 6.dp).fillMaxWidth())
             }
             Column(Modifier.weight(1f)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) {
                     TvosThemeMock(dark = true)
                 }
-                Text("暗黑", style = TvosType.hint.copy(fontSize = 21.sp), color = p.label2, modifier = Modifier.padding(top = 6.dp).fillMaxWidth())
+                Text("暗黑", style = TvosType.hint.copy(fontSize = 25.sp), color = p.label2, modifier = Modifier.padding(top = 6.dp).fillMaxWidth())
             }
         }
     } else {
@@ -280,7 +280,7 @@ fun TvosPosterPreview(wide: Boolean, modifier: Modifier = Modifier) {
             val frameW = maxWidth
             Text(
                 "首页海报墙",
-                style = TvosType.hint.copy(fontSize = 17.sp),
+                style = TvosType.hint.copy(fontSize = 20.sp),
                 color = Color(0x8CFFFFFF),
                 modifier = Modifier.align(Alignment.TopStart),
             )
@@ -391,7 +391,7 @@ fun TvosWallpaperCards(
                         ) {
                             Text(
                                 text = option.label,
-                                style = TvosType.hint.copy(fontSize = 21.sp),
+                                style = TvosType.hint.copy(fontSize = 25.sp),
                                 color = when {
                                     focused -> Color.Black
                                     option.value in 1..4 -> Color(0xFF1C1C1E)
@@ -411,7 +411,7 @@ fun TvosWallpaperCards(
                                         .background(if (focused) Color.Black else p.focus),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("✓", color = if (focused) Color.White else p.focusFg, fontSize = 17.sp)
+                                    Text("✓", color = if (focused) Color.White else p.focusFg, fontSize = 20.sp)
                                 }
                             }
                         }
@@ -445,11 +445,11 @@ fun TvosInfoCard(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(tvosText(title), style = TvosType.hint.copy(fontSize = 23.sp), color = accent ?: p.label2)
+        Text(tvosText(title), style = TvosType.hint.copy(fontSize = 25.sp), color = accent ?: p.label2)
         lines.forEach { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("·", style = TvosType.value.copy(fontSize = 23.sp), color = p.label3)
-                Text(tvosText(line), style = TvosType.value.copy(fontSize = 23.sp), color = p.label)
+                Text("·", style = TvosType.value.copy(fontSize = 25.sp), color = p.label3)
+                Text(tvosText(line), style = TvosType.value.copy(fontSize = 25.sp), color = p.label)
             }
         }
     }
@@ -469,15 +469,15 @@ fun TvosLanguageSample(tag: String, modifier: Modifier = Modifier) {
             .padding(horizontal = 22.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(phrase, style = TvosType.heading.copy(fontSize = 43.sp), color = p.label)
+        Text(phrase, style = TvosType.heading.copy(fontSize = 30.sp), color = p.label)
         Text(
             text = "界面语言 · $languageName" + if (tag.isBlank()) "（跟随系统）" else "",
-            style = TvosType.hint.copy(fontSize = 21.sp),
+            style = TvosType.hint.copy(fontSize = 25.sp),
             color = p.label2,
         )
         Text(
             text = "切换后立即重建界面生效",
-            style = TvosType.hint.copy(fontSize = 21.sp),
+            style = TvosType.hint.copy(fontSize = 25.sp),
             color = p.label3,
         )
     }
@@ -514,7 +514,7 @@ fun TvosEmptyHint(text: String, modifier: Modifier = Modifier) {
             .background(p.sel.copy(alpha = 0.55f))
             .padding(20.dp),
     ) {
-        Text(text, style = TvosType.hint.copy(fontSize = 23.sp), color = p.label3)
+        Text(text, style = TvosType.hint.copy(fontSize = 25.sp), color = p.label3)
     }
 }
 
@@ -537,7 +537,7 @@ fun TvosAiSubtitlePreview(
         4 -> Color(0xFF8AE8FF)
         else -> Color.White
     }
-    val size = 34.sp * style.sizeScale
+    val size = 30.sp * style.sizeScale
     val family = when (style.font) {
         1 -> androidx.compose.ui.text.font.FontFamily.SansSerif
         2 -> androidx.compose.ui.text.font.FontFamily.Serif
@@ -568,7 +568,7 @@ fun TvosAiSubtitlePreview(
         ) {
             Text(
                 "播放画面",
-                style = TvosType.hint.copy(fontSize = 21.sp),
+                style = TvosType.hint.copy(fontSize = 25.sp),
                 color = Color(0x4DFFFFFF),
                 modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
             )
@@ -648,7 +648,7 @@ fun TvosSubtitlePreview(
         ) {
             Text(
                 text = "播放画面",
-                style = TvosType.hint.copy(fontSize = 21.sp),
+                style = TvosType.hint.copy(fontSize = 25.sp),
                 color = Color(0x4DFFFFFF),
                 modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
             )
@@ -748,14 +748,14 @@ fun TvosDanmakuPreview(
         ) {
             Text(
                 text = "播放画面",
-                style = TvosType.hint.copy(fontSize = 21.sp),
+                style = TvosType.hint.copy(fontSize = 25.sp),
                 color = Color(0x4DFFFFFF),
                 modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
             )
             if (!show) {
                 Text(
                     text = "弹幕已关闭",
-                    style = TvosType.heading.copy(fontSize = 32.sp),
+                    style = TvosType.heading.copy(fontSize = 30.sp),
                     color = p.label2,
                     modifier = Modifier.align(Alignment.Center),
                 )
@@ -854,8 +854,8 @@ fun TvosStoragePreview(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("缓存占用", style = TvosType.value.copy(fontSize = 25.sp), color = p.label2)
-            Text(usedLabel, style = TvosType.heading.copy(fontSize = 34.sp), color = p.label)
+            Text("缓存占用", style = TvosType.value.copy(fontSize = 28.sp), color = p.label2)
+            Text(usedLabel, style = TvosType.heading.copy(fontSize = 30.sp), color = p.label)
         }
         Box(
             Modifier
@@ -874,7 +874,7 @@ fun TvosStoragePreview(
         }
         Text(
             text = "上限 $limitMb MB · 历史保留 $days 天 · 清理后回到 0 B",
-            style = TvosType.hint.copy(fontSize = 21.sp),
+            style = TvosType.hint.copy(fontSize = 25.sp),
             color = p.label3,
         )
     }
@@ -910,20 +910,20 @@ fun TvosAboutPreview(
         ) {
             Text(
                 text = "壹",
-                style = TvosType.heading.copy(fontSize = 43.sp),
+                style = TvosType.heading.copy(fontSize = 30.sp),
                 color = p.focusFg,
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("壹家影院 OneFilm", style = TvosType.value.copy(fontSize = 32.sp), color = p.label)
-            Text("当前版本 $version", style = TvosType.hint.copy(fontSize = 23.sp), color = p.label2)
+            Text("壹家影院 OneFilm", style = TvosType.value.copy(fontSize = 30.sp), color = p.label)
+            Text("当前版本 $version", style = TvosType.hint.copy(fontSize = 25.sp), color = p.label2)
             Text(
                 text = when {
                     latest.isBlank() -> "最新版本获取中…"
                     hasUpdate -> "发现新版本 $latest"
                     else -> "已是最新版本"
                 },
-                style = TvosType.hint.copy(fontSize = 23.sp),
+                style = TvosType.hint.copy(fontSize = 25.sp),
                 color = if (hasUpdate) p.green else p.label3,
             )
         }
@@ -961,13 +961,13 @@ fun TvosQrPreview(
             } else {
                 Text(
                     text = "二维码不可用",
-                    style = TvosType.hint.copy(fontSize = 21.sp),
+                    style = TvosType.hint.copy(fontSize = 25.sp),
                     color = Color(0xFF636366),
                 )
             }
         }
         if (label.isNotBlank()) {
-            Text(label, style = TvosType.hint.copy(fontSize = 21.sp), color = p.label2)
+            Text(label, style = TvosType.hint.copy(fontSize = 25.sp), color = p.label2)
         }
     }
 }

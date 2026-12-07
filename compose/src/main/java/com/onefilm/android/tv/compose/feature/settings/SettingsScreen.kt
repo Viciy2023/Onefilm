@@ -1052,7 +1052,7 @@ fun SettingsScreen(
                     }
                     Text(
                         text = stringResource(R.string.settings_ai_subtitle_model) + "  " + modelText,
-                        fontSize = 17.sp,
+                        fontSize = 20.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1093,20 +1093,20 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     stringResource(R.string.settings_ai_subtitle_privacy),
-                    fontSize = 15.sp,
+                    fontSize = 18.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val aiErr = aiDownloadError
                 if (aiErr != null) {
                     Text(
                         stringResource(R.string.settings_ai_subtitle_failed, aiErr),
-                        fontSize = 15.sp,
+                        fontSize = 18.sp,
                         color = MaterialTheme.colorScheme.error,
                     )
                 } else if (aiModelBridge != null && !aiInstalled) {
                     Text(
                         stringResource(R.string.settings_ai_subtitle_unavailable),
-                        fontSize = 15.sp,
+                        fontSize = 18.sp,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -1170,7 +1170,7 @@ fun SettingsScreen(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         stringResource(R.string.settings_ai_endpoint_hint),
-                        fontSize = 15.sp,
+                        fontSize = 18.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 2.dp),
                     )
@@ -1229,7 +1229,7 @@ fun SettingsScreen(
                     if (result != null) {
                         Text(
                             result,
-                            fontSize = 15.sp,
+                            fontSize = 18.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             color = if (result.startsWith("✓")) {
@@ -1246,7 +1246,7 @@ fun SettingsScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     stringResource(R.string.settings_ai_subtitle_test_hint),
-                    fontSize = 15.sp,
+                    fontSize = 18.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 2.dp),
                 )
@@ -1879,13 +1879,13 @@ fun SettingsScreen(
         ) {
             Text(
                 text = stringResource(R.string.settings_startup_title),
-                fontSize = 21.sp,
+                fontSize = 25.sp,
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = stringResource(R.string.settings_startup_hint),
-                fontSize = 15.sp,
+                fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(10.dp))
@@ -1930,11 +1930,11 @@ fun SettingsScreen(
             width = 380.dp,
             padding = 12.dp,
         ) {
-            Text(stringResource(R.string.settings_clear_cache_confirm), fontSize = 21.sp)
+            Text(stringResource(R.string.settings_clear_cache_confirm), fontSize = 25.sp)
             Spacer(Modifier.height(6.dp))
             Text(
                 stringResource(R.string.settings_clear_cache_hint),
-                fontSize = 17.sp,
+                fontSize = 20.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(10.dp))
@@ -1972,8 +1972,8 @@ fun SettingsScreen(
         ) {
             Text(
                 text = stringResource(R.string.settings_poster_style_hint),
-                fontSize = 21.sp,
-                lineHeight = 25.sp,
+                fontSize = 25.sp,
+                lineHeight = 28.sp,
             )
         }
     }
@@ -1995,12 +1995,12 @@ fun SettingsScreen(
         ) {
             Text(
                 text = configMessageTitle ?: if (configMessageSuccess) stringResource(R.string.settings_loaded) else stringResource(R.string.settings_load_failed),
-                fontSize = 21.sp,
+                fontSize = 25.sp,
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = message,
-                fontSize = 17.sp,
+                fontSize = 20.sp,
                 color = if (configMessageSuccess) MaterialTheme.colorScheme.onSurface
                 else MaterialTheme.colorScheme.error,
             )
@@ -2066,7 +2066,7 @@ private fun ConfigEditPanel(
         if (depotLines.isNotEmpty()) {
             Text(
                 depotTitle.ifBlank { stringResource(R.string.settings_depot_lines) },
-                fontSize = 17.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -2082,7 +2082,7 @@ private fun ConfigEditPanel(
         if (savedLines.isNotEmpty()) {
             Text(
                 stringResource(R.string.settings_saved_lines),
-                fontSize = 17.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -2120,13 +2120,13 @@ private fun ConfigEditPanel(
             )
             Text(
                 stringResource(R.string.settings_scan_hint),
-                fontSize = 15.sp,
+                fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }
         error?.takeIf { it.isNotBlank() }?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 17.sp)
+            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 20.sp)
         }
         Row(
             Modifier.fillMaxWidth(),
@@ -2210,11 +2210,11 @@ private fun AiEndpointPanel(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Text(title, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         if (savedLines.isNotEmpty()) {
             Text(
                 stringResource(R.string.settings_saved_lines),
-                fontSize = 17.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -2290,13 +2290,13 @@ private fun AiEndpointPanel(
             )
             Text(
                 stringResource(R.string.settings_scan_hint),
-                fontSize = 15.sp,
+                fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }
         error?.takeIf { it.isNotBlank() }?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 17.sp)
+            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 20.sp)
         }
         Row(
             Modifier.fillMaxWidth(),
@@ -2338,7 +2338,7 @@ private fun ConfigTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            textStyle = TextStyle(fontSize = 21.sp, color = MaterialTheme.colorScheme.onSurface),
+            textStyle = TextStyle(fontSize = 25.sp, color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             visualTransformation = if (password) {
                 PasswordVisualTransformation()
@@ -2351,7 +2351,7 @@ private fun ConfigTextField(
                     if (value.isBlank()) {
                         Text(
                             placeholder,
-                            fontSize = 17.sp,
+                            fontSize = 20.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -2399,7 +2399,7 @@ private fun SavedLineRow(
                 val hasName = name.isNotBlank() && name != url
                 Text(
                     if (hasName) name else url,
-                    fontSize = 17.sp,
+                    fontSize = 20.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -2408,7 +2408,7 @@ private fun SavedLineRow(
                 if (hasName) {
                     Text(
                         url,
-                        fontSize = 15.sp,
+                        fontSize = 18.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2494,7 +2494,7 @@ private fun EpgEditPanel(
         if (saved.isNotEmpty()) {
             Text(
                 stringResource(R.string.settings_saved_lines),
-                fontSize = 17.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -2525,7 +2525,7 @@ private fun EpgEditPanel(
         )
         Text(
             stringResource(R.string.settings_epg_hint),
-            fontSize = 15.sp,
+            fontSize = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         qrBitmap?.let { bitmap ->
@@ -2537,7 +2537,7 @@ private fun EpgEditPanel(
             )
             Text(
                 stringResource(R.string.settings_scan_hint),
-                fontSize = 15.sp,
+                fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
@@ -2581,7 +2581,7 @@ private fun UaEditPanel(
         )
         Text(
             stringResource(R.string.settings_ua_hint),
-            fontSize = 15.sp,
+            fontSize = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(
@@ -2638,7 +2638,7 @@ private fun BlockWordsEditPanel(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SettingsButton(text = stringResource(R.string.settings_back), onClick = onBack)
             Spacer(Modifier.weight(1f))
-            Text(stringResource(R.string.settings_danmaku_block), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.settings_danmaku_block), fontSize = 25.sp, fontWeight = FontWeight.Bold)
         }
         CompactTextField(
             value = value,
@@ -2648,7 +2648,7 @@ private fun BlockWordsEditPanel(
         )
         Text(
             stringResource(R.string.settings_keywords_hint),
-            fontSize = 15.sp,
+            fontSize = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2692,7 +2692,7 @@ private fun SettingsGroupTitle(
     ) {
         Text(
             text = "$index、$title",
-            fontSize = 23.sp,
+            fontSize = 25.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
             maxLines = 1,
@@ -2821,7 +2821,7 @@ private fun ConfigRow(
             .padding(horizontal = 10.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.width(6.dp))
         Box(
             modifier = Modifier
@@ -2834,14 +2834,14 @@ private fun ConfigRow(
         ) {
             Text(
                 value.ifBlank { stringResource(R.string.settings_not_configured) },
-                fontSize = 15.sp,
+                fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.width(4.dp))
-        Text("›", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -2873,7 +2873,7 @@ private fun CompactTextField(
         onValueChange = onValueChange,
         singleLine = true,
         textStyle = TextStyle(
-            fontSize = 21.sp,
+            fontSize = 25.sp,
             color = MaterialTheme.colorScheme.onSurface,
         ),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -2894,7 +2894,7 @@ private fun CompactTextField(
                 if (value.isBlank()) {
                     Text(
                         placeholder,
-                        fontSize = 17.sp,
+                        fontSize = 20.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -2999,7 +2999,7 @@ private fun ExpandableChoiceRow(
         ) {
             Text(
                 title,
-                fontSize = 17.sp,
+                fontSize = 20.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -3007,7 +3007,7 @@ private fun ExpandableChoiceRow(
             Spacer(Modifier.width(6.dp))
             Text(
                 selectedLabel,
-                fontSize = 15.sp,
+                fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -3016,7 +3016,7 @@ private fun ExpandableChoiceRow(
             Spacer(Modifier.width(4.dp))
             Text(
                 if (expanded) "︿" else "›",
-                fontSize = 21.sp,
+                fontSize = 25.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -3101,7 +3101,7 @@ private fun ChoiceRow(
     ) {
         Text(
             title,
-            fontSize = 21.sp,
+            fontSize = 25.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -3109,14 +3109,14 @@ private fun ChoiceRow(
         Spacer(Modifier.width(6.dp))
         Text(
             selectedLabel,
-            fontSize = 17.sp,
+            fontSize = 20.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 96.dp),
         )
         Spacer(Modifier.width(4.dp))
-        Text("›", fontSize = 23.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("›", fontSize = 25.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     if (dialogVisible) {
@@ -3132,13 +3132,13 @@ private fun ChoiceRow(
         ) {
             Text(
                 title,
-                fontSize = 23.sp,
+                fontSize = 25.sp,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     subtitle,
-                    fontSize = 17.sp,
+                    fontSize = 20.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 6.dp),
@@ -3179,7 +3179,7 @@ private fun ChoiceRow(
                     ) {
                         Text(
                             text = label,
-                            fontSize = 21.sp,
+                            fontSize = 25.sp,
                             color = if (selected) MaterialTheme.colorScheme.background
                             else MaterialTheme.colorScheme.onSurface,
                         )
@@ -3230,7 +3230,7 @@ private fun SettingChip(
     ) {
         Text(
             text = label,
-            fontSize = 17.sp,
+            fontSize = 20.sp,
             color = if (selected) MaterialTheme.colorScheme.background
             else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
@@ -3260,21 +3260,21 @@ private fun ActionRow(
     ) {
         Text(
             title,
-            fontSize = 17.sp,
+            fontSize = 20.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Text(
             value,
-            fontSize = 15.sp,
+            fontSize = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 120.dp),
         )
         Spacer(Modifier.width(4.dp))
-        Text("›", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -3286,7 +3286,7 @@ private fun InfoRow(title: String, value: String) {
     ) {
         Text(
             title,
-            fontSize = 17.sp,
+            fontSize = 20.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -3294,7 +3294,7 @@ private fun InfoRow(title: String, value: String) {
         Spacer(Modifier.width(6.dp))
         Text(
             value,
-            fontSize = 15.sp,
+            fontSize = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -3312,7 +3312,7 @@ private fun InfoRowFull(title: String, value: String) {
     ) {
         Text(
             text = "$title：$value",
-            fontSize = 17.sp,
+            fontSize = 20.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -3357,13 +3357,13 @@ private fun SearchSitesDialog(
                 ) {
                     Text(
                         stringResource(R.string.settings_search_sites),
-                        fontSize = 25.sp,
+                        fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.width(12.dp))
                     Text(
                         stringResource(R.string.settings_selected_count, states.count { it.value }, sites.size),
-                        fontSize = 21.sp,
+                        fontSize = 25.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.weight(1f))
@@ -3382,14 +3382,14 @@ private fun SearchSitesDialog(
                 Spacer(Modifier.height(10.dp))
                 Text(
                     stringResource(R.string.settings_search_sites_hint),
-                    fontSize = 17.sp,
+                    fontSize = 20.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
                 if (sites.isEmpty()) {
                     Text(
                         stringResource(R.string.settings_no_search_site),
-                        fontSize = 21.sp,
+                        fontSize = 25.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
                     )
@@ -3488,7 +3488,7 @@ private fun SiteToggleRow(
         Spacer(Modifier.width(8.dp))
         Text(
             site.name.ifBlank { site.key },
-            fontSize = 21.sp,
+            fontSize = 25.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 150.dp),
@@ -3496,7 +3496,7 @@ private fun SiteToggleRow(
         Spacer(Modifier.width(6.dp))
         Text(
             site.key,
-            fontSize = 15.sp,
+            fontSize = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

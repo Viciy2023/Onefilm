@@ -79,7 +79,7 @@ fun TvosDialogCard(
     ) {
         Text(
             text = title,
-            style = TvosType.heading.copy(fontSize = 46.sp, lineHeight = 63.sp),
+            style = TvosType.heading.copy(fontSize = 30.sp, lineHeight = 30.sp),
             color = p.label,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
@@ -87,7 +87,7 @@ fun TvosDialogCard(
         Spacer(Modifier.height(10.dp))
         Text(
             text = message,
-            style = TvosType.value.copy(lineHeight = 46.sp),
+            style = TvosType.value.copy(lineHeight = 30.sp),
             color = p.label2,
             textAlign = messageAlign,
             modifier = Modifier.fillMaxWidth(),
@@ -312,7 +312,7 @@ fun TvosTip(
         }
         Text(
             text = (if (withPrefix) stringResource(R.string.app_tip_prefix) else "") + text,
-            style = TvosType.body.copy(fontSize = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+            style = TvosType.body.copy(fontSize = 30.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
             color = p.label,
         )
     }
@@ -389,7 +389,7 @@ fun TvosUpdateDialog(
         ) {
             Text(
                 text = stringResource(R.string.app_update_title, version),
-                style = TvosType.heading.copy(fontSize = 46.sp, lineHeight = 63.sp),
+                style = TvosType.heading.copy(fontSize = 30.sp, lineHeight = 30.sp),
                 color = p.label,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -437,7 +437,7 @@ fun TvosUpdateDialog(
             ) {
                 Text(
                     text = notes,
-                    style = TvosType.body.copy(lineHeight = 46.sp),
+                    style = TvosType.body.copy(lineHeight = 30.sp),
                     color = p.label2,
                     textAlign = TextAlign.Start,
                     modifier = Modifier.verticalScroll(notesScroll),
