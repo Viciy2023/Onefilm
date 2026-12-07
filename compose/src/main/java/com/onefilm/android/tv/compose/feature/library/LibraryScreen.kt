@@ -104,55 +104,8 @@ fun LibraryScreen(
         val p = LocalTvosPalette.current
         Column(
             Modifier.fillMaxSize().background(p.canvas)
-                .padding(horizontal = 80.dp, vertical = 56.dp),
+                .padding(start = 80.dp, end = 80.dp, top = 28.dp, bottom = 56.dp),
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (historyMode) {
-                        stringResource(R.string.library_history_title)
-                    } else {
-                        stringResource(R.string.library_favorites_title)
-                    },
-                    fontSize = 38.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.6).sp,
-                    color = p.label,
-                )
-                Spacer(Modifier.width(14.dp))
-                Text(
-                    text = if (historyMode) {
-                        "${entries.size} 条记录"
-                    } else {
-                        "${entries.size} 部已收藏"
-                    },
-                    fontSize = 17.sp,
-                    color = p.label2,
-                )
-                Spacer(Modifier.weight(1f))
-                TvosActionButton(
-                    text = if (deleteMode) {
-                        stringResource(R.string.library_exit_delete)
-                    } else if (historyMode) {
-                        stringResource(R.string.library_delete_records)
-                    } else {
-                        stringResource(R.string.library_delete_favorites)
-                    },
-                    enabled = entries.isNotEmpty(),
-                    onClick = { deleteMode = !deleteMode },
-                )
-                if (historyMode) {
-                    Spacer(Modifier.width(10.dp))
-                    TvosActionButton(
-                        text = stringResource(R.string.library_delete_all),
-                        enabled = entries.isNotEmpty(),
-                        onClick = { pendingClear = true },
-                    )
-                }
-            }
-            Spacer(Modifier.height(26.dp))
 
             when {
                 data == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -163,31 +116,42 @@ fun LibraryScreen(
                     }
                 }
 
-                entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = if (historyMode) Icons.Outlined.History else Icons.Outlined.Star,
-                            contentDescription = null,
-                            tint = p.label3,
-                            modifier = Modifier.size(56.dp),
+                entries.isEmpty() -> Column(Modifier.fillMaxSize()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        LibraryActions(
+                            historyMode = historyMode,
+                            deleteMode = deleteMode,
+                            enabled = false,
+                            onToggleDelete = { deleteMode = !deleteMode },
+                            onClear = { pendingClear = true },
                         )
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = if (historyMode) {
-                                stringResource(R.string.library_empty_history)
-                            } else {
-                                stringResource(R.string.library_empty_favorites)
-                            },
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = p.label,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = if (historyMode) "播放过的影片会出现在这里" else "在详情页按「加入收藏」后会出现在这里",
-                            fontSize = 20.sp,
-                            color = p.label2,
-                        )
+                    }
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = if (historyMode) Icons.Outlined.History else Icons.Outlined.Star,
+                                contentDescription = null,
+                                tint = p.label3,
+                                modifier = Modifier.size(56.dp),
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                text = if (historyMode) {
+                                    stringResource(R.string.library_empty_history)
+                                } else {
+                                    stringResource(R.string.library_empty_favorites)
+                                },
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = p.label,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = if (historyMode) "播放过的影片会出现在这里" else "在详情页按「加入收藏」后会出现在这里",
+                                fontSize = 20.sp,
+                                color = p.label2,
+                            )
+                        }
                     }
                 }
 
@@ -201,13 +165,37 @@ fun LibraryScreen(
                     } else {
                         if (historyMode) "按 OK 播放 · 长按 OK 移除" else "按 OK 查看详情 · 长按 OK 移除"
                     }
+                    // 标题行与右侧动作同一条水平线。
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (historyMode) "继续观看" else "待看清单",
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = p.label,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = if (historyMode) "${entries.size} 条记录" else "${entries.size} 部已收藏",
+                            fontSize = 15.sp,
+                            color = p.label2,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        LibraryActions(
+                            historyMode = historyMode,
+                            deleteMode = deleteMode,
+                            enabled = entries.isNotEmpty(),
+                            onToggleDelete = { deleteMode = !deleteMode },
+                            onClear = { pendingClear = true },
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(hint, fontSize = 15.sp, color = p.label2)
+                    Spacer(Modifier.height(14.dp))
                     if (historyMode) {
-                        val threshold = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
+                        val threshold = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
                         val recent = entries.filter { it.lastPlayedAt <= 0L || it.lastPlayedAt >= threshold }
                         val earlier = entries.filter { it.lastPlayedAt > 0L && it.lastPlayedAt < threshold }
-                        LibraryShelf(
-                            title = "继续观看",
-                            hint = hint,
+                        LibraryRow(
                             entries = recent,
                             historyMode = true,
                             deleteMode = deleteMode,
@@ -218,9 +206,16 @@ fun LibraryScreen(
                         )
                         if (earlier.isNotEmpty()) {
                             Spacer(Modifier.height(24.dp))
-                            LibraryShelf(
-                                title = "更早",
-                                hint = "30 天之前的记录",
+                            Text(
+                                text = "更早",
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = p.label,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text("7 天之前的记录", fontSize = 15.sp, color = p.label2)
+                            Spacer(Modifier.height(14.dp))
+                            LibraryRow(
                                 entries = earlier,
                                 historyMode = true,
                                 deleteMode = deleteMode,
@@ -231,9 +226,7 @@ fun LibraryScreen(
                             )
                         }
                     } else {
-                        LibraryShelf(
-                            title = "待看清单",
-                            hint = hint,
+                        LibraryRow(
                             entries = entries,
                             historyMode = false,
                             deleteMode = deleteMode,
@@ -308,9 +301,7 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun LibraryShelf(
-    title: String,
-    hint: String,
+private fun LibraryRow(
     entries: List<MediaCard>,
     historyMode: Boolean,
     deleteMode: Boolean,
@@ -319,49 +310,62 @@ private fun LibraryShelf(
     onOpen: (MediaCard) -> Unit,
     onLongPress: (MediaCard) -> Unit,
 ) {
-    val p = LocalTvosPalette.current
-    Column {
-        Text(
-            text = title,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = p.label,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = hint,
-            fontSize = 15.sp,
-            color = p.label2,
-        )
-        Spacer(Modifier.height(14.dp))
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                start = 4.dp,
-                end = 4.dp,
-                top = 6.dp,
-                bottom = 12.dp,
-            ),
-        ) {
-            items(
-                count = entries.size,
-                key = { index -> "${entries[index].key}:${entries[index].id}:$index" },
-            ) { index ->
-                val card = entries[index]
-                val cardKey = "${card.key}:${card.id}"
-                val requester = focusRequesters.getOrPut(cardKey) { FocusRequester() }
-                LibraryCard(
-                    card = card,
-                    historyMode = historyMode,
-                    deleteMode = deleteMode,
-                    modifier = Modifier
-                        .focusRequester(requester)
-                        .onFocusChanged { if (it.isFocused) onFocusedKey(cardKey) },
-                    onOpen = { onOpen(card) },
-                    onLongPress = { onLongPress(card) },
-                )
-            }
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 4.dp,
+            end = 4.dp,
+            top = 6.dp,
+            bottom = 12.dp,
+        ),
+    ) {
+        items(
+            count = entries.size,
+            key = { index -> "${entries[index].key}:${entries[index].id}:$index" },
+        ) { index ->
+            val card = entries[index]
+            val cardKey = "${card.key}:${card.id}"
+            val requester = focusRequesters.getOrPut(cardKey) { FocusRequester() }
+            LibraryCard(
+                card = card,
+                historyMode = historyMode,
+                deleteMode = deleteMode,
+                modifier = Modifier
+                    .focusRequester(requester)
+                    .onFocusChanged { if (it.isFocused) onFocusedKey(cardKey) },
+                onOpen = { onOpen(card) },
+                onLongPress = { onLongPress(card) },
+            )
         }
+    }
+}
+
+@Composable
+private fun LibraryActions(
+    historyMode: Boolean,
+    deleteMode: Boolean,
+    enabled: Boolean,
+    onToggleDelete: () -> Unit,
+    onClear: () -> Unit,
+) {
+    TvosActionButton(
+        text = if (deleteMode) {
+            stringResource(R.string.library_exit_delete)
+        } else if (historyMode) {
+            stringResource(R.string.library_delete_records)
+        } else {
+            stringResource(R.string.library_delete_favorites)
+        },
+        enabled = enabled,
+        onClick = onToggleDelete,
+    )
+    if (historyMode) {
+        Spacer(Modifier.width(10.dp))
+        TvosActionButton(
+            text = stringResource(R.string.library_delete_all),
+            enabled = enabled,
+            onClick = onClear,
+        )
     }
 }
 
