@@ -223,7 +223,7 @@ private fun NetdiskContent(
     // 空间列表根部不拦截，交给宿主（回到首页）。
     BackHandler(enabled = inForm || currentDrive != null) { back() }
 
-    Column(Modifier.fillMaxSize().padding(start = SafeH, end = SafeH, top = 28.dp, bottom = SafeV)) {
+    Column(Modifier.fillMaxSize().padding(start = SafeH, end = SafeH, top = 12.dp, bottom = SafeV)) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

@@ -1016,7 +1016,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 80.dp, vertical = 60.dp)
+                    .padding(horizontal = 80.dp, vertical = 24.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(p.panel.copy(alpha = 0.92f)),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -1038,7 +1038,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                             onClick = { categoryIndex = index; itemIndex = 0; zone = "items" },
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 12.dp),
+                                modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {

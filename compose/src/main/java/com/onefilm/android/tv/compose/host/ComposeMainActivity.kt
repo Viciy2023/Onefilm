@@ -654,7 +654,7 @@ class ComposeMainActivity : ComponentActivity() {
                     isTv = isTv,
                     currentRoute = route,
                     showTabs = route?.startsWith("detail") != true && route?.startsWith("sources") != true &&
-                        route?.startsWith("resolve") != true && route?.startsWith("player") != true,
+                        route?.startsWith("resolve") != true && route?.startsWith("player") != true && route?.startsWith("settings") != true,
                     transparentBackground = isTv,
                     wallpaper = if (isTv) {
                         { LegacyWallpaper() }
@@ -674,7 +674,7 @@ class ComposeMainActivity : ComponentActivity() {
                         val showBrand = route?.startsWith("detail") != true &&
                             route?.startsWith("sources") != true &&
                             route?.startsWith("resolve") != true &&
-                            route?.startsWith("player") != true
+                            route?.startsWith("player") != true && route?.startsWith("settings") != true
                         if (showBrand) {
                             TvTopBar(
                                 currentRoute = route,

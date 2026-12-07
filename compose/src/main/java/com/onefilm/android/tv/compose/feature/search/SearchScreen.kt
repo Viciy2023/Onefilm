@@ -123,7 +123,7 @@ fun SearchScreen(
             val p = LocalTvosPalette.current
             Row(
                 Modifier.fillMaxSize()
-                    .padding(start = 80.dp, end = 80.dp, top = 28.dp, bottom = 56.dp),
+                    .padding(start = 80.dp, end = 80.dp, top = 12.dp, bottom = 56.dp),
                 horizontalArrangement = Arrangement.spacedBy(26.dp),
             ) {
                 // 左栏：搜索框 + 动作 + 常驻键盘
@@ -189,7 +189,7 @@ fun SearchScreen(
             val p = LocalTvosPalette.current
             Column(
                 Modifier.fillMaxSize()
-                    .padding(start = 80.dp, end = 80.dp, top = 28.dp, bottom = 80.dp),
+                    .padding(start = 80.dp, end = 80.dp, top = 12.dp, bottom = 80.dp),
             ) {
                 SearchResults(
                     state = state,

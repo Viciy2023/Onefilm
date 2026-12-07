@@ -104,7 +104,7 @@ fun LibraryScreen(
         val p = LocalTvosPalette.current
         Column(
             Modifier.fillMaxSize()
-                .padding(start = 80.dp, end = 80.dp, top = 28.dp, bottom = 56.dp),
+                .padding(start = 80.dp, end = 80.dp, top = 12.dp, bottom = 56.dp),
         ) {
 
             when {
