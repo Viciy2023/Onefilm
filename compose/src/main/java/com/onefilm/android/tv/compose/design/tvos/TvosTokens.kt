@@ -40,14 +40,14 @@ data class TvosPalette(
 
 /** 暗黑（默认）：纯黑画布 + #1C1C1E 面板 + 白色焦点。 */
 val TvosDarkPalette = TvosPalette(
-    canvas = Color(0xFF000000),
+    canvas = Color(0xFF0E0E10),
     panel = Color(0xFF1C1C1E),
     sidebar = Color(0x0BFFFFFF),
     card = Color(0xFF1C1C1E),
-    label = Color(0xFFFFFFFF),
-    label2 = Color(0xFF98989D),
+    label = Color(0xFFF5F5F7),
+    label2 = Color(0xFF9A9AA0),
     label3 = Color(0xFF8E8E93),
-    sep = Color(0xFF38383A),
+    sep = Color(0x1AFFFFFF),
     sel = Color(0x1AFFFFFF),
     focus = Color(0xFFFFFFFF),
     focusFg = Color(0xFF000000),

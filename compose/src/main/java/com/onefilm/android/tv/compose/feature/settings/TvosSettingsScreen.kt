@@ -643,7 +643,10 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         com.onefilm.android.tv.compose.design.ThemeController.apply(optionIndex)
                         themeMode = optionIndex
                     }
-                    "海报样式" -> ds.setPosterStyle(optionIndex)
+                    "海报样式" -> {
+                        ds.setPosterStyle(optionIndex)
+                        com.onefilm.android.tv.compose.design.PosterStyleController.apply(optionIndex)
+                    }
                     "壁纸切换" -> ds.setWallpaper(
                         wallpaperOptions.getOrNull(optionIndex)?.value ?: (optionIndex + 1),
                     )
@@ -652,6 +655,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     )
                 }
             }
+            // 选项值以真实存储为准；同时让依赖 snapshot 的预览/置灰判断立刻刷新。
+            snapshot = runCatching { ds.load() }.getOrNull()
         }
 
         // ---- S4.2b 地址二屏状态 ----

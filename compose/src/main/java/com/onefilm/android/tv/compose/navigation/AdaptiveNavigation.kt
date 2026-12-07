@@ -107,7 +107,6 @@ fun AdaptiveNavigation(
                                 Box(
                                     Modifier
                                         .fillMaxSize()
-                                        .background(Color.Black.copy(alpha = 0.48f))
                                         .clickable(interactionSource = interaction, indication = null, onClick = onDrawerClose),
                                 )
                                 Box(Modifier.align(Alignment.CenterStart)) { drawer() }

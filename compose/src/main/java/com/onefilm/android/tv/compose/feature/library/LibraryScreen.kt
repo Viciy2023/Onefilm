@@ -192,7 +192,14 @@ fun LibraryScreen(
                     Text(hint, fontSize = 15.sp, color = p.label2)
                     Spacer(Modifier.height(14.dp))
                     if (historyMode) {
-                        val threshold = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
+                        // 分组阈值跟随「历史保留天数」，改了设置回历史页立即按新天数分组。
+                        val recentDays = remember {
+                            runCatching {
+                                com.onefilm.android.tv.compose.bridge.ComposeDependencies
+                                    .settingsDataSource.load().cacheDays
+                            }.getOrDefault(7).coerceAtLeast(1)
+                        }
+                        val threshold = System.currentTimeMillis() - recentDays * 24L * 3600 * 1000
                         val recent = entries.filter { it.lastPlayedAt <= 0L || it.lastPlayedAt >= threshold }
                         val earlier = entries.filter { it.lastPlayedAt > 0L && it.lastPlayedAt < threshold }
                         LibraryRow(
@@ -213,7 +220,7 @@ fun LibraryScreen(
                                 color = p.label,
                             )
                             Spacer(Modifier.height(6.dp))
-                            Text("7 天之前的记录", fontSize = 15.sp, color = p.label2)
+                            Text("$recentDays 天之前的记录", fontSize = 15.sp, color = p.label2)
                             Spacer(Modifier.height(14.dp))
                             LibraryRow(
                                 entries = earlier,
