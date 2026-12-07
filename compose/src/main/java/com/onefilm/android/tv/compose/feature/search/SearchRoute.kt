@@ -1,5 +1,6 @@
 package com.onefilm.android.tv.compose.feature.search
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,6 +53,10 @@ fun SearchRoute(
         onResultVisibilityChange(state !is SearchUiState.Idle)
     }
     val scope = rememberCoroutineScope()
+    // 从搜索页搜索进入结果页时，返回先回搜索页；外部带 q 进入的结果页返回上一页。
+    BackHandler(enabled = initialQuery.isNullOrBlank() && state !is SearchUiState.Idle) {
+        SearchSession.cancel()
+    }
     SearchScreen(
         state = state,
         onSearch = { keyword ->

@@ -194,6 +194,7 @@ fun SearchScreen(
                     state = state,
                     focusToken = focusToken,
                     onCardClick = onCardClick,
+                    onRetry = onRetry,
                 )
             }
         }
@@ -509,6 +510,7 @@ private fun SearchResults(
     state: SearchUiState,
     focusToken: Int = 0,
     onCardClick: (MediaCard) -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     val content = state as? SearchUiState.Content
     val items = content?.items.orEmpty()
@@ -554,35 +556,32 @@ private fun SearchResults(
         }
     }
 
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(
             Modifier
-                .width(160.dp)
+                .width(300.dp)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(vertical = 8.dp),
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface),
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(R.string.search_title),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = "来源",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = content?.let { "(${it.completed}/${it.total})" } ?: "",
+                    text = content?.let { "${it.completed}/${it.total}" } ?: "",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                 )
             }
-            Spacer(Modifier.height(6.dp))
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 SiteButton(
                     text = stringResource(R.string.search_show_all),
@@ -590,7 +589,16 @@ private fun SearchResults(
                     focusEnabled = !restoringCard,
                     onClick = { selectedSite = null },
                 )
-                sites.forEach { site ->
+                sites.forEachIndexed { index, site ->
+                    if (index >= 0) {
+                        Box(
+                            Modifier
+                                .padding(start = 16.dp)
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        )
+                    }
                     SiteButton(
                         text = site,
                         selected = selectedSite == site,
@@ -606,14 +614,44 @@ private fun SearchResults(
                     Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) { com.onefilm.android.tv.compose.design.component.AppLoadingState() }
-                is SearchUiState.Empty -> Box(
+                is SearchUiState.Empty -> Column(
                     Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) { Text(stringResource(R.string.search_no_result, state.keyword), fontSize = 13.sp) }
-                is SearchUiState.Error -> Box(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.search_no_result, state.keyword),
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "换个关键词，或检查「配置中心 → 搜索源」",
+                        fontSize = 20.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                is SearchUiState.Error -> Column(
                     Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) { Text(state.message.ifBlank { stringResource(R.string.search_load_failed) }, fontSize = 13.sp, color = MaterialTheme.colorScheme.error) }
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        "搜索没有完成",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        state.message.ifBlank { stringResource(R.string.search_load_failed) },
+                        fontSize = 20.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = onRetry) {
+                        Text(stringResource(R.string.detail_retry), fontSize = 20.sp)
+                    }
+                }
                 is SearchUiState.Content -> LazyVerticalGrid(
                     columns = GridCells.Fixed(if (PosterStyleController.horizontal) 4 else 5),
                     modifier = Modifier.fillMaxSize(),
@@ -639,6 +677,10 @@ private fun SearchResults(
                                 SearchFocusState.cardKey = cardKey
                                 onCardClick(card)
                             },
+                            titleSize = if (PosterStyleController.horizontal) 24.sp else 27.sp,
+                            subtitleSize = 17.sp,
+                            sourceSize = 15.sp,
+                            focusScale = 1.06f,
                         )
                     }
                 }
@@ -654,21 +696,50 @@ private fun SiteButton(
     focusEnabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Text(
-        text = text,
-        color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface,
-        fontSize = 13.sp,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    Box(
+        Modifier
             .fillMaxWidth()
-            .padding(horizontal = 6.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant)
+            .height(56.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                when {
+                    focused -> MaterialTheme.colorScheme.onSurface
+                    selected -> MaterialTheme.colorScheme.surfaceVariant
+                    else -> Color.Transparent
+                },
+            )
             .focusProperties { canFocus = focusEnabled }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 7.dp),
-    )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = text,
+                color = when {
+                    focused -> MaterialTheme.colorScheme.background
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+                fontSize = 19.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Text(
+                    text = "✓",
+                    color = if (focused) {
+                        MaterialTheme.colorScheme.background
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    fontSize = 17.sp,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+        }
+    }
 }
