@@ -223,7 +223,7 @@ private fun NetdiskContent(
     // 空间列表根部不拦截，交给宿主（回到首页）。
     BackHandler(enabled = inForm || currentDrive != null) { back() }
 
-    Column(Modifier.fillMaxSize().padding(start = SafeH, end = SafeH, top = 12.dp, bottom = SafeV)) {
+    Column(Modifier.fillMaxSize().padding(start = SafeH, end = SafeH, top = 8.dp, bottom = SafeV)) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1080,7 +1080,6 @@ private fun DriveForm(
     var localPath by remember(drive?.id) { mutableStateOf("") }
     var error by remember(drive?.id) { mutableStateOf<String?>(null) }
     var showPicker by remember(drive?.id) { mutableStateOf(false) }
-    var editField by remember(drive?.id) { mutableStateOf<NdField?>(null) }
 
     LaunchedEffect(drive?.id) {
         if (drive != null) {
@@ -1145,12 +1144,12 @@ private fun DriveForm(
                 .clip(RoundedCornerShape(16.dp))
                 .background(p.card.copy(alpha = 0.78f)),
         ) {
-            FormRow(
-                label = stringResource(R.string.netdisk_space_name),
-                value = name,
-                placeholder = stringResource(R.string.netdisk_name_hint),
-                onClick = { editField = NdField.Name },
-            )
+            InlineFieldRow(
+                        label = stringResource(R.string.netdisk_space_name),
+                        value = name,
+                        onValueChange = { name = it },
+                        placeholder = stringResource(R.string.netdisk_name_hint),
+                    )
             RowSeparator()
             when (type) {
                 0 -> {
@@ -1162,61 +1161,63 @@ private fun DriveForm(
                     )
                 }
                 1 -> {
-                    FormRow(
+                    InlineFieldRow(
                         label = stringResource(R.string.netdisk_webdav_url),
                         value = url,
+                        onValueChange = { url = it },
                         placeholder = "https://example.com/dav/",
-                        onClick = { editField = NdField.Url },
                     )
                     RowSeparator()
-                    FormRow(
+                    InlineFieldRow(
                         label = stringResource(R.string.netdisk_init_path),
                         value = initPath,
+                        onValueChange = { initPath = it },
                         placeholder = stringResource(R.string.netdisk_optional),
-                        onClick = { editField = NdField.InitPath },
                     )
                     RowSeparator()
-                    FormRow(
+                    InlineFieldRow(
                         label = stringResource(R.string.netdisk_username),
                         value = username,
+                        onValueChange = { username = it },
                         placeholder = stringResource(R.string.netdisk_optional),
-                        onClick = { editField = NdField.Username },
                     )
                     RowSeparator()
-                    FormRow(
+                    InlineFieldRow(
                         label = stringResource(R.string.netdisk_password),
                         value = password,
+                        onValueChange = { password = it },
                         placeholder = stringResource(R.string.netdisk_optional),
-                        onClick = { editField = NdField.Password },
+                        masked = true,
                     )
                 }
                 else -> {
-                    FormRow(
+                    InlineFieldRow(
                         label = stringResource(R.string.netdisk_alist_url),
                         value = url,
+                        onValueChange = { url = it },
                         placeholder = "https://alist.example.com/",
-                        onClick = { editField = NdField.Url },
                     )
                     RowSeparator()
-                    FormRow(
+                    InlineFieldRow(
                         label = stringResource(R.string.netdisk_init_path),
                         value = initPath,
+                        onValueChange = { initPath = it },
                         placeholder = stringResource(R.string.netdisk_optional),
-                        onClick = { editField = NdField.InitPath },
                     )
                     RowSeparator()
-                    FormRow(
+                    InlineFieldRow(
                         label = stringResource(R.string.netdisk_password),
                         value = password,
+                        onValueChange = { password = it },
                         placeholder = stringResource(R.string.netdisk_optional),
-                        onClick = { editField = NdField.Password },
+                        masked = true,
                     )
                     RowSeparator()
-                    FormRow(
+                    InlineFieldRow(
                         label = stringResource(R.string.netdisk_token_label),
                         value = token,
+                        onValueChange = { token = it },
                         placeholder = stringResource(R.string.netdisk_optional),
-                        onClick = { editField = NdField.Token },
                     )
                 }
             }
@@ -1286,30 +1287,6 @@ private fun DriveForm(
         )
     }
 
-    editField?.let { field ->
-        val label = when (field) {
-            NdField.Name -> stringResource(R.string.netdisk_space_name)
-            NdField.Url -> if (type == 1) {
-                stringResource(R.string.netdisk_webdav_url)
-            } else {
-                stringResource(R.string.netdisk_alist_url)
-            }
-            NdField.InitPath -> stringResource(R.string.netdisk_init_path)
-            NdField.Username -> stringResource(R.string.netdisk_username)
-            NdField.Password -> stringResource(R.string.netdisk_password)
-            NdField.Token -> stringResource(R.string.netdisk_token_label)
-        }
-        TvosTextEditDialog(
-            title = label,
-            hint = stringResource(R.string.netdisk_field_hint),
-            initial = valueOf(field),
-            placeholder = stringResource(R.string.netdisk_optional),
-            confirmLabel = stringResource(R.string.settings_save),
-            password = field == NdField.Password || field == NdField.Token,
-            onConfirm = { setValue(field, it) },
-            onDismiss = { editField = null },
-        )
-    }
 }
 
 @Composable
@@ -1332,6 +1309,65 @@ private fun TypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
             color = LocalContentColor.current,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 22.dp),
+        )
+    }
+}
+
+@Composable
+private fun InlineFieldRow(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    singleLine: Boolean = true,
+    masked: Boolean = false,
+) {
+    val p = LocalTvosPalette.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = FormRowHeight)
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Text(
+            text = label,
+            fontSize = 22.sp,
+            color = p.label2,
+            maxLines = 1,
+            modifier = Modifier.width(FormLabelWidth),
+        )
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = singleLine,
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 24.sp, color = p.label),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(p.label),
+            visualTransformation = if (masked) {
+                androidx.compose.ui.text.input.PasswordVisualTransformation()
+            } else {
+                androidx.compose.ui.text.input.VisualTransformation.None
+            },
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(p.sel)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (value.isBlank()) {
+                        Text(
+                            text = placeholder,
+                            fontSize = 20.sp,
+                            color = p.label3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    inner()
+                }
+            },
         )
     }
 }

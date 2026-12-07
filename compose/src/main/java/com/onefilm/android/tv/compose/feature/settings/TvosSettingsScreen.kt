@@ -258,6 +258,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val itemFocus = remember { List(20) { FocusRequester() } }
         val detailFocus = remember { FocusRequester() }
 
+        // 「网盘」设置项已从设置面板移除（索引 3 跳过），其余索引保持不变。
+        val navCategories = remember { CATALOG.withIndex().filter { it.index != 3 } }
+        LaunchedEffect(categoryIndex) { if (categoryIndex == 3) categoryIndex = 4 }
         val category = CATALOG[categoryIndex]
         var snapshot by remember {
             androidx.compose.runtime.mutableStateOf(
@@ -952,12 +955,14 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     when (zone) {
                         "cats" -> when (key) {
                             Key.DirectionUp -> {
-                                categoryIndex = (categoryIndex - 1 + CATALOG.size) % CATALOG.size
+                                val pos = navCategories.indexOfFirst { it.index == categoryIndex }.coerceAtLeast(0)
+                                categoryIndex = navCategories[(pos - 1 + navCategories.size) % navCategories.size].index
                                 itemIndex = 0
                                 true
                             }
                             Key.DirectionDown -> {
-                                categoryIndex = (categoryIndex + 1) % CATALOG.size
+                                val pos = navCategories.indexOfFirst { it.index == categoryIndex }.coerceAtLeast(0)
+                                categoryIndex = navCategories[(pos + 1) % navCategories.size].index
                                 itemIndex = 0
                                 true
                             }
@@ -1028,7 +1033,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         .fillMaxHeight(),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    CATALOG.forEachIndexed { index, cat ->
+                    navCategories.forEach { (index, cat) ->
                         val selected = index == categoryIndex
                         TvosFocusable(
                             modifier = Modifier.focusRequester(navFocus[index]),
