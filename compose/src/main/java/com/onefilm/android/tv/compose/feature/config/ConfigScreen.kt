@@ -368,7 +368,7 @@ private fun ConfigLineRow(
             } else {
                 "点播"
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (loading) stringResource(R.string.settings_loading) else line.name.ifBlank { line.url },
                     fontSize = 24.sp,
@@ -376,7 +376,7 @@ private fun ConfigLineRow(
                     color = fg,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
