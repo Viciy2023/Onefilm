@@ -64,6 +64,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import com.onefilm.android.tv.compose.design.ThemeController
+import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.bridge.MediaCard
 import com.onefilm.android.tv.compose.bridge.SearchRank
@@ -95,341 +109,316 @@ fun SearchScreen(
     onClearHistory: () -> Unit = {},
 ) {
     var query by remember(initialQuery) { mutableStateOf(initialQuery.orEmpty()) }
-    val firstLetterFocus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
     val hasInitialQuery = !initialQuery.isNullOrBlank()
-    // A card/category click passes an initial query: show the result view
-    // (loading or content) immediately, never the search landing page.
+    // 原版判定：Idle 且无外部关键词才是搜索落地页。
     val landing = state is SearchUiState.Idle && !hasInitialQuery
-
-    Column(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(
-                    start = 12.dp,
-                    top = 2.dp,
-                    end = 12.dp,
-                    bottom = 10.dp,
-                ),
-        ) {
-        if (landing) {
-            SearchLanding(
-                query = query,
-                firstLetterFocus = firstLetterFocus,
-                history = history,
-                hot = hot,
-                rankings = rankings,
-                suggestions = suggestions,
-                onQueryChange = {
-                    query = it
-                    onQueryChange(it)
-                },
-                onSearch = {
-                    if (it.isNotBlank()) {
-                        query = it
-                        keyboard?.hide()
-                        onSearch(it)
-                    }
-                },
-                onClear = {
-                    query = ""
-                    onQueryChange("")
-                },
-                onDelete = {
-                    if (query.isNotEmpty()) {
-                        query = query.dropLast(1)
-                        onQueryChange(query)
-                    }
-                },
-                onClearHistory = onClearHistory,
-            )
-        } else {
-            SearchResults(
-                state = state,
-                focusToken = focusToken,
-                onCardClick = onCardClick,
-            )
-        }
-        }
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
     }
-}
 
-@Composable
-private fun SearchLanding(
-    query: String,
-    firstLetterFocus: FocusRequester,
-    history: List<String>,
-    hot: List<String>,
-    rankings: List<SearchRank>,
-    suggestions: List<String>,
-    onQueryChange: (String) -> Unit,
-    onSearch: (String) -> Unit,
-    onClear: () -> Unit,
-    onDelete: () -> Unit,
-    onClearHistory: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        HistoryPanel(
-            modifier = Modifier.weight(0.22f).fillMaxHeight(),
-            history = history,
-            onSearch = onSearch,
-            onClearHistory = onClearHistory,
-        )
-        SearchCenterPanel(
-            modifier = Modifier.weight(0.42f).fillMaxHeight(),
-            query = query,
-            firstLetterFocus = firstLetterFocus,
-            onQueryChange = onQueryChange,
-            onSearch = onSearch,
-            onClear = onClear,
-            onDelete = onDelete,
-        )
-        DynamicRightPanel(
-            modifier = Modifier.weight(0.36f).fillMaxHeight(),
-            query = query,
-            hot = hot,
-            rankings = rankings,
-            suggestions = suggestions,
-            onSearch = onSearch,
-        )
-    }
-}
-
-@Composable
-private fun Panel(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(6.dp),
-    ) { content() }
-}
-
-@Composable
-private fun HistoryPanel(
-    modifier: Modifier,
-    history: List<String>,
-    onSearch: (String) -> Unit,
-    onClearHistory: () -> Unit,
-) {
-    Panel(modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.search_history), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            if (history.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.search_clear),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 13.sp,
-                    modifier = Modifier.clickable(onClick = onClearHistory).padding(8.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        if (history.isEmpty()) {
-            Text(stringResource(R.string.search_history_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-        } else {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+    if (landing) {
+        TvosTheme(darkTheme = dark) {
+            val p = LocalTvosPalette.current
+            Row(
+                Modifier.fillMaxSize().background(p.canvas)
+                    .padding(start = 80.dp, end = 80.dp, top = 28.dp, bottom = 56.dp),
+                horizontalArrangement = Arrangement.spacedBy(26.dp),
             ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                // 左栏：搜索框 + 动作 + 常驻键盘
+                Column(
+                    Modifier.weight(0.39f).fillMaxHeight()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(p.panel)
+                        .padding(24.dp),
                 ) {
-                    history.forEach { word ->
-                        KeywordChip(text = word, onClick = { onSearch(word) })
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchCenterPanel(
-    modifier: Modifier,
-    query: String,
-    firstLetterFocus: FocusRequester,
-    onQueryChange: (String) -> Unit,
-    onSearch: (String) -> Unit,
-    onClear: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    Panel(modifier) {
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = TextStyle(fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(
-                    1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                    RoundedCornerShape(10.dp),
-                )
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-            decorationBox = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text(
-                            stringResource(R.string.search_hint),
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    inner()
-                }
-            },
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            TvTagButton(text = stringResource(R.string.search_action), modifier = Modifier.weight(1f)) { onSearch(query) }
-            TvTagButton(text = stringResource(R.string.search_remote), modifier = Modifier.weight(1f)) { onSearch(query) }
-            TvTagButton(text = stringResource(R.string.search_clear), modifier = Modifier.weight(1f)) { onClear() }
-            TvTagButton(text = stringResource(R.string.search_delete), modifier = Modifier.weight(1f)) { onDelete() }
-        }
-        Spacer(Modifier.height(6.dp))
-        AlphabetGrid(
-            modifier = Modifier.weight(1f),
-            firstLetterFocus = firstLetterFocus,
-            onPick = { key -> onQueryChange(query + key) },
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.search_keyboard_hint),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 13.sp,
-        )
-    }
-}
-
-@Composable
-private fun AlphabetGrid(
-    modifier: Modifier,
-    firstLetterFocus: FocusRequester,
-    onPick: (String) -> Unit,
-) {
-    val keys = ('A'..'Z').map { it.toString() } + (0..9).map { it.toString() }
-    LaunchedEffect(Unit) {
-        // Focus the alphabet immediately. The old 1200ms delay let the
-        // history "清空" button take initial focus before jumping here.
-        kotlinx.coroutines.delay(40)
-        runCatching { firstLetterFocus.requestFocus() }
-    }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        keys.chunked(6).forEachIndexed { rowIndex, row ->
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEachIndexed { colIndex, key ->
-                    AlphabetKey(
-                        key = key,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        focusRequester = if (rowIndex == 0 && colIndex == 0) firstLetterFocus else null,
-                        onClick = { onPick(key) },
+                    SearchField(query)
+                    Spacer(Modifier.height(12.dp))
+                    ActionRow(
+                        onSearch = { if (query.isNotBlank()) onSearch(query) },
+                        onRemote = { if (query.isNotBlank()) onSearch(query) },
+                        onClear = {
+                            query = ""
+                            onQueryChange("")
+                        },
+                        onDelete = {
+                            if (query.isNotEmpty()) {
+                                query = query.dropLast(1)
+                                onQueryChange(query)
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    TvKeyboard(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        onKey = {
+                            query += it
+                            onQueryChange(query)
+                        },
                     )
                 }
+
+                // 右栏：历史/热搜/榜单 → 输入后变匹配结果（不承载搜索结果页）
+                Column(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(p.panel)
+                        .padding(24.dp),
+                ) {
+                    when {
+                        query.isBlank() -> BrowseContent(
+                            history = history,
+                            hot = hot,
+                            rankings = rankings,
+                            onSearch = onSearch,
+                            onClearHistory = onClearHistory,
+                        )
+                        else -> MatchContent(
+                            query = query,
+                            suggestions = suggestions,
+                            onSearch = onSearch,
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        // 独立搜索结果页：保持原版整页布局与字号，不进入搜索页双栏、不包 TvosTheme。
+        Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.fillMaxWidth().weight(1f)
+                    .padding(start = 12.dp, top = 2.dp, end = 12.dp, bottom = 10.dp),
+            ) {
+                SearchResults(
+                    state = state,
+                    focusToken = focusToken,
+                    onCardClick = onCardClick,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun AlphabetKey(
-    key: String,
-    modifier: Modifier,
-    focusRequester: FocusRequester?,
+private fun SearchField(query: String) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = Modifier.fillMaxWidth().height(64.dp),
+        shape = RoundedCornerShape(15.dp),
+        baseColor = p.sel,
+        focusScale = 1.0f,
+        contentAlignment = Alignment.CenterStart,
+        onClick = {},
+    ) {
+        val fg = LocalContentColor.current
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = if (query.isBlank()) p.label3 else fg,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = query.ifBlank { stringResource(R.string.search_hint) },
+                fontSize = 24.sp,
+                color = if (query.isBlank()) p.label3 else fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (query.isNotBlank()) {
+                Box(Modifier.width(3.dp).height(28.dp).background(fg))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(
+    onSearch: () -> Unit,
+    onRemote: () -> Unit,
+    onClear: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TvActionButton(stringResource(R.string.search_action), Modifier.weight(1f), true, onSearch)
+        TvActionButton(stringResource(R.string.search_remote), Modifier.weight(1f), false, onRemote)
+        TvActionButton(stringResource(R.string.search_clear), Modifier.weight(1f), false, onClear)
+        TvActionButton(stringResource(R.string.search_delete), Modifier.weight(1f), false, onDelete)
+    }
+}
+
+@Composable
+private fun TvActionButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val scale by animateFloatAsState(if (focused) 1.04f else 1f, tween(110), label = "letter")
-    Box(
-        modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .border(
-                if (focused) 2.dp else 1.dp,
-                if (focused) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                RoundedCornerShape(12.dp),
-            )
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (focused) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.surfaceVariant,
-            )
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = modifier.height(56.dp).tvKeyClick(onClick),
+        shape = RoundedCornerShape(12.dp),
+        baseColor = if (primary) p.focus else p.sel,
+        baseForeground = if (primary) p.focusFg else p.label,
+        focusScale = 1.0f,
         contentAlignment = Alignment.Center,
+        onClick = onClick,
+    ) {
+        Text(
+            text = label,
+            fontSize = 20.sp,
+            fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal,
+            color = LocalContentColor.current,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun TvKeyboard(
+    modifier: Modifier = Modifier,
+    onKey: (String) -> Unit,
+) {
+    val keys = ('A'..'Z').map { it.toString() } + (0..9).map { it.toString() }
+    val firstKeyFocus = remember { FocusRequester() }
+    // 键盘常驻；进入页面焦点直接落在 A。
+    LaunchedEffect(Unit) {
+        delay(80)
+        runCatching { firstKeyFocus.requestFocus() }
+    }
+    Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        keys.chunked(6).forEachIndexed { rowIndex, row ->
+            Row(
+                Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                row.forEachIndexed { colIndex, key ->
+                    val keyModifier = Modifier.weight(1f).fillMaxHeight().then(
+                        if (rowIndex == 0 && colIndex == 0) {
+                            Modifier.focusRequester(firstKeyFocus)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    TvKey(key, keyModifier) { onKey(key) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvKey(key: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = modifier.tvKeyClick(onClick),
+        shape = RoundedCornerShape(12.dp),
+        baseColor = p.sel,
+        focusScale = 1.0f,
+        contentAlignment = Alignment.Center,
+        onClick = onClick,
     ) {
         Text(
             text = key,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = if (focused) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface,
+            fontSize = 24.sp,
+            color = LocalContentColor.current,
         )
     }
 }
 
 @Composable
-private fun DynamicRightPanel(
-    modifier: Modifier,
-    query: String,
+private fun BrowseContent(
+    history: List<String>,
     hot: List<String>,
     rankings: List<SearchRank>,
-    suggestions: List<String>,
     onSearch: (String) -> Unit,
+    onClearHistory: () -> Unit,
 ) {
-    Panel(modifier) {
-        Text(
-            text = if (query.isBlank()) stringResource(R.string.search_hot) else stringResource(R.string.search_match_result),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        SectionGroup(
+            title = stringResource(R.string.search_history),
+            words = history,
+            onSearch = onSearch,
+            action = if (history.isNotEmpty()) stringResource(R.string.search_clear) else null,
+            onAction = onClearHistory,
+            emptyText = stringResource(R.string.search_history_empty),
         )
-        Spacer(Modifier.height(8.dp))
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (query.isNotBlank()) {
-                if (suggestions.isEmpty()) {
+        SectionGroup(
+            title = stringResource(R.string.search_hot),
+            words = hot.take(30),
+            onSearch = onSearch,
+            hint = "随接口更新",
+        )
+        rankings.forEach { rank ->
+            SectionGroup(
+                title = rank.title,
+                words = rank.words.take(30),
+                onSearch = onSearch,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionGroup(
+    title: String,
+    words: List<String>,
+    onSearch: (String) -> Unit,
+    action: String? = null,
+    onAction: (() -> Unit)? = null,
+    hint: String? = null,
+    emptyText: String? = null,
+) {
+    val p = LocalTvosPalette.current
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = p.label,
+            )
+            if (hint != null) {
+                Spacer(Modifier.width(12.dp))
+                Text(hint, fontSize = 15.sp, color = p.label2)
+            }
+            Spacer(Modifier.weight(1f))
+            if (action != null && onAction != null) {
+                TvosFocusable(
+                    modifier = Modifier.height(44.dp).tvKeyClick(onAction),
+                    shape = RoundedCornerShape(10.dp),
+                    onClick = onAction,
+                ) {
                     Text(
-                        stringResource(R.string.search_matching),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
+                        text = action,
+                        fontSize = 18.sp,
+                        color = LocalContentColor.current,
+                        modifier = Modifier.padding(horizontal = 12.dp),
                     )
-                } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        suggestions.take(40).forEach { word ->
-                            KeywordChip(text = word, onClick = { onSearch(word) })
-                        }
-                    }
                 }
-            } else if (rankings.isEmpty()) {
-                WordColumns(hot.take(24), onSearch)
-            } else {
-                rankings.forEach { rank ->
-                    Text(
-                        text = rank.title,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    WordColumns(rank.words.take(24), onSearch)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        if (words.isEmpty()) {
+            if (emptyText != null) {
+                Text(emptyText, fontSize = 19.sp, color = p.label2)
+            }
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                words.forEach { word ->
+                    WordChip(word, onSearch)
                 }
             }
         }
@@ -437,31 +426,82 @@ private fun DynamicRightPanel(
 }
 
 @Composable
-private fun WordColumns(words: List<String>, onSearch: (String) -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+private fun WordChip(text: String, onSearch: (String) -> Unit) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = Modifier.height(56.dp).tvKeyClick { onSearch(text) },
+        shape = RoundedCornerShape(12.dp),
+        baseColor = p.sel,
+        focusScale = 1.0f,
+        contentAlignment = Alignment.Center,
+        onClick = { onSearch(text) },
     ) {
-        words.forEach { word ->
-            KeywordChip(text = word, onClick = { onSearch(word) })
-        }
+        Text(
+            text = text,
+            fontSize = 20.sp,
+            color = LocalContentColor.current,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 18.dp),
+        )
     }
 }
 
 @Composable
-private fun KeywordChip(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Text(
-        text = text,
-        fontSize = 13.sp,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = TextAlign.Center,
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    )
+private fun MatchContent(
+    query: String,
+    suggestions: List<String>,
+    onSearch: (String) -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.search_match_result),
+                fontSize = 26.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = p.label,
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = query,
+                fontSize = 18.sp,
+                color = p.label2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (suggestions.isEmpty()) {
+            Text(
+                text = stringResource(R.string.search_matching),
+                fontSize = 19.sp,
+                color = p.label2,
+            )
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                suggestions.take(40).forEach { word ->
+                    WordChip(word, onSearch)
+                }
+            }
+        }
+    }
+}
+
+/** 短焦点块的 D-pad 中心键显式处理，避免 OK 落到别的节点。 */
+private fun Modifier.tvKeyClick(onClick: () -> Unit): Modifier = onPreviewKeyEvent { event ->
+    if (event.type == KeyEventType.KeyDown &&
+        (event.key == Key.DirectionCenter || event.key == Key.Enter)
+    ) {
+        onClick()
+        true
+    } else {
+        false
+    }
 }
 
 @Composable
