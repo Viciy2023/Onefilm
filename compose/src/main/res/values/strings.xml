@@ -562,4 +562,6 @@
     <string name="netdisk_field_hint">Type the value, then save.</string>    <string name="netdisk_delete_action">Delete netdisk</string>
     <string name="detail_type_series">Series</string>
     <string name="detail_type_movie">Movie</string>
+    <string name="library_history_title">History</string>
+    <string name="library_favorites_title">Favorites</string>
 </resources>

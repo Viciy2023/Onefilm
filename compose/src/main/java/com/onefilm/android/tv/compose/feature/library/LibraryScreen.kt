@@ -1,24 +1,33 @@
 package com.onefilm.android.tv.compose.feature.library
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,21 +37,36 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.bridge.LibraryData
 import com.onefilm.android.tv.compose.bridge.MediaCard
+import com.onefilm.android.tv.compose.design.ThemeController
 import com.onefilm.android.tv.compose.design.component.AppLogoLoading
-import com.onefilm.android.tv.compose.design.PosterStyleController
-import com.onefilm.android.tv.compose.design.component.PosterCard
-import com.onefilm.android.tv.compose.design.component.TvTagButton
+import com.onefilm.android.tv.compose.design.component.RemoteImage
+import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
+import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
+import com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog
+import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import kotlinx.coroutines.delay
-import androidx.compose.ui.res.stringResource
-import com.onefilm.android.tv.compose.R
 
+/** 历史 / 收藏页：只重画 UI，四个删除回调与 onCardClick 保持原样。 */
 @Composable
 fun LibraryScreen(
     data: LibraryData?,
@@ -54,142 +78,500 @@ fun LibraryScreen(
     onClearHistory: () -> Unit = {},
 ) {
     val historyMode = initialTab == 1
-    val items = if (historyMode) data?.history.orEmpty() else data?.favorites.orEmpty()
+    val entries = if (historyMode) data?.history.orEmpty() else data?.favorites.orEmpty()
     var deleteMode by remember(historyMode) { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<MediaCard?>(null) }
     var pendingClear by remember { mutableStateOf(false) }
+    var menuCard by remember { mutableStateOf<MediaCard?>(null) }
     val focusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var lastFocusedKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // 从详情返回时恢复上次的卡片焦点；首次从左侧导航进入时不要抢焦点，
-    // 否则用户在导航上按向下会被内容区的几何焦点搜索带到线路/网盘。
-    LaunchedEffect(items.size) {
+    // 从详情返回时恢复上次的卡片焦点。
+    LaunchedEffect(entries.size) {
         val key = lastFocusedKey ?: return@LaunchedEffect
-        if (items.isEmpty()) return@LaunchedEffect
-        // 等 LazyVerticalGrid 完成布局、卡片 FocusRequester 注册后再恢复焦点。
+        if (entries.isEmpty()) return@LaunchedEffect
         delay(120)
         runCatching { focusRequesters[key]?.requestFocus() }
     }
 
-    Column(
-        Modifier.fillMaxSize().padding(start = 12.dp, top = 2.dp, end = 12.dp, bottom = 12.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically,
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
+    }
+
+    TvosTheme(darkTheme = dark) {
+        val p = LocalTvosPalette.current
+        Column(
+            Modifier.fillMaxSize().background(p.canvas)
+                .padding(horizontal = 80.dp, vertical = 56.dp),
         ) {
-            if (historyMode) {
-                TvTagButton(
-                    text = if (deleteMode) stringResource(R.string.library_exit_delete) else stringResource(R.string.library_delete_records),
-                    enabled = items.isNotEmpty(),
-                ) { deleteMode = !deleteMode }
-                Spacer(Modifier.width(8.dp))
-                TvTagButton(
-                    text = stringResource(R.string.library_delete_all),
-                    enabled = items.isNotEmpty(),
-                ) { pendingClear = true }
-            } else {
-                TvTagButton(
-                    text = if (deleteMode) stringResource(R.string.library_exit_delete) else stringResource(R.string.library_delete_favorites),
-                    enabled = items.isNotEmpty(),
-                ) { deleteMode = !deleteMode }
-            }
-        }
-        if (deleteMode) {
-            Text(
-                text = if (historyMode) stringResource(R.string.library_hint_delete_record) else stringResource(R.string.library_hint_delete_favorite),
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        when {
-            data == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AppLogoLoading(size = 84.dp)
-                    Text(stringResource(R.string.player_loading_hint), fontSize = 13.sp)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (historyMode) {
+                        stringResource(R.string.library_history_title)
+                    } else {
+                        stringResource(R.string.library_favorites_title)
+                    },
+                    fontSize = 38.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.6).sp,
+                    color = p.label,
+                )
+                Spacer(Modifier.width(14.dp))
+                Text(
+                    text = if (historyMode) {
+                        "${entries.size} 条记录"
+                    } else {
+                        "${entries.size} 部已收藏"
+                    },
+                    fontSize = 17.sp,
+                    color = p.label2,
+                )
+                Spacer(Modifier.weight(1f))
+                TvosActionButton(
+                    text = if (deleteMode) {
+                        stringResource(R.string.library_exit_delete)
+                    } else if (historyMode) {
+                        stringResource(R.string.library_delete_records)
+                    } else {
+                        stringResource(R.string.library_delete_favorites)
+                    },
+                    enabled = entries.isNotEmpty(),
+                    onClick = { deleteMode = !deleteMode },
+                )
+                if (historyMode) {
+                    Spacer(Modifier.width(10.dp))
+                    TvosActionButton(
+                        text = stringResource(R.string.library_delete_all),
+                        enabled = entries.isNotEmpty(),
+                        onClick = { pendingClear = true },
+                    )
                 }
             }
-            items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    if (historyMode) stringResource(R.string.library_empty_history) else stringResource(R.string.library_empty_favorites),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontSize = 13.sp,
-                )
-            }
-            else -> LazyVerticalGrid(
-                columns = GridCells.Fixed(if (PosterStyleController.horizontal) 4 else 6),
-                modifier = Modifier.padding(top = 12.dp),
-                contentPadding = PaddingValues(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (PosterStyleController.horizontal) 12.dp else 16.dp),
-                verticalArrangement = Arrangement.spacedBy(if (PosterStyleController.horizontal) 12.dp else 24.dp),
-            ) {
-                itemsIndexed(items, key = { index, card -> "${card.key}:${card.id}:$index" }) { _, card ->
-                    val cardKey = "${card.key}:${card.id}"
-                    val requester = focusRequesters.getOrPut(cardKey) { FocusRequester() }
-                    PosterCard(
-                        title = card.title,
-                        posterUrl = card.posterUrl,
-                        landscapeUrl = card.landscapeUrl,
-                        subtitle = card.subtitle,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(requester)
-                            .onFocusChanged { if (it.isFocused) lastFocusedKey = cardKey },
-                        onClick = {
-                            if (deleteMode) pendingDelete = card else onCardClick(card)
-                        },
-                    )
+            Spacer(Modifier.height(26.dp))
+
+            when {
+                data == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        AppLogoLoading(size = 84.dp)
+                        Spacer(Modifier.height(12.dp))
+                        Text(stringResource(R.string.player_loading_hint), fontSize = 20.sp, color = p.label2)
+                    }
+                }
+
+                entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = if (historyMode) Icons.Outlined.History else Icons.Outlined.Star,
+                            contentDescription = null,
+                            tint = p.label3,
+                            modifier = Modifier.size(56.dp),
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            text = if (historyMode) {
+                                stringResource(R.string.library_empty_history)
+                            } else {
+                                stringResource(R.string.library_empty_favorites)
+                            },
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = p.label,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = if (historyMode) "播放过的影片会出现在这里" else "在详情页按「加入收藏」后会出现在这里",
+                            fontSize = 20.sp,
+                            color = p.label2,
+                        )
+                    }
+                }
+
+                else -> {
+                    val hint = if (deleteMode) {
+                        if (historyMode) {
+                            stringResource(R.string.library_hint_delete_record)
+                        } else {
+                            stringResource(R.string.library_hint_delete_favorite)
+                        }
+                    } else {
+                        if (historyMode) "按 OK 播放 · 长按 OK 移除" else "按 OK 查看详情 · 长按 OK 移除"
+                    }
+                    if (historyMode) {
+                        val threshold = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
+                        val recent = entries.filter { it.lastPlayedAt <= 0L || it.lastPlayedAt >= threshold }
+                        val earlier = entries.filter { it.lastPlayedAt > 0L && it.lastPlayedAt < threshold }
+                        LibraryShelf(
+                            title = "继续观看",
+                            hint = hint,
+                            entries = recent,
+                            historyMode = true,
+                            deleteMode = deleteMode,
+                            focusRequesters = focusRequesters,
+                            onFocusedKey = { lastFocusedKey = it },
+                            onOpen = { card -> if (deleteMode) pendingDelete = card else onCardClick(card) },
+                            onLongPress = { card -> if (!deleteMode) menuCard = card },
+                        )
+                        if (earlier.isNotEmpty()) {
+                            Spacer(Modifier.height(24.dp))
+                            LibraryShelf(
+                                title = "更早",
+                                hint = "30 天之前的记录",
+                                entries = earlier,
+                                historyMode = true,
+                                deleteMode = deleteMode,
+                                focusRequesters = focusRequesters,
+                                onFocusedKey = { lastFocusedKey = it },
+                                onOpen = { card -> if (deleteMode) pendingDelete = card else onCardClick(card) },
+                                onLongPress = { card -> if (!deleteMode) menuCard = card },
+                            )
+                        }
+                    } else {
+                        LibraryShelf(
+                            title = "待看清单",
+                            hint = hint,
+                            entries = entries,
+                            historyMode = false,
+                            deleteMode = deleteMode,
+                            focusRequesters = focusRequesters,
+                            onFocusedKey = { lastFocusedKey = it },
+                            onOpen = { card -> if (deleteMode) pendingDelete = card else onCardClick(card) },
+                            onLongPress = { card -> if (!deleteMode) menuCard = card },
+                        )
+                    }
                 }
             }
         }
     }
 
     pendingDelete?.let { card ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(if (historyMode) stringResource(R.string.library_delete_history_title) else stringResource(R.string.library_delete_favorites)) },
-            text = { Text(stringResource(R.string.library_confirm_delete, card.title)) },
-            confirmButton = {
-                TvTagButton(
-                    text = stringResource(R.string.common_delete),
-                    onClick = {
-                        if (historyMode) onDeleteHistory(card) else onDeleteFavorite(card)
-                        pendingDelete = null
-                        if (items.size <= 1) deleteMode = false
-                    },
-                )
+        TvosConfirmDialog(
+            title = if (historyMode) {
+                stringResource(R.string.library_delete_history_title)
+            } else {
+                stringResource(R.string.library_delete_favorites)
             },
-            dismissButton = {
-                TvTagButton(text = stringResource(R.string.settings_cancel), onClick = { pendingDelete = null })
+            message = stringResource(R.string.library_confirm_delete, card.title),
+            confirmLabel = stringResource(R.string.common_delete),
+            confirmStyle = TvosButtonStyle.Danger,
+            onConfirm = {
+                if (historyMode) onDeleteHistory(card) else onDeleteFavorite(card)
+                pendingDelete = null
+                if (entries.size <= 1) deleteMode = false
             },
+            onDismiss = { pendingDelete = null },
         )
     }
 
     if (pendingClear) {
-        AlertDialog(
-            onDismissRequest = { pendingClear = false },
-            title = { Text(if (historyMode) stringResource(R.string.library_delete_all_history_title) else stringResource(R.string.library_delete_all_favorites_title)) },
-            text = {
-                Text(
-                    if (historyMode) stringResource(R.string.library_confirm_delete_all_history)
-                    else stringResource(R.string.library_confirm_delete_all_favorites),
-                )
+        TvosConfirmDialog(
+            title = if (historyMode) {
+                stringResource(R.string.library_delete_all_history_title)
+            } else {
+                stringResource(R.string.library_delete_all_favorites_title)
             },
-            confirmButton = {
-                TvTagButton(
-                    text = stringResource(R.string.library_delete_all_confirm),
-                    onClick = {
-                        if (historyMode) onClearHistory() else onClearFavorites()
-                        pendingClear = false
-                        deleteMode = false
-                    },
-                )
+            message = if (historyMode) {
+                stringResource(R.string.library_confirm_delete_all_history)
+            } else {
+                stringResource(R.string.library_confirm_delete_all_favorites)
             },
-            dismissButton = {
-                TvTagButton(text = stringResource(R.string.settings_cancel), onClick = { pendingClear = false })
+            confirmLabel = stringResource(R.string.library_delete_all_confirm),
+            confirmStyle = TvosButtonStyle.Danger,
+            onConfirm = {
+                if (historyMode) onClearHistory() else onClearFavorites()
+                pendingClear = false
+                deleteMode = false
             },
+            onDismiss = { pendingClear = false },
         )
     }
+
+    menuCard?.let { card ->
+        LibraryCardMenu(
+            historyMode = historyMode,
+            title = card.title,
+            onOpen = {
+                menuCard = null
+                onCardClick(card)
+            },
+            onRemove = {
+                menuCard = null
+                pendingDelete = card
+            },
+            onDismiss = { menuCard = null },
+        )
+    }
+}
+
+@Composable
+private fun LibraryShelf(
+    title: String,
+    hint: String,
+    entries: List<MediaCard>,
+    historyMode: Boolean,
+    deleteMode: Boolean,
+    focusRequesters: MutableMap<String, FocusRequester>,
+    onFocusedKey: (String) -> Unit,
+    onOpen: (MediaCard) -> Unit,
+    onLongPress: (MediaCard) -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    Column {
+        Text(
+            text = title,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = p.label,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = hint,
+            fontSize = 15.sp,
+            color = p.label2,
+        )
+        Spacer(Modifier.height(14.dp))
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = 4.dp,
+                end = 4.dp,
+                top = 6.dp,
+                bottom = 12.dp,
+            ),
+        ) {
+            items(
+                count = entries.size,
+                key = { index -> "${entries[index].key}:${entries[index].id}:$index" },
+            ) { index ->
+                val card = entries[index]
+                val cardKey = "${card.key}:${card.id}"
+                val requester = focusRequesters.getOrPut(cardKey) { FocusRequester() }
+                LibraryCard(
+                    card = card,
+                    historyMode = historyMode,
+                    deleteMode = deleteMode,
+                    modifier = Modifier
+                        .focusRequester(requester)
+                        .onFocusChanged { if (it.isFocused) onFocusedKey(cardKey) },
+                    onOpen = { onOpen(card) },
+                    onLongPress = { onLongPress(card) },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LibraryCard(
+    card: MediaCard,
+    historyMode: Boolean,
+    deleteMode: Boolean,
+    modifier: Modifier = Modifier,
+    onOpen: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(14.dp)
+    val cardWidth = if (historyMode) 420.dp else 260.dp
+    val cardHeight = if (historyMode) 236.dp else 390.dp
+    Box(
+        modifier
+            .width(cardWidth)
+            .height(cardHeight)
+            .graphicsLayer {
+                scaleX = if (focused) 1.03f else 1f
+                scaleY = if (focused) 1.03f else 1f
+            }
+            .clip(shape)
+            .background(p.card)
+            .border(if (focused) 3.dp else 0.dp, p.focus, shape)
+            .focusable()
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onOpen,
+                onLongClick = onLongPress,
+            ),
+    ) {
+        RemoteImage(
+            rawUrl = card.landscapeUrl?.takeIf { it.isNotBlank() } ?: card.posterUrl,
+            contentDescription = card.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0x22000000), Color(0xD9000000)),
+                    ),
+                ),
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
+        ) {
+            Text(
+                text = card.title.ifBlank { stringResource(R.string.detail_unnamed) },
+                fontSize = if (historyMode) 27.sp else 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val subtitleText = if (historyMode && card.durationMs > 0) {
+                "看到 ${formatTime(card.positionMs)} / ${formatTime(card.durationMs)}"
+            } else {
+                card.subtitle
+            }
+            subtitleText?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = it,
+                    fontSize = 17.sp,
+                    color = Color.White.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (historyMode) {
+                val progress = card.progress?.coerceIn(0f, 1f)
+                if (progress != null && progress > 0f) {
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color.White.copy(alpha = 0.24f)),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(progress)
+                                .fillMaxHeight()
+                                .background(Color.White),
+                        )
+                    }
+                }
+            }
+        }
+        if (deleteMode) {
+            Box(
+                Modifier.fillMaxSize().background(p.red.copy(alpha = 0.38f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "按 OK 删除",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryCardMenu(
+    historyMode: Boolean,
+    title: String,
+    onOpen: () -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
+    }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        TvosTheme(darkTheme = dark) {
+            val p = LocalTvosPalette.current
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    Modifier
+                        .width(560.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(p.card)
+                        .border(1.dp, p.ring, RoundedCornerShape(18.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {}
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+                    )
+                    MenuRow(stringResource(R.string.common_play), false, onOpen)
+                    MenuRow(
+                        text = if (historyMode) "从继续观看移除" else "从待看清单移除",
+                        danger = true,
+                        onClick = onRemove,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuRow(text: String, danger: Boolean, onClick: () -> Unit) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        baseColor = Color.Transparent,
+        baseForeground = if (danger) p.red else p.label,
+        focusBackground = if (danger) p.red else null,
+        focusForeground = if (danger) Color.White else null,
+        focusScale = 1f,
+        contentAlignment = Alignment.CenterStart,
+        onClick = onClick,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text, fontSize = 21.sp, color = androidx.compose.material3.LocalContentColor.current)
+        }
+    }
+}
+
+private fun formatTime(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
 }
