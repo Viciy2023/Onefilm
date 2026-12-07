@@ -224,10 +224,10 @@ private fun DetailContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(errorMessage, color = Color.White, fontSize = 20.sp)
+                        Text(errorMessage, color = Color.White, fontSize = 25.sp)
                         Spacer(Modifier.height(10.dp))
                         Button(onClick = onRetry) {
-                            Text(stringResource(R.string.detail_retry), fontSize = 18.sp)
+                            Text(stringResource(R.string.detail_retry), fontSize = 25.sp)
                         }
                     }
                 } else if (playingUrl != null) {
@@ -257,7 +257,7 @@ private fun DetailContent(
                     Text(
                         text = stringResource(R.string.detail_click_play),
                         color = Color.White,
-                        fontSize = 24.sp,
+                        fontSize = 34.sp,
                         modifier = Modifier
                             .align(Alignment.Center)
                             .clickable {
@@ -270,8 +270,8 @@ private fun DetailContent(
             Column(Modifier.weight(0.60f).fillMaxHeight()) {
                 Text(
                     text = info.title.ifBlank { stringResource(R.string.detail_unnamed) },
-                    fontSize = 56.sp,
-                    lineHeight = 60.sp,
+                    fontSize = 84.sp,
+                    lineHeight = 84.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-1.2).sp,
                     color = p.label,
@@ -293,8 +293,8 @@ private fun DetailContent(
                     Text(
                         text = meta,
                         color = p.label2,
-                        fontSize = 24.sp,
-                        lineHeight = 30.sp,
+                        fontSize = 34.sp,
+                        lineHeight = 43.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -311,8 +311,8 @@ private fun DetailContent(
                     Text(
                         text = people,
                         color = p.label2,
-                        fontSize = 20.sp,
-                        lineHeight = 26.sp,
+                        fontSize = 25.sp,
+                        lineHeight = 34.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -322,8 +322,8 @@ private fun DetailContent(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = stringResource(R.string.detail_play_url, playAddress),
-                        fontSize = 20.sp,
-                        lineHeight = 26.sp,
+                        fontSize = 25.sp,
+                        lineHeight = 34.sp,
                         color = p.label2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -333,8 +333,8 @@ private fun DetailContent(
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = it,
-                        fontSize = 24.sp,
-                        lineHeight = 32.sp,
+                        fontSize = 34.sp,
+                        lineHeight = 46.sp,
                         color = p.label2,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
@@ -373,7 +373,7 @@ private fun DetailContent(
         ) {
             Text(
                 stringResource(R.string.detail_lines),
-                fontSize = 21.sp,
+                fontSize = 32.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = p.label2,
                 modifier = Modifier.width(76.dp),
@@ -434,7 +434,7 @@ private fun DetailAction(
     ) {
         Text(
             text = label,
-            fontSize = 23.sp,
+            fontSize = 32.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 26.dp),
@@ -462,7 +462,7 @@ private fun DetailLineChip(
     ) {
         Text(
             text = label,
-            fontSize = 20.sp,
+            fontSize = 25.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -491,7 +491,7 @@ private fun EpisodeButton(
     ) {
         Text(
             text = label,
-            fontSize = 26.sp,
+            fontSize = 34.sp,
             fontWeight = if (playing) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

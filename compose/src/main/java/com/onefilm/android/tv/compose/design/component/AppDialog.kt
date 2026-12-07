@@ -96,7 +96,7 @@ fun AppDialog(
                         ) {
                             Text(
                                 text = title,
-                                fontSize = 34.sp,
+                                fontSize = 46.sp,
                                 lineHeight = 40.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = p.label,
@@ -105,7 +105,7 @@ fun AppDialog(
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = subtitle,
-                                    fontSize = 20.sp,
+                                    fontSize = 29.sp,
                                     lineHeight = 28.sp,
                                     color = p.label2,
                                 )

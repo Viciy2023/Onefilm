@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -240,8 +241,8 @@ private fun NetdiskContent(
                         drive == null -> stringResource(R.string.netdisk_title)
                         else -> drive.name.ifBlank { typeLabel(drive.type) }
                     },
-                    fontSize = 44.sp,
-                    lineHeight = 46.sp,
+                    fontSize = 63.sp,
+                    lineHeight = 63.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.8).sp,
                     color = p.label,
@@ -258,8 +259,8 @@ private fun NetdiskContent(
                             shown.size,
                         )
                     },
-                    fontSize = 22.sp,
-                    lineHeight = 26.sp,
+                    fontSize = 32.sp,
+                    lineHeight = 34.sp,
                     color = p.label2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -271,7 +272,7 @@ private fun NetdiskContent(
         error?.takeIf { it.isNotBlank() }?.let {
             Text(
                 text = it,
-                fontSize = 18.sp,
+                fontSize = 25.sp,
                 color = p.red,
                 modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
             )
@@ -312,11 +313,11 @@ private fun NetdiskContent(
             )
 
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.settings_loading), fontSize = 24.sp, color = p.label2)
+                Text(stringResource(R.string.settings_loading), fontSize = 34.sp, color = p.label2)
             }
 
             shown.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.netdisk_empty_dir), fontSize = 24.sp, color = p.label2)
+                Text(stringResource(R.string.netdisk_empty_dir), fontSize = 34.sp, color = p.label2)
             }
 
             else -> FileList(
@@ -426,7 +427,7 @@ private fun SpaceList(
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text(
             text = stringResource(R.string.netdisk_group_space),
-            fontSize = 20.sp,
+            fontSize = 25.sp,
             color = p.label2,
             modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
         )
@@ -459,8 +460,8 @@ private fun SpaceList(
         Spacer(Modifier.height(14.dp))
         Text(
             text = stringResource(R.string.netdisk_list_hint),
-            fontSize = 18.sp,
-            lineHeight = 28.sp,
+            fontSize = 25.sp,
+            lineHeight = 43.sp,
             color = p.label2,
             modifier = Modifier.padding(start = 6.dp),
         )
@@ -501,7 +502,7 @@ private fun SpaceRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(SpaceRowHeight)
+                .heightIn(min = SpaceRowHeight)
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(22.dp),
@@ -523,8 +524,8 @@ private fun SpaceRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
                     text = drive.name.ifBlank { stringResource(R.string.netdisk_unnamed) },
-                    fontSize = 28.sp,
-                    lineHeight = 32.sp,
+                    fontSize = 43.sp,
+                    lineHeight = 46.sp,
                     color = fg,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -532,8 +533,8 @@ private fun SpaceRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "${typeLabel(drive.type)} · ${address.ifBlank { "—" }}",
-                        fontSize = 22.sp,
-                        lineHeight = 26.sp,
+                        fontSize = 32.sp,
+                        lineHeight = 34.sp,
                         color = fg2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -549,8 +550,8 @@ private fun SpaceRow(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.netdisk_status_configured),
-                        fontSize = 22.sp,
-                        lineHeight = 26.sp,
+                        fontSize = 32.sp,
+                        lineHeight = 34.sp,
                         color = fg2,
                         maxLines = 1,
                     )
@@ -597,7 +598,7 @@ private fun EmptySpaceRow() {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(SpaceRowHeight)
+            .heightIn(min = SpaceRowHeight)
             .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(22.dp),
@@ -612,8 +613,8 @@ private fun EmptySpaceRow() {
             Icon(Icons.Outlined.Folder, contentDescription = null, tint = p.icoFg, modifier = Modifier.size(32.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(stringResource(R.string.netdisk_empty_title), fontSize = 28.sp, color = p.label, maxLines = 1)
-            Text(stringResource(R.string.netdisk_empty_hint), fontSize = 22.sp, color = p.label2, maxLines = 1)
+            Text(stringResource(R.string.netdisk_empty_title), fontSize = 43.sp, color = p.label, maxLines = 1)
+            Text(stringResource(R.string.netdisk_empty_hint), fontSize = 32.sp, color = p.label2, maxLines = 1)
         }
     }
 }
@@ -631,7 +632,7 @@ private fun AddSpaceRow(onAdd: () -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(SpaceRowHeight)
+                .heightIn(min = SpaceRowHeight)
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(22.dp),
@@ -651,8 +652,8 @@ private fun AddSpaceRow(onAdd: () -> Unit) {
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(stringResource(R.string.netdisk_add), fontSize = 28.sp, color = fg, maxLines = 1)
-                Text(stringResource(R.string.netdisk_add_types), fontSize = 22.sp, color = fg2, maxLines = 1)
+                Text(stringResource(R.string.netdisk_add), fontSize = 43.sp, color = fg, maxLines = 1)
+                Text(stringResource(R.string.netdisk_add_types), fontSize = 32.sp, color = fg2, maxLines = 1)
             }
             Icon(
                 imageVector = Icons.Outlined.ChevronRight,
@@ -745,7 +746,7 @@ private fun MenuItem(
                 .padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, fontSize = 22.sp, color = LocalContentColor.current)
+            Text(label, fontSize = 32.sp, color = LocalContentColor.current)
         }
     }
 }
@@ -916,7 +917,7 @@ private fun SortHeader(
         ) { focused ->
             Text(
                 text = if (active) label + if (ascending) " ↑" else " ↓" else label,
-                fontSize = 20.sp,
+                fontSize = 25.sp,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 color = when {
                     focused -> LocalContentColor.current
@@ -944,7 +945,7 @@ private fun FileRow(entry: NetdiskEntry, modifier: Modifier = Modifier, onClick:
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(FileRowHeight)
+                .heightIn(min = FileRowHeight)
                 .padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(22.dp),
@@ -959,8 +960,8 @@ private fun FileRow(entry: NetdiskEntry, modifier: Modifier = Modifier, onClick:
             }
             Text(
                 text = entry.name,
-                fontSize = 28.sp,
-                lineHeight = 32.sp,
+                fontSize = 43.sp,
+                lineHeight = 46.sp,
                 fontWeight = if (entry.isDirectory) FontWeight.SemiBold else FontWeight.Normal,
                 color = primary,
                 maxLines = 1,
@@ -969,21 +970,21 @@ private fun FileRow(entry: NetdiskEntry, modifier: Modifier = Modifier, onClick:
             )
             Text(
                 text = if (entry.modified > 0L) modifiedText(entry.modified) else "—",
-                fontSize = 20.sp,
+                fontSize = 25.sp,
                 color = secondary,
                 maxLines = 1,
                 modifier = Modifier.width(FileDateWidth),
             )
             Text(
                 text = entryTypeLabel(entry),
-                fontSize = 20.sp,
+                fontSize = 25.sp,
                 color = secondary,
                 maxLines = 1,
                 modifier = Modifier.width(FileTypeWidth),
             )
             Text(
                 text = if (entry.isDirectory) "—" else NetdiskSort.formatSize(entry.size),
-                fontSize = 20.sp,
+                fontSize = 25.sp,
                 color = secondary,
                 maxLines = 1,
                 textAlign = TextAlign.End,
@@ -1006,7 +1007,7 @@ private fun LoadMoreRow(loading: Boolean, onClick: () -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(FileRowHeight)
+                .heightIn(min = FileRowHeight)
                 .padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(22.dp),
@@ -1020,7 +1021,7 @@ private fun LoadMoreRow(loading: Boolean, onClick: () -> Unit) {
                 } else {
                     stringResource(R.string.netdisk_load_more)
                 },
-                fontSize = 28.sp,
+                fontSize = 43.sp,
                 color = color,
                 maxLines = 1,
             )
@@ -1094,7 +1095,7 @@ private fun DriveForm(
         ) {
             Text(
                 text = stringResource(R.string.netdisk_type_label),
-                fontSize = 20.sp,
+                fontSize = 25.sp,
                 color = p.label2,
                 modifier = Modifier.width(76.dp),
             )
@@ -1105,7 +1106,7 @@ private fun DriveForm(
         Spacer(Modifier.height(26.dp))
         Text(
             text = stringResource(R.string.netdisk_group_space),
-            fontSize = 20.sp,
+            fontSize = 25.sp,
             color = p.label2,
             modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
         )
@@ -1193,7 +1194,7 @@ private fun DriveForm(
         }
         error?.takeIf { it.isNotBlank() }?.let {
             Spacer(Modifier.height(12.dp))
-            Text(it, fontSize = 18.sp, color = p.red)
+            Text(it, fontSize = 25.sp, color = p.red)
         }
         Spacer(Modifier.height(32.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1297,7 +1298,7 @@ private fun TypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             text = label,
-            fontSize = 20.sp,
+            fontSize = 25.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = LocalContentColor.current,
             maxLines = 1,
@@ -1322,21 +1323,21 @@ private fun FormRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(FormRowHeight)
+                .heightIn(min = FormRowHeight)
                 .padding(horizontal = 24.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             Text(
                 text = label,
-                fontSize = 20.sp,
+                fontSize = 25.sp,
                 color = if (focused) p.focusFg.copy(alpha = 0.62f) else p.label2,
                 maxLines = 1,
                 modifier = Modifier.width(FormLabelWidth),
             )
             Text(
                 text = value.ifBlank { placeholder },
-                fontSize = 22.sp,
+                fontSize = 32.sp,
                 color = when {
                     focused -> p.focusFg.copy(alpha = 0.62f)
                     value.isBlank() -> p.label3
@@ -1373,7 +1374,7 @@ private fun NetdiskButton(text: String, primary: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             text = text,
-            fontSize = 22.sp,
+            fontSize = 32.sp,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal,
             color = LocalContentColor.current,
             maxLines = 1,

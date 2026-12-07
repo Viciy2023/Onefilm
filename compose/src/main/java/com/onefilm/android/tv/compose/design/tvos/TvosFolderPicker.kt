@@ -134,12 +134,12 @@ fun TvosFolderPicker(
             ) {
                 Text(
                     text = "选择目录",
-                    style = TvosType.value.copy(fontSize = 27.sp),
+                    style = TvosType.value.copy(fontSize = 43.sp),
                     color = p.label,
                 )
                 Text(
                     text = middleEllipsis(dir.path, 64),
-                    style = TvosType.hint.copy(fontSize = 17.sp),
+                    style = TvosType.hint.copy(fontSize = 23.sp),
                     color = p.label2,
                     maxLines = 1,
                 )
@@ -155,7 +155,7 @@ fun TvosFolderPicker(
                             ) {
                                 Text(
                                     text = rootLabel(root),
-                                    style = TvosType.hint.copy(fontSize = 15.sp),
+                                    style = TvosType.hint.copy(fontSize = 21.sp),
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 )
                             }
@@ -175,7 +175,7 @@ fun TvosFolderPicker(
                         unreadable -> {
                             Text(
                                 text = "无法读取此文件夹，请在系统设置授予文件访问权限",
-                                style = TvosType.hint.copy(fontSize = 18.sp),
+                                style = TvosType.hint.copy(fontSize = 25.sp),
                                 color = Color(0xFFFF453A),
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
                             )
@@ -183,7 +183,7 @@ fun TvosFolderPicker(
                         children.isEmpty() -> {
                             Text(
                                 text = "此文件夹为空",
-                                style = TvosType.hint.copy(fontSize = 18.sp),
+                                style = TvosType.hint.copy(fontSize = 25.sp),
                                 color = p.label3,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
                             )
@@ -213,7 +213,7 @@ fun TvosFolderPicker(
                                     )
                                     Text(
                                         text = child.name,
-                                        style = TvosType.value.copy(fontSize = 20.sp),
+                                        style = TvosType.value.copy(fontSize = 25.sp),
                                         color = rowColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,

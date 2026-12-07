@@ -72,7 +72,7 @@ fun TvosSearchSitesDialog(
                 ) {
                     Text(
                         text = "参与搜索的站点",
-                        style = TvosType.heading.copy(fontSize = 28.sp),
+                        style = TvosType.heading.copy(fontSize = 43.sp),
                         color = p.label,
                         modifier = Modifier.weight(1f),
                     )
@@ -82,13 +82,13 @@ fun TvosSearchSitesDialog(
                         } else {
                             "$enabledCount / ${sites.size}"
                         },
-                        style = TvosType.value.copy(fontSize = 20.sp),
+                        style = TvosType.value.copy(fontSize = 25.sp),
                         color = p.label2,
                     )
                 }
                 Text(
                     text = "关闭的站点不会参与搜索，回到列表中栏即时显示数量。",
-                    style = TvosType.hint.copy(fontSize = 16.sp),
+                    style = TvosType.hint.copy(fontSize = 23.sp),
                     color = p.label3,
                 )
                 if (sites.isEmpty()) {
@@ -98,7 +98,7 @@ fun TvosSearchSitesDialog(
                     ) {
                         Text(
                             text = if (loading) "正在加载接口站点…" else "当前接口没有可搜索的站点",
-                            style = TvosType.value.copy(fontSize = 20.sp),
+                            style = TvosType.value.copy(fontSize = 25.sp),
                             color = p.label2,
                         )
                     }
@@ -131,7 +131,7 @@ fun TvosSearchSitesDialog(
                                     TvosCheckbox(checked = item.enabled, color = color)
                                     Text(
                                         text = item.name.ifBlank { item.key },
-                                        style = TvosType.value.copy(fontSize = 18.sp),
+                                        style = TvosType.value.copy(fontSize = 25.sp),
                                         color = color,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -183,7 +183,7 @@ private fun TvosCheckbox(checked: Boolean, color: Color) {
         if (checked) {
             Text(
                 text = "✓",
-                style = TvosType.small.copy(fontSize = 15.sp),
+                style = TvosType.small.copy(fontSize = 21.sp),
                 color = color,
             )
         }

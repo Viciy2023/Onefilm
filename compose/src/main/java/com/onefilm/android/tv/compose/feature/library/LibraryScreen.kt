@@ -112,7 +112,7 @@ fun LibraryScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         AppLogoLoading(size = 84.dp)
                         Spacer(Modifier.height(12.dp))
-                        Text(stringResource(R.string.player_loading_hint), fontSize = 20.sp, color = p.label2)
+                        Text(stringResource(R.string.player_loading_hint), fontSize = 25.sp, color = p.label2)
                     }
                 }
 
@@ -141,14 +141,14 @@ fun LibraryScreen(
                                 } else {
                                     stringResource(R.string.library_empty_favorites)
                                 },
-                                fontSize = 32.sp,
+                                fontSize = 46.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = p.label,
                             )
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 text = if (historyMode) stringResource(R.string.library_history_empty) else stringResource(R.string.library_fav_empty),
-                                fontSize = 20.sp,
+                                fontSize = 25.sp,
                                 color = p.label2,
                             )
                         }
@@ -169,14 +169,14 @@ fun LibraryScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = if (historyMode) "继续观看" else stringResource(R.string.library_watchlist_title),
-                            fontSize = 30.sp,
+                            fontSize = 43.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = p.label,
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
                             text = if (historyMode) stringResource(R.string.library_history_count, entries.size) else stringResource(R.string.library_fav_count, entries.size),
-                            fontSize = 15.sp,
+                            fontSize = 21.sp,
                             color = p.label2,
                         )
                         Spacer(Modifier.weight(1f))
@@ -189,7 +189,7 @@ fun LibraryScreen(
                         )
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(hint, fontSize = 15.sp, color = p.label2)
+                    Text(hint, fontSize = 21.sp, color = p.label2)
                     Spacer(Modifier.height(14.dp))
                     if (historyMode) {
                         // 分组阈值跟随「历史保留天数」，改了设置回历史页立即按新天数分组。
@@ -215,12 +215,12 @@ fun LibraryScreen(
                             Spacer(Modifier.height(24.dp))
                             Text(
                                 text = stringResource(R.string.library_older),
-                                fontSize = 30.sp,
+                                fontSize = 43.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = p.label,
                             )
                             Spacer(Modifier.height(6.dp))
-                            Text(stringResource(R.string.library_older_days, recentDays), fontSize = 15.sp, color = p.label2)
+                            Text(stringResource(R.string.library_older_days, recentDays), fontSize = 21.sp, color = p.label2)
                             Spacer(Modifier.height(14.dp))
                             LibraryRow(
                                 entries = earlier,
@@ -434,7 +434,7 @@ private fun LibraryCard(
         ) {
             Text(
                 text = card.title.ifBlank { stringResource(R.string.detail_unnamed) },
-                fontSize = if (historyMode) 27.sp else 24.sp,
+                fontSize = if (historyMode) 43.sp else 34.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 maxLines = 1,
@@ -449,7 +449,7 @@ private fun LibraryCard(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = it,
-                    fontSize = 17.sp,
+                    fontSize = 23.sp,
                     color = Color.White.copy(alpha = 0.78f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -483,7 +483,7 @@ private fun LibraryCard(
             ) {
                 Text(
                     text = stringResource(R.string.library_delete_selected),
-                    fontSize = 22.sp,
+                    fontSize = 32.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White,
                 )
@@ -537,7 +537,7 @@ private fun LibraryCardMenu(
                 ) {
                     Text(
                         text = title,
-                        fontSize = 24.sp,
+                        fontSize = 34.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = p.label,
                         maxLines = 1,
@@ -574,7 +574,7 @@ private fun MenuRow(text: String, danger: Boolean, onClick: () -> Unit) {
             Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text, fontSize = 21.sp, color = androidx.compose.material3.LocalContentColor.current)
+            Text(text, fontSize = 32.sp, color = androidx.compose.material3.LocalContentColor.current)
         }
     }
 }

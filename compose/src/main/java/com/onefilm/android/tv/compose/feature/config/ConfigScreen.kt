@@ -129,7 +129,7 @@ fun ConfigScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "配置",
-                        fontSize = 34.sp,
+                        fontSize = 46.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.5).sp,
                         color = p.label,
@@ -137,7 +137,7 @@ fun ConfigScreen(
                     Spacer(Modifier.width(14.dp))
                     Text(
                         text = stringResource(R.string.config_scan_push_hint),
-                        fontSize = 15.sp,
+                        fontSize = 21.sp,
                         color = p.label2,
                     )
                     Spacer(Modifier.weight(1f))
@@ -148,8 +148,8 @@ fun ConfigScreen(
                         R.string.config_tip,
                         pushUrl.ifBlank { stringResource(R.string.config_push_off) },
                     ),
-                    fontSize = 16.sp,
-                    lineHeight = 24.sp,
+                    fontSize = 23.sp,
+                    lineHeight = 34.sp,
                     color = p.label2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -172,7 +172,7 @@ fun ConfigScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.config_scan_title),
-                            fontSize = 20.sp,
+                            fontSize = 25.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF1C1C1E),
                         )
@@ -187,14 +187,14 @@ fun ConfigScreen(
                         } else {
                             Text(
                                 text = stringResource(R.string.config_qr_failed),
-                                fontSize = 14.sp,
+                                fontSize = 21.sp,
                                 color = Color(0xFF3A3A3C),
                             )
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = pushUrl,
-                            fontSize = 13.sp,
+                            fontSize = 17.sp,
                             fontFamily = FontFamily.Monospace,
                             color = Color(0xFF3A3A3C),
                             textAlign = TextAlign.Center,
@@ -213,14 +213,14 @@ fun ConfigScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.config_lines_title),
-                            fontSize = 15.sp,
+                            fontSize = 21.sp,
                             color = p.label2,
                             modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 10.dp),
                         )
                         if (lines.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.config_no_lines),
-                                fontSize = 20.sp,
+                                fontSize = 25.sp,
                                 color = p.label2,
                                 modifier = Modifier.padding(20.dp),
                             )
@@ -265,8 +265,8 @@ fun ConfigScreen(
                         Spacer(Modifier.height(10.dp))
                         Text(
                             text = stringResource(R.string.config_scan_push_note),
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
+                            fontSize = 21.sp,
+                            lineHeight = 32.sp,
                             color = p.label2,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                         )
@@ -322,7 +322,7 @@ fun ConfigScreen(
                 error?.let {
                     Text(
                         text = it,
-                        fontSize = 16.sp,
+                        fontSize = 23.sp,
                         color = p.red,
                     )
                 }
@@ -371,7 +371,7 @@ private fun ConfigLineRow(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (loading) stringResource(R.string.settings_loading) else line.name.ifBlank { line.url },
-                    fontSize = 24.sp,
+                    fontSize = 34.sp,
                     fontWeight = if (line.current) FontWeight.SemiBold else FontWeight.Medium,
                     color = fg,
                     maxLines = 1,
@@ -381,13 +381,13 @@ private fun ConfigLineRow(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = "$kindLabel-$typeLabel",
-                    fontSize = 15.sp,
+                    fontSize = 21.sp,
                     color = fg.copy(alpha = 0.62f),
                     maxLines = 1,
                 )
                 if (line.current) {
                     Spacer(Modifier.width(8.dp))
-                    Text("✓", fontSize = 18.sp, color = fg.copy(alpha = 0.62f))
+                    Text("✓", fontSize = 25.sp, color = fg.copy(alpha = 0.62f))
                 }
             }
         }
@@ -405,7 +405,7 @@ private fun ConfigLineRow(
         ) {
             Text(
                 text = stringResource(R.string.common_delete),
-                fontSize = 18.sp,
+                fontSize = 25.sp,
                 color = androidx.compose.material3.LocalContentColor.current,
                 modifier = Modifier.padding(horizontal = 14.dp),
             )

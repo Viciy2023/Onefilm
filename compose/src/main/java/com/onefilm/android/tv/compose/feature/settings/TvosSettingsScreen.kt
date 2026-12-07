@@ -1049,7 +1049,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                 ) {
                                     Icon(cat.icon, null, tint = p.icoFg, modifier = Modifier.size(19.dp))
                                 }
-                                Text(tvosText(cat.title), style = TvosType.value.copy(fontSize = 24.sp), color = Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tvosText(cat.title), style = TvosType.value.copy(fontSize = 34.sp), color = Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -1227,7 +1227,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                             modifier = Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 22.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Text(if (on) "已开启" else "已关闭", style = TvosType.value.copy(fontSize = 28.sp), modifier = Modifier.weight(1f))
+                                            Text(if (on) "已开启" else "已关闭", style = TvosType.value.copy(fontSize = 43.sp), modifier = Modifier.weight(1f))
                                             Box(
                                                 modifier = Modifier
                                                     .width(84.dp)

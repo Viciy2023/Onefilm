@@ -41,9 +41,9 @@ fun TvosSegmentedControl(
 ) {
     val p = LocalTvosPalette.current
     val fontSize = when {
-        options.size >= 6 -> 19.sp
-        options.size >= 5 -> 20.sp
-        else -> 23.sp
+        options.size >= 6 -> 25.sp
+        options.size >= 5 -> 25.sp
+        else -> 32.sp
     }
     // 进入右栏时焦点落在「已选项」而不是第一项，避免焦点看似另一个值。
     val focusIndex = if (options.isEmpty()) 0 else selectedIndex.coerceIn(0, options.lastIndex)
@@ -134,7 +134,7 @@ fun TvosSegmentedWrap(
                         ) {
                             Text(
                                 text = tvosText(label),
-                                style = TvosType.body.copy(fontSize = 18.sp),
+                                style = TvosType.body.copy(fontSize = 25.sp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 color = LocalContentColor.current,
@@ -258,7 +258,7 @@ fun TvosActionButton(
         ) {
             Text(
                 text = tvosText(text),
-                style = TvosType.body.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+                style = TvosType.body.copy(fontSize = 32.sp, fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
                 color = LocalContentColor.current,
             )

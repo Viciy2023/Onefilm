@@ -108,14 +108,14 @@ fun TvosTheme(
 
 /** 字号层级：按 1080p 电视 2.5–3 m 观看距离放大。 */
 object TvosType {
-    val page = TextStyle(fontSize = 42.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
-    val heading = TextStyle(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
-    val row = TextStyle(fontSize = 29.sp, lineHeight = 34.sp)
-    val value = TextStyle(fontSize = 24.sp, lineHeight = 30.sp)
-    val body = TextStyle(fontSize = 21.sp, lineHeight = 28.sp)
-    val small = TextStyle(fontSize = 18.sp, lineHeight = 24.sp)
-    val hint = TextStyle(fontSize = 17.sp, lineHeight = 24.sp)
-    val tiny = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)
+    val page = TextStyle(fontSize = 84.sp, lineHeight = 96.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
+    val heading = TextStyle(fontSize = 46.sp, lineHeight = 56.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+    val row = TextStyle(fontSize = 36.sp, lineHeight = 44.sp)
+    val value = TextStyle(fontSize = 32.sp, lineHeight = 40.sp)
+    val body = TextStyle(fontSize = 29.sp, lineHeight = 38.sp)
+    val small = TextStyle(fontSize = 25.sp, lineHeight = 32.sp)
+    val hint = TextStyle(fontSize = 23.sp, lineHeight = 30.sp)
+    val tiny = TextStyle(fontSize = 21.sp, lineHeight = 28.sp)
 }
 
 /** 布局尺寸：与 docs/tvos 的规格一致。 */

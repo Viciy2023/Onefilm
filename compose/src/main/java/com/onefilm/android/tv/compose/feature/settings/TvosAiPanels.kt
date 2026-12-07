@@ -84,7 +84,7 @@ fun TvosAiModelLibrary(
                 ) {
                     Text(
                         text = model.label,
-                        style = TvosType.value.copy(fontSize = 20.sp),
+                        style = TvosType.value.copy(fontSize = 25.sp),
                         // 暗色主题下这里没有 TvosFocusable 提供 LocalContentColor，必须显式给白色。
                         color = p.label,
                         modifier = Modifier.weight(1f),
@@ -93,13 +93,13 @@ fun TvosAiModelLibrary(
                     )
                     Text(
                         text = model.sizeLabel.ifBlank { "—" },
-                        style = TvosType.hint.copy(fontSize = 15.sp),
+                        style = TvosType.hint.copy(fontSize = 21.sp),
                         color = p.label2,
                     )
                     if (isCurrent) {
                         Text(
                             text = "当前",
-                            style = TvosType.hint.copy(fontSize = 14.sp),
+                            style = TvosType.hint.copy(fontSize = 21.sp),
                             color = p.label2,
                             modifier = Modifier
                                 .border(1.dp, p.label3, RoundedCornerShape(9.dp))
@@ -112,7 +112,7 @@ fun TvosAiModelLibrary(
                             installed -> "已安装"
                             else -> "未安装"
                         },
-                        style = TvosType.hint.copy(fontSize = 14.sp),
+                        style = TvosType.hint.copy(fontSize = 21.sp),
                         color = when {
                             isDownloading -> p.label
                             installed -> p.green
@@ -137,7 +137,7 @@ fun TvosAiModelLibrary(
                                 installed -> "删除"
                                 else -> "下载"
                             },
-                            style = TvosType.hint.copy(fontSize = 15.sp),
+                            style = TvosType.hint.copy(fontSize = 21.sp),
                             color = when {
                                 isDownloading -> p.label2
                                 installed -> Color(0xFFFF453A)
@@ -178,11 +178,11 @@ fun TvosAiModelLibrary(
             }
         }
         error?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = TvosType.hint.copy(fontSize = 15.sp), color = Color(0xFFFF453A))
+            Text(it, style = TvosType.hint.copy(fontSize = 21.sp), color = Color(0xFFFF453A))
         }
         Text(
             text = "每行独立下载/删除；「当前」是正在使用的识别语言模型。下载进度显示在该行。",
-            style = TvosType.hint.copy(fontSize = 14.sp),
+            style = TvosType.hint.copy(fontSize = 21.sp),
             color = p.label3,
         )
     }
@@ -245,17 +245,17 @@ fun TvosAiProviderPreview(provider: Int, modifier: Modifier = Modifier) {
         ) {
             Text(
                 info.badge,
-                style = TvosType.value.copy(fontSize = 22.sp),
+                style = TvosType.value.copy(fontSize = 32.sp),
                 color = Color.White,
             )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(info.name, style = TvosType.value.copy(fontSize = 22.sp), color = p.label)
-            Text(info.note, style = TvosType.hint.copy(fontSize = 15.sp), color = p.label2)
+            Text(info.name, style = TvosType.value.copy(fontSize = 32.sp), color = p.label)
+            Text(info.note, style = TvosType.hint.copy(fontSize = 21.sp), color = p.label2)
         }
         Text(
             "当前",
-            style = TvosType.hint.copy(fontSize = 14.sp),
+            style = TvosType.hint.copy(fontSize = 21.sp),
             color = p.label2,
             modifier = Modifier
                 .border(1.dp, p.label3, RoundedCornerShape(9.dp))
@@ -275,7 +275,7 @@ fun TvosAiTestSection(
     Column(modifier = modifier.fillMaxWidth().widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = "用固定英文样本测试当前翻译通道，不会改动正在播放的内容。",
-            style = TvosType.hint.copy(fontSize = 16.sp),
+            style = TvosType.hint.copy(fontSize = 23.sp),
             color = p.label2,
         )
         TvosActionButton(
@@ -288,7 +288,7 @@ fun TvosAiTestSection(
         result?.takeIf { it.isNotBlank() }?.let {
             Text(
                 text = it,
-                style = TvosType.hint.copy(fontSize = 16.sp),
+                style = TvosType.hint.copy(fontSize = 23.sp),
                 color = if (it.startsWith("✓")) p.label else Color(0xFFFF453A),
             )
         }

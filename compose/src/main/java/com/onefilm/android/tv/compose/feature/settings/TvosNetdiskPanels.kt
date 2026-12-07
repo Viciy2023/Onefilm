@@ -91,19 +91,19 @@ fun TvosNetdiskDetail(
                 modifier = Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)).background(p.card),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("☁", style = TvosType.value.copy(fontSize = 26.sp), color = p.label)
+                Text("☁", style = TvosType.value.copy(fontSize = 34.sp), color = p.label)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     drive.name.ifBlank { netdiskTypeLabel(drive.type) },
-                    style = TvosType.value.copy(fontSize = 24.sp),
+                    style = TvosType.value.copy(fontSize = 34.sp),
                     color = p.label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     "${tvosText(netdiskTypeLabel(drive.type))} · ${address.ifBlank { "未填写地址" }}",
-                    style = TvosType.hint.copy(fontSize = 16.sp),
+                    style = TvosType.hint.copy(fontSize = 23.sp),
                     color = p.label2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -111,7 +111,7 @@ fun TvosNetdiskDetail(
             }
             Text(
                 "已配置",
-                style = TvosType.hint.copy(fontSize = 14.sp),
+                style = TvosType.hint.copy(fontSize = 21.sp),
                 color = p.green,
                 modifier = Modifier
                     .border(1.dp, p.green, RoundedCornerShape(9.dp))
@@ -136,7 +136,7 @@ fun TvosNetdiskDetail(
         }
         Text(
             "「打开」进入文件浏览；删除会移除这个空间（不影响网盘里的文件）。",
-            style = TvosType.hint.copy(fontSize = 15.sp),
+            style = TvosType.hint.copy(fontSize = 21.sp),
             color = p.label3,
         )
     }
@@ -206,7 +206,7 @@ fun TvosNetdiskEditor(
                 ) {
                     Text(
                         text = localPath.ifBlank { "尚未选择目录" },
-                        style = TvosType.hint.copy(fontSize = 17.sp),
+                        style = TvosType.hint.copy(fontSize = 23.sp),
                         color = if (localPath.isBlank()) p.label3 else p.label,
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
@@ -239,7 +239,7 @@ fun TvosNetdiskEditor(
             }
         }
         error?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = TvosType.hint.copy(fontSize = 15.sp), color = Color(0xFFFF453A))
+            Text(it, style = TvosType.hint.copy(fontSize = 21.sp), color = Color(0xFFFF453A))
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
@@ -294,7 +294,7 @@ fun TvosNetdiskEditor(
         }
         Text(
             text = "WebDAV 需含端口与路径；本地文件夹用「选择目录」挑选。",
-            style = TvosType.hint.copy(fontSize = 14.sp),
+            style = TvosType.hint.copy(fontSize = 21.sp),
             color = p.label3,
         )
     }

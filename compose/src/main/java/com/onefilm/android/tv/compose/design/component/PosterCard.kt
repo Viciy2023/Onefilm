@@ -198,7 +198,7 @@ private fun VerticalOverlayPoster(
                     Text(
                         text = label,
                         color = Color.White,
-
+                        fontSize = sourceSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -221,7 +221,7 @@ private fun VerticalOverlayPoster(
                     Text(
                         text = title.ifBlank { stringResource(R.string.detail_unnamed) },
                         color = titleColor,
-
+                        fontSize = titleSize,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
@@ -232,7 +232,7 @@ private fun VerticalOverlayPoster(
                         Text(
                             text = it,
                             color = subtitleColor,
-
+                            fontSize = subtitleSize,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                             maxLines = 1,
@@ -320,8 +320,8 @@ private fun HorizontalPoster(
                 Text(
                     text = label,
                     color = Color.White,
-
-                    fontWeight = FontWeight.SemiBold,
+                        fontSize = sourceSize,
+                        fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -358,7 +358,7 @@ private fun HorizontalPoster(
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
-
+                    fontSize = titleSize,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -373,7 +373,7 @@ private fun HorizontalPoster(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-
+                        fontSize = subtitleSize,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 1,
