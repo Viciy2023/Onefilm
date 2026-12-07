@@ -184,11 +184,12 @@ fun SearchScreen(
             }
         }
     } else {
-        // 独立搜索结果页：保持原版整页布局与字号，不进入搜索页双栏、不包 TvosTheme。
-        Column(Modifier.fillMaxSize()) {
+        // 独立搜索结果页：包 TvosTheme，按 1920 画布缩放；左栏 300 = 15.6%，与预览一致。
+        TvosTheme(darkTheme = dark) {
+            val p = LocalTvosPalette.current
             Column(
-                Modifier.fillMaxWidth().weight(1f)
-                    .padding(start = 12.dp, top = 2.dp, end = 12.dp, bottom = 10.dp),
+                Modifier.fillMaxSize().background(p.canvas)
+                    .padding(start = 80.dp, end = 80.dp, top = 28.dp, bottom = 80.dp),
             ) {
                 SearchResults(
                     state = state,
