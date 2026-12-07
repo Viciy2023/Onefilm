@@ -1016,16 +1016,16 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 80.dp, vertical = 60.dp),
+                    .padding(horizontal = 80.dp, vertical = 60.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(p.panel.copy(alpha = 0.92f)),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 // 左：分类
                 Column(
                     modifier = Modifier
                         .width(300.dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(p.panel.copy(alpha = 0.92f)),
+                        .fillMaxHeight(),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     CATALOG.forEachIndexed { index, cat ->

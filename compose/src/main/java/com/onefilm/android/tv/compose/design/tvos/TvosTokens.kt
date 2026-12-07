@@ -87,21 +87,38 @@ val LocalTvosPalette = staticCompositionLocalOf { TvosDarkPalette }
 /** 当前是否为深色外观；弹层是独立窗口，需要用它重新提供主题。 */
 val LocalTvosIsDark = staticCompositionLocalOf { true }
 
+val LocalTvosCanvas = staticCompositionLocalOf { false }
+val LocalTvosAppliedDensity = staticCompositionLocalOf<androidx.compose.ui.unit.Density?> { null }
+
 @Composable
 fun TvosTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val palette = if (darkTheme) TvosDarkPalette else TvosLightPalette
     val base = androidx.compose.ui.platform.LocalDensity.current
-    // 以 1920 设计宽度为基准：TV（1920dp）scale=1；手机横屏（914dp）≈0.476，
-    // 让 sp/dp 与预览的 1920×1080 画布等比，而不是被 density 放大两倍。
-    val scale = (configuration.screenWidthDp / 1920f).coerceIn(0.35f, 1.5f)
-    CompositionLocalProvider(
-        LocalTvosPalette provides if (darkTheme) TvosDarkPalette else TvosLightPalette,
+    val applied = LocalTvosAppliedDensity.current
+    if (applied != null && base.density == applied.density) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalTvosPalette provides palette,
+            LocalTvosIsDark provides darkTheme,
+            content = content,
+        )
+        return
+    }
+    // 用窗口像素宽 ÷ 平台 density 反推 dp 宽（Dialog 里 Configuration 不可靠）。
+    val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
+    val widthPx = windowInfo.containerSize.width
+    val widthDp = if (widthPx > 0) widthPx.toFloat() / base.density
+    else androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.toFloat()
+    val scale = (widthDp / 1920f).coerceIn(0.35f, 1.5f)
+    val canvasDensity = androidx.compose.ui.unit.Density(base.density * scale, base.fontScale)
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalTvosPalette provides palette,
         LocalTvosIsDark provides darkTheme,
-        androidx.compose.ui.platform.LocalDensity provides
-            androidx.compose.ui.unit.Density(base.density * scale, base.fontScale),
+        LocalTvosCanvas provides true,
+        LocalTvosAppliedDensity provides canvasDensity,
+        androidx.compose.ui.platform.LocalDensity provides canvasDensity,
         content = content,
     )
 }

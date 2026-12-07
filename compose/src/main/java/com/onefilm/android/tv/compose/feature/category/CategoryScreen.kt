@@ -89,6 +89,12 @@ fun CategoryScreen(
     }
     BackHandler(enabled = showFilters) { showFilters = false }
 
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
+    }
+    TvosTheme(darkTheme = dark) {
     when (state) {
         CategoryUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             com.onefilm.android.tv.compose.design.component.AppLoadingState()
@@ -110,6 +116,7 @@ fun CategoryScreen(
             onLoadMore = onLoadMore,
             endReached = state.endReached,
         )
+    }
     }
 }
 
@@ -148,8 +155,8 @@ private fun CategoryContent(
                     posterUrl = card.posterUrl,
                     landscapeUrl = card.landscapeUrl,
                     subtitle = card.subtitle,
-                    titleSize = 22.sp,
-                    subtitleSize = 18.sp,
+                    titleSize = 24.sp,
+                    subtitleSize = 19.sp,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { onCardClick(card) },
                 )
