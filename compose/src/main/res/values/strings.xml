@@ -564,4 +564,6 @@
     <string name="detail_type_movie">Movie</string>
     <string name="library_history_title">History</string>
     <string name="library_favorites_title">Favorites</string>
+    <string name="config_line_name_hint">Enter a line name</string>
+    <string name="config_url_hint">Enter the interface URL</string>
 </resources>

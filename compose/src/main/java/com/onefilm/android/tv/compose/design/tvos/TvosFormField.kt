@@ -2,9 +2,12 @@ package com.onefilm.android.tv.compose.design.tvos
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -55,12 +58,77 @@ fun TvosField(
     modifier: Modifier = Modifier,
     password: Boolean = false,
     focusable: Boolean = true,
+    stacked: Boolean = false,
 ) {
     val p = LocalTvosPalette.current
     var focused by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val shape = RoundedCornerShape(12.dp)
+    if (stacked) {
+        Column(
+            Modifier
+                .then(modifier)
+                .height(80.dp)
+                .clip(shape)
+                .background(if (focused) p.card else p.sel, shape)
+                .border(if (focused) 2.dp else 1.dp, if (focused) p.focus else p.track, shape)
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = tvosText(label),
+                style = TvosType.hint.copy(fontSize = 15.sp),
+                color = p.label2,
+            )
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 21.sp, color = p.label),
+                cursorBrush = SolidColor(p.focus),
+                visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusProperties { canFocus = focusable }
+                    .onFocusChanged { focused = it.isFocused }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionUp -> {
+                                focusManager.moveFocus(FocusDirection.Up)
+                                true
+                            }
+                            Key.DirectionDown -> {
+                                focusManager.moveFocus(FocusDirection.Down)
+                                true
+                            }
+                            Key.DirectionCenter, Key.Enter -> {
+                                runCatching { keyboard?.show() }
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+                    .padding(top = 2.dp),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isBlank()) {
+                            Text(
+                                text = placeholder,
+                                style = TvosType.hint.copy(fontSize = 17.sp),
+                                color = p.label3,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+        }
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()

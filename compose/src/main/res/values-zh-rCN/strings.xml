@@ -564,4 +564,6 @@
     <string name="detail_type_movie">电影</string>
     <string name="library_history_title">历史</string>
     <string name="library_favorites_title">收藏</string>
+    <string name="config_line_name_hint">请输入线路名称</string>
+    <string name="config_url_hint">请输入接口 URL</string>
 </resources>

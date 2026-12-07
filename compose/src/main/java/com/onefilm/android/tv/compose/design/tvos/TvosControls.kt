@@ -222,6 +222,7 @@ fun TvosActionButton(
     style: TvosButtonStyle = TvosButtonStyle.Secondary,
     enabled: Boolean = true,
     minWidth: Dp = 190.dp,
+    height: Dp = TvosDimens.buttonHeight,
 ) {
     val p = LocalTvosPalette.current
     val shape = RoundedCornerShape(12.dp)
@@ -251,7 +252,7 @@ fun TvosActionButton(
     ) {
         Box(
             modifier = Modifier
-                .height(TvosDimens.buttonHeight)
+                .height(height)
                 .padding(horizontal = 26.dp),
             contentAlignment = Alignment.Center,
         ) {

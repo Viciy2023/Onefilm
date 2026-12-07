@@ -563,4 +563,6 @@
     <string name="detail_type_movie">電影</string>
     <string name="library_history_title">歷史</string>
     <string name="library_favorites_title">收藏</string>
+    <string name="config_line_name_hint">請輸入線路名稱</string>
+    <string name="config_url_hint">請輸入介面 URL</string>
 </resources>
