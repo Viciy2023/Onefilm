@@ -98,7 +98,7 @@ fun DetailScreen(
     }
     TvosTheme(darkTheme = dark) {
         val p = LocalTvosPalette.current
-        Box(Modifier.fillMaxSize().background(p.canvas)) {
+        Box(Modifier.fillMaxSize()) {
     when (state) {
         DetailUiState.Loading -> DetailContent(
             info = previewDetailInfo(previewTitle, previewPoster, stringResource(R.string.detail_unnamed)),

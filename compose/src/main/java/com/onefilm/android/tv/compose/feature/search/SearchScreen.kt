@@ -122,7 +122,7 @@ fun SearchScreen(
         TvosTheme(darkTheme = dark) {
             val p = LocalTvosPalette.current
             Row(
-                Modifier.fillMaxSize().background(p.canvas)
+                Modifier.fillMaxSize()
                     .padding(start = 80.dp, end = 80.dp, top = 28.dp, bottom = 56.dp),
                 horizontalArrangement = Arrangement.spacedBy(26.dp),
             ) {
@@ -130,7 +130,7 @@ fun SearchScreen(
                 Column(
                     Modifier.weight(0.39f).fillMaxHeight()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(p.panel)
+                        .background(p.panel.copy(alpha = 0.78f))
                         .padding(24.dp),
                 ) {
                     SearchField(query)
@@ -163,7 +163,7 @@ fun SearchScreen(
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(p.panel)
+                        .background(p.panel.copy(alpha = 0.78f))
                         .padding(24.dp),
                 ) {
                     when {
@@ -188,7 +188,7 @@ fun SearchScreen(
         TvosTheme(darkTheme = dark) {
             val p = LocalTvosPalette.current
             Column(
-                Modifier.fillMaxSize().background(p.canvas)
+                Modifier.fillMaxSize()
                     .padding(start = 80.dp, end = 80.dp, top = 28.dp, bottom = 80.dp),
             ) {
                 SearchResults(

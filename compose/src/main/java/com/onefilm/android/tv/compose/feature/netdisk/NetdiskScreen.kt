@@ -131,7 +131,7 @@ fun NetdiskScreen(
     }
     TvosTheme(darkTheme = dark) {
         val p = LocalTvosPalette.current
-        Box(Modifier.fillMaxSize().background(p.canvas)) {
+        Box(Modifier.fillMaxSize()) {
             NetdiskContent(
                 dataSource = dataSource,
                 initialDriveId = initialDriveId,
@@ -230,7 +230,10 @@ private fun NetdiskContent(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             BackChip(onClick = { back() })
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 Text(
                     text = when {
                         inForm -> if (adding) {
@@ -435,7 +438,7 @@ private fun SpaceList(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(p.card),
+                .background(p.card.copy(alpha = 0.78f)),
         ) {
             if (drives.isEmpty()) {
                 EmptySpaceRow()
@@ -721,7 +724,7 @@ private fun DriveMenu(
             Modifier
                 .width(MenuWidth)
                 .clip(RoundedCornerShape(18.dp))
-                .background(p.card)
+                .background(p.card.copy(alpha = 0.78f))
                 .border(1.dp, p.sep, RoundedCornerShape(18.dp))
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -772,7 +775,7 @@ private fun MenuItem(
                 .padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, fontSize = 30.sp, color = LocalContentColor.current)
+            Text(label, fontSize = 24.sp, color = LocalContentColor.current)
         }
     }
 }
@@ -866,7 +869,7 @@ private fun FileList(
             Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(16.dp))
-                .background(p.card),
+                .background(p.card.copy(alpha = 0.78f)),
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -1140,7 +1143,7 @@ private fun DriveForm(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(p.card),
+                .background(p.card.copy(alpha = 0.78f)),
         ) {
             FormRow(
                 label = stringResource(R.string.netdisk_space_name),

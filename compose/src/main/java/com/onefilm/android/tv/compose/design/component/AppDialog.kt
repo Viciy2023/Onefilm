@@ -76,7 +76,7 @@ fun AppDialog(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.42f))
+                        .background(Color.Black.copy(alpha = 0.24f))
                         .padding(12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -90,13 +90,13 @@ fun AppDialog(
                                 .widthIn(max = if (touch) 440.dp else 760.dp)
                                 .fillMaxWidth(if (touch) 0.92f else 0.62f)
                                 .heightIn(max = maxCardHeight)
-                                .background(p.panel, shape)
+                                .background(p.panel.copy(alpha = 0.92f), shape)
                                 .border(1.dp, p.ring, shape)
                                 .padding(horizontal = 32.dp, vertical = 30.dp),
                         ) {
                             Text(
                                 text = title,
-                                fontSize = 46.sp,
+                                fontSize = 28.sp,
                                 lineHeight = 40.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = p.label,
@@ -105,7 +105,7 @@ fun AppDialog(
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = subtitle,
-                                    fontSize = 29.sp,
+                                    fontSize = 20.sp,
                                     lineHeight = 28.sp,
                                     color = p.label2,
                                 )

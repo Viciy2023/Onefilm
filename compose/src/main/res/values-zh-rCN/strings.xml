@@ -17,7 +17,7 @@
     <string name="nav_settings">设置</string>
 
     <!-- Category bar -->
-    <string name="category_home">主页</string>
+    <string name="category_home">首页</string>
     <string name="category_unnamed">未命名</string>
     <string name="category_filter">去筛选</string>
 

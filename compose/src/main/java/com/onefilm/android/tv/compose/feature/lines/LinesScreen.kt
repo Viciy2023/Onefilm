@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -147,7 +148,7 @@ fun LinesScreen(
                             modifier = Modifier.padding(20.dp),
                         )
                     } else {
-                        LazyColumn(Modifier.fillMaxWidth()) {
+                        LazyColumn(Modifier.fillMaxWidth().height(600.dp)) {
                             itemsIndexed(lines, key = { _, line -> line.key() }) { index, line ->
                                 LineRow(
                                     line = line,

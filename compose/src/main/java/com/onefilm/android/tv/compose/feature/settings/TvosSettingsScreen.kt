@@ -945,7 +945,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(p.canvas)
+                .background(Color.Transparent)
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     val key = event.key
@@ -1023,7 +1023,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                 Column(
                     modifier = Modifier
                         .width(300.dp)
-                        .fillMaxHeight(),
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(p.panel.copy(alpha = 0.92f)),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     CATALOG.forEachIndexed { index, cat ->

@@ -73,7 +73,7 @@ fun TvosDialogCard(
     Column(
         modifier = modifier
             .width(width)
-            .background(p.panel, shape)
+            .background(p.panel.copy(alpha = 0.92f), shape)
             .border(1.dp, p.ring, shape)
             .padding(horizontal = 32.dp, vertical = 30.dp),
     ) {
@@ -127,7 +127,7 @@ private fun TvosDialogWindow(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.42f))
+                    .background(Color.Black.copy(alpha = 0.24f))
                     .padding(12.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -383,7 +383,7 @@ fun TvosUpdateDialog(
         Column(
             Modifier
                 .width(700.dp)
-                .background(p.panel, shape)
+                .background(p.panel.copy(alpha = 0.92f), shape)
                 .border(1.dp, p.ring, shape)
                 .padding(horizontal = 32.dp, vertical = 30.dp),
         ) {

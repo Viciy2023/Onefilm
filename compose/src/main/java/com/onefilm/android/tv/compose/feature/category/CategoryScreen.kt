@@ -148,8 +148,8 @@ private fun CategoryContent(
                     posterUrl = card.posterUrl,
                     landscapeUrl = card.landscapeUrl,
                     subtitle = card.subtitle,
-                    titleSize = 30.sp,
-                    subtitleSize = 25.sp,
+                    titleSize = 22.sp,
+                    subtitleSize = 18.sp,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { onCardClick(card) },
                 )

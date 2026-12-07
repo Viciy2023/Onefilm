@@ -77,7 +77,7 @@ fun AppDialogAction(
     ) {
         Text(
             text = label,
-            fontSize = 32.sp,
+            fontSize = 26.sp,
             fontWeight = FontWeight.Medium,
             color = foreground,
             maxLines = 1,

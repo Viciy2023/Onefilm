@@ -95,7 +95,7 @@ fun PanTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = singleLine,
-            textStyle = TextStyle(fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
+            textStyle = TextStyle(fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             visualTransformation = visualTransformation,
             modifier = Modifier
@@ -110,7 +110,7 @@ fun PanTextField(
                     if (value.isBlank()) {
                         Text(
                             placeholder,
-                            fontSize = 13.sp,
+                            fontSize = 20.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = if (singleLine) 1 else Int.MAX_VALUE,
                             overflow = TextOverflow.Ellipsis,

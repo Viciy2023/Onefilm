@@ -83,7 +83,7 @@ fun TvCategoryBar(
         Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(start = 12.dp, top = 2.dp, end = 12.dp, bottom = 2.dp),
+            .padding(start = 4.dp, top = 2.dp, end = 12.dp, bottom = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

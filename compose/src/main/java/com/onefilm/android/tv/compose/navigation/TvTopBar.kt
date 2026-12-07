@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -92,7 +93,7 @@ fun TvTopBar(
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         TvTopHamburger(onClick = onMenu, modifier = Modifier.focusRequester(menuFocus))
         Text(
@@ -105,8 +106,9 @@ fun TvTopBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 4.dp, end = 12.dp),
         )
-        TvTopTextTab(
-            label = stringResource(R.string.nav_search),
+        TvTopIconTab(
+            icon = androidx.compose.material.icons.Icons.Outlined.Search,
+            description = stringResource(R.string.nav_search),
             selected = currentRoute?.startsWith("search") == true,
             modifier = Modifier.focusRequester(searchFocus),
             leftFocus = menuFocus,
@@ -122,7 +124,7 @@ fun TvTopBar(
         // 分隔线：左侧是页面动作，右侧是内容分类。
         Box(
             Modifier
-                .padding(horizontal = 6.dp)
+                .padding(horizontal = 2.dp)
                 .width(1.dp)
                 .height(26.dp)
                 .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
@@ -217,3 +219,39 @@ private fun TvTopTextTab(
 
 private fun currentClockText(): String =
     SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+
+/** 与文字动作同尺寸的图标动作（搜索）：焦点反色，逻辑与文字版一致。 */
+@Composable
+private fun TvTopIconTab(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    leftFocus: FocusRequester? = null,
+    rightFocus: FocusRequester? = null,
+    onClick: () -> Unit,
+) {
+    val p = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val content = if (focused) p.background else p.onSurface
+    Box(
+        modifier = modifier
+            .focusProperties {
+                if (leftFocus != null) left = leftFocus
+                if (rightFocus != null) right = rightFocus
+            }
+            .size(38.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (focused) p.onSurface else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = content,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}

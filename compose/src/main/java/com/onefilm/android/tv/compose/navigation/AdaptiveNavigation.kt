@@ -109,7 +109,18 @@ fun AdaptiveNavigation(
                                         .fillMaxSize()
                                         .clickable(interactionSource = interaction, indication = null, onClick = onDrawerClose),
                                 )
-                                Box(Modifier.align(Alignment.CenterStart)) { drawer() }
+                                Box(
+                                    Modifier
+                                        .align(Alignment.CenterStart)
+                                        .onPreviewKeyEvent { event ->
+                                            if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                                                event.key == androidx.compose.ui.input.key.Key.Menu
+                                            ) {
+                                                onDrawerClose()
+                                                true
+                                            } else false
+                                        },
+                                ) { drawer() }
                                 androidx.activity.compose.BackHandler(enabled = true) { onDrawerClose() }
                             }
                         }

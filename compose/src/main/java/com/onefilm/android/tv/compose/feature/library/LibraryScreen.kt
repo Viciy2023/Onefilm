@@ -103,7 +103,7 @@ fun LibraryScreen(
     TvosTheme(darkTheme = dark) {
         val p = LocalTvosPalette.current
         Column(
-            Modifier.fillMaxSize().background(p.canvas)
+            Modifier.fillMaxSize()
                 .padding(start = 80.dp, end = 80.dp, top = 28.dp, bottom = 56.dp),
         ) {
 
@@ -390,8 +390,10 @@ private fun LibraryCard(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(14.dp)
-    val cardWidth = if (historyMode) 420.dp else 260.dp
-    val cardHeight = if (historyMode) 236.dp else 390.dp
+    // 收藏页跟随设置里的海报样式（横版 16:9 / 竖版 2:3），历史页保持原样。
+    val favoritesHorizontal = !historyMode && com.onefilm.android.tv.compose.design.PosterStyleController.horizontal
+    val cardWidth = if (historyMode || favoritesHorizontal) 420.dp else 260.dp
+    val cardHeight = if (historyMode || favoritesHorizontal) 236.dp else 390.dp
     Box(
         modifier
             .width(cardWidth)
@@ -401,7 +403,7 @@ private fun LibraryCard(
                 scaleY = if (focused) 1.03f else 1f
             }
             .clip(shape)
-            .background(p.card)
+            .background(p.card.copy(alpha = 0.78f))
             .border(if (focused) 3.dp else 0.dp, p.focus, shape)
             .focusable()
             .combinedClickable(
@@ -526,7 +528,7 @@ private fun LibraryCardMenu(
                     Modifier
                         .width(640.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(p.panel)
+                        .background(p.panel.copy(alpha = 0.78f))
                         .border(1.dp, p.ring, RoundedCornerShape(20.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },

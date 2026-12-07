@@ -63,7 +63,7 @@ fun PanRow(
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 20.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = when {
@@ -76,7 +76,7 @@ fun PanRow(
         if (!secondary.isNullOrBlank()) {
             Text(
                 text = secondary,
-                fontSize = 10.sp,
+                fontSize = 18.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
