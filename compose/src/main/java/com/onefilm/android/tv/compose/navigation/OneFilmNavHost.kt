@@ -13,7 +13,7 @@ import com.onefilm.android.tv.compose.feature.config.ConfigScreen
 import com.onefilm.android.tv.compose.feature.library.LibraryScreen
 import com.onefilm.android.tv.compose.feature.lines.LinesScreen
 import com.onefilm.android.tv.compose.feature.netdisk.NetdiskScreen
-import com.onefilm.android.tv.compose.feature.settings.SettingsScreen
+import com.onefilm.android.tv.compose.feature.settings.TvosSettingsScreen
 
 @Composable
 fun OneFilmNavHost(
@@ -72,10 +72,9 @@ fun OneFilmNavHost(
         }
         composable(Routes.NETDISK) { netdiskContent() }
         composable(Routes.SETTINGS) {
-            SettingsScreen(
-                dataSource = ComposeDependencies.settingsDataSource,
-                onConfigChanged = onConfigChanged,
-            )
+            // 设置是整页：返回键交给 NavHost，不再用全屏 Dialog。
+            androidx.activity.compose.BackHandler(enabled = true) { navController.popBackStack() }
+            TvosSettingsScreen(onConfigChanged = onConfigChanged)
         }
         composable(Routes.PLAYER) { playerContent() }
         composable(

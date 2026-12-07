@@ -450,7 +450,6 @@ class ComposeMainActivity : ComponentActivity() {
                 }
                 var searchFocusToken by remember { mutableIntStateOf(0) }
                 var homeCategoryFocusToken by remember { mutableIntStateOf(0) }
-                var showSettingsPanel by remember { mutableStateOf(false) }
                 var drawerOpen by remember { mutableStateOf(false) }
                 var menuFocusToken by remember { mutableIntStateOf(0) }
                 val drawerFirstFocus = remember { FocusRequester() }
@@ -759,7 +758,7 @@ class ComposeMainActivity : ComponentActivity() {
                             currentRoute = route,
                             configOpen = showConfigDialog,
                             linesOpen = showLinesDialog,
-                            settingsOpen = showSettingsPanel,
+                            settingsOpen = route?.startsWith(Routes.SETTINGS) == true,
                             firstFocus = drawerFirstFocus,
                             onHistory = {
                                 drawerOpen = false
@@ -783,7 +782,7 @@ class ComposeMainActivity : ComponentActivity() {
                             },
                             onSettings = {
                                 drawerOpen = false
-                                showSettingsPanel = true
+                                navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
                             },
                         )
                     },
@@ -1024,11 +1023,6 @@ class ComposeMainActivity : ComponentActivity() {
                     )
                 }
                 }
-                SettingsPanelOverlay(
-                    visible = showSettingsPanel,
-                    onDismiss = { showSettingsPanel = false },
-                    onConfigChanged = { CategoryCache.clear(); homeViewModel.retry() },
-                )
                 panRegister?.let { (siteKey, categoryId, panTitle) ->
                     com.onefilm.android.tv.compose.design.component.PanRegisterDialog(
                         siteKey = siteKey,
@@ -1153,7 +1147,7 @@ class ComposeMainActivity : ComponentActivity() {
                 // 返回键统一由这里处理。必须放在 NavHost 之后组合：navigation-compose 2.7.7
                 // 的 NavHost 内部自带一个 BackHandler（NavHost.kt:216，返回栈深度 > 1 时启用），
                 // 后注册的优先；放在它前面会被它抢先弹栈，表现就是“回到主页后按返回变成返回上一步”。
-                BackHandler(enabled = !showSettingsPanel) {
+                BackHandler(enabled = true) {
                     when {
                         // 只有主页按返回才弹退出确认；分类页一律先回主页。
                         route?.startsWith(Routes.HOME) == true -> showExitDialog = true
