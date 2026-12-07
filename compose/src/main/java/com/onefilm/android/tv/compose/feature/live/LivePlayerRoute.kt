@@ -67,8 +67,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import com.onefilm.android.tv.compose.feature.player.FlatTile
-import com.onefilm.android.tv.compose.host.LiveBackDialog
-import com.onefilm.android.tv.compose.host.LiveStartupErrorDialog
+import com.onefilm.android.tv.compose.design.tvos.TvosLiveBackDialog
+import com.onefilm.android.tv.compose.design.tvos.TvosLiveErrorDialog
 import com.onefilm.android.tv.compose.feature.player.PanelScrim
 import com.onefilm.android.tv.compose.feature.player.PlayerChromeHost
 import com.onefilm.android.tv.compose.feature.player.PlayerControls
@@ -390,7 +390,7 @@ fun LivePlayerRoute(
             }
         }
         if (showBackDialog) {
-            LiveBackDialog(
+            TvosLiveBackDialog(
                 startupLive = startupLive,
                 onExitApp = {
                     showBackDialog = false
@@ -404,7 +404,7 @@ fun LivePlayerRoute(
             )
         }
         if (startupError != null) {
-            LiveStartupErrorDialog(
+            TvosLiveErrorDialog(
                 message = startupError,
                 onBackToVod = onStartupErrorConfirm,
                 onCancel = onStartupErrorDismiss,

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import com.onefilm.android.tv.R
+import com.onefilm.android.tv.compose.design.tvos.TvosToast
 import com.onefilm.android.tv.compose.bridge.ExternalIntentHandler
 import com.onefilm.android.tv.compose.bridge.ExternalPlaybackRequest
 import com.onefilm.android.tv.utils.Sniffer
@@ -31,7 +32,7 @@ class AppExternalIntentHandler : ExternalIntentHandler {
             isNetworkLink(url) -> ExternalPlaybackRequest.pending =
                 ExternalPlaybackRequest.Request(url)
 
-            else -> Toast.makeText(context, R.string.external_link_unsupported, Toast.LENGTH_LONG).show()
+            else -> TvosToast.show(context, context.getString(R.string.external_link_unsupported))
         }
     }
 

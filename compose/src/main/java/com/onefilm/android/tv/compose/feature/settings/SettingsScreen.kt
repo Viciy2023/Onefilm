@@ -101,6 +101,7 @@ import com.onefilm.android.tv.compose.design.ThemeController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.onefilm.android.tv.compose.R
+import com.onefilm.android.tv.compose.design.tvos.TvosToast
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
@@ -349,11 +350,7 @@ fun SettingsScreen(
                 }
             }
             // TV 端也给出收到推送的反馈
-            android.widget.Toast.makeText(
-                resContext,
-                resContext.getString(R.string.settings_push_received, pushed.name),
-                android.widget.Toast.LENGTH_SHORT,
-            ).show()
+            TvosToast.show(resContext, resContext.getString(R.string.settings_push_received, pushed.name))
         }
     }
 
@@ -571,11 +568,7 @@ fun SettingsScreen(
                     dataSource.setUa(uaDraft)
                     snapshot = dataSource.load()
                     panelPage = 0
-                    android.widget.Toast.makeText(
-                        resContext,
-                        resContext.getString(R.string.settings_saved),
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
+                    TvosToast.show(resContext, resContext.getString(R.string.settings_saved))
                     restoreRowFocus(uaRowIndex, uaRowFocus)
                 },
                 onBack = {
@@ -607,11 +600,7 @@ fun SettingsScreen(
                     dataSource.saveEpg(epgNameDraft.trim(), epgDraft.trim())
                     snapshot = dataSource.load()
                     panelPage = 0
-                    android.widget.Toast.makeText(
-                        resContext,
-                        resContext.getString(R.string.settings_saved),
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
+                    TvosToast.show(resContext, resContext.getString(R.string.settings_saved))
                     restoreConfigRowFocus(8)
                 },
                 onBack = {
@@ -801,11 +790,7 @@ fun SettingsScreen(
                     if (!reloadingEpg) {
                         val target = snapshot.epgUrl.trim().ifEmpty { snapshot.liveConfigUrl.trim() }
                         if (target.isEmpty()) {
-                            android.widget.Toast.makeText(
-                                resContext,
-                                resContext.getString(R.string.settings_epg_probe_fail),
-                                android.widget.Toast.LENGTH_SHORT,
-                            ).show()
+                            TvosToast.show(resContext, resContext.getString(R.string.settings_epg_probe_fail))
                             restoreConfigRowFocus(8)
                         } else {
                             reloadingEpg = true
@@ -819,7 +804,7 @@ fun SettingsScreen(
                                     if (result.ok) R.string.settings_epg_probe_ok else R.string.settings_epg_probe_fail,
                                 )
                                 val text = if (result.detail.isBlank()) base else "$base · ${result.detail}"
-                                android.widget.Toast.makeText(resContext, text, android.widget.Toast.LENGTH_SHORT).show()
+                                TvosToast.show(resContext, text)
                                 // Toast 之后焦点不会自动回来，显式还给 EPG 行
                                 restoreConfigRowFocus(8)
                             }
@@ -1760,7 +1745,7 @@ fun SettingsScreen(
                 ActionRow(stringResource(R.string.settings_export_diag), stringResource(R.string.settings_write_download)) {
                     val path = dataSource.exportDiagnostics()
                     val message = if (path.isBlank()) resContext.getString(R.string.settings_export_failed) else resContext.getString(R.string.settings_exported, path)
-                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                    TvosToast.show(context, message)
                 }
             }
             }
@@ -1783,11 +1768,7 @@ fun SettingsScreen(
             SettingsPanelRow {
                 ActionRow(stringResource(R.string.settings_reset_ua), stringResource(R.string.settings_clear_custom)) {
                     refresh { resetUa() }
-                    android.widget.Toast.makeText(
-                        resContext,
-                        resContext.getString(R.string.settings_reset_ua_done),
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
+                    TvosToast.show(resContext, resContext.getString(R.string.settings_reset_ua_done))
                 }
             }
             }

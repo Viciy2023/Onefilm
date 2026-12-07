@@ -358,7 +358,7 @@ private fun BrowseContent(
             title = stringResource(R.string.search_hot),
             words = hot.take(30),
             onSearch = onSearch,
-            hint = "随接口更新",
+            hint = stringResource(R.string.search_source_updated),
         )
         rankings.forEach { rank ->
             SectionGroup(
@@ -570,7 +570,7 @@ private fun SearchResults(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "来源",
+                    text = stringResource(R.string.search_source),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -627,7 +627,7 @@ private fun SearchResults(
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "换个关键词，或检查「配置中心 → 搜索源」",
+                        stringResource(R.string.search_empty_hint),
                         fontSize = 20.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -638,7 +638,7 @@ private fun SearchResults(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        "搜索没有完成",
+                        stringResource(R.string.search_error),
                         fontSize = 32.sp,
                         fontWeight = FontWeight.SemiBold,
                     )

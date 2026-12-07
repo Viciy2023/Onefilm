@@ -136,7 +136,7 @@ fun ConfigScreen(
                     )
                     Spacer(Modifier.width(14.dp))
                     Text(
-                        text = "扫码推送，无需在电视上输入",
+                        text = stringResource(R.string.config_scan_push_hint),
                         fontSize = 15.sp,
                         color = p.label2,
                     )
@@ -171,7 +171,7 @@ fun ConfigScreen(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            text = "用手机扫码配置",
+                            text = stringResource(R.string.config_scan_title),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF1C1C1E),
@@ -212,7 +212,7 @@ fun ConfigScreen(
                             .background(p.sel),
                     ) {
                         Text(
-                            text = "接口线路",
+                            text = stringResource(R.string.config_lines_title),
                             fontSize = 15.sp,
                             color = p.label2,
                             modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 10.dp),
@@ -264,7 +264,7 @@ fun ConfigScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "扫码推送只作用于选中的这条线路；添加后可在这里切换。",
+                            text = stringResource(R.string.config_scan_push_note),
                             fontSize = 15.sp,
                             lineHeight = 22.sp,
                             color = p.label2,

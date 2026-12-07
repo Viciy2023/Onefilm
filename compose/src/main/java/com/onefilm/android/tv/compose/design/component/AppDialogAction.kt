@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,10 +22,14 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import kotlinx.coroutines.delay
 
 /**
- * 统一弹窗里的按钮：和「退出确认」「更新提示」等弹窗同一个样式与焦点表现。
+ * 统一弹窗里的按钮（tvOS 规格）：高 56、圆角 12、22sp。
+ *
+ * 次要按钮平时 14% 白底，聚焦时实底反色；主按钮始终实底反色。
+ * 颜色取 [LocalTvosPalette]，随 App 主题（简约 / 暗黑 / 跟随系统）。
  *
  * @param autoFocus 打开弹窗后自动把遥控器焦点放到这个按钮上（TV 端必需）。
  */
@@ -40,38 +43,33 @@ fun AppDialogAction(
     focusRequester: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
+    val p = LocalTvosPalette.current
     val internal = remember { FocusRequester() }
     val requester = focusRequester ?: internal
     var focused by remember { mutableStateOf(false) }
     val highlighted = enabled && focused
-    val brush = when {
-        !enabled -> androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceVariant)
-        highlighted -> androidx.compose.ui.graphics.Brush.horizontalGradient(
-            listOf(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onSurface),
-        )
-        else -> androidx.compose.ui.graphics.Brush.horizontalGradient(
-            listOf(
-                MaterialTheme.colorScheme.surface,
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-            ),
-        )
+    val shape = RoundedCornerShape(12.dp)
+    val background = when {
+        !enabled -> p.track.copy(alpha = 0.6f)
+        primary -> p.focus
+        highlighted -> p.focus
+        else -> p.sel
     }
     val foreground = when {
-        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-        highlighted -> MaterialTheme.colorScheme.background
-        else -> MaterialTheme.colorScheme.onSurface
+        !enabled -> p.label3
+        primary || highlighted -> p.focusFg
+        else -> p.label
     }
     Box(
         modifier
-            .height(32.dp)
+            .height(56.dp)
             .focusRequester(requester)
-            .clip(RoundedCornerShape(10.dp))
-            .background(brush)
+            .clip(shape)
+            .background(background)
             .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = if (focused) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                shape = RoundedCornerShape(10.dp),
+                width = if (highlighted && primary) 2.dp else 1.dp,
+                color = if (primary) p.focus else p.ring,
+                shape = shape,
             )
             .onFocusChanged { if (enabled) focused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick),
@@ -79,8 +77,8 @@ fun AppDialogAction(
     ) {
         Text(
             text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Normal,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Medium,
             color = foreground,
             maxLines = 1,
         )

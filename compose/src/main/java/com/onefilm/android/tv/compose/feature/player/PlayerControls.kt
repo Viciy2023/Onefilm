@@ -115,6 +115,7 @@ import com.onefilm.android.tv.compose.design.component.AppLogoLoading
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.onefilm.android.tv.compose.R
+import com.onefilm.android.tv.compose.design.tvos.TvosToast
 import androidx.compose.ui.res.stringResource
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -844,11 +845,7 @@ fun PlayerControls(
                             aiVersion++
                         },
                         onModelTap = {
-                            android.widget.Toast.makeText(
-                                context,
-                                resContext.getString(R.string.ai_model_download_hint),
-                                android.widget.Toast.LENGTH_LONG,
-                            ).show()
+                            TvosToast.show(context, resContext.getString(R.string.ai_model_download_hint))
                         },
                         onChanged = { aiVersion++ },
                     )

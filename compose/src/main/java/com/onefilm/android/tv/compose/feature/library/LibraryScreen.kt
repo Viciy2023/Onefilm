@@ -147,7 +147,7 @@ fun LibraryScreen(
                             )
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                text = if (historyMode) "播放过的影片会出现在这里" else "在详情页按「加入收藏」后会出现在这里",
+                                text = if (historyMode) stringResource(R.string.library_history_empty) else stringResource(R.string.library_fav_empty),
                                 fontSize = 20.sp,
                                 color = p.label2,
                             )
@@ -163,19 +163,19 @@ fun LibraryScreen(
                             stringResource(R.string.library_hint_delete_favorite)
                         }
                     } else {
-                        if (historyMode) "按 OK 播放 · 长按 OK 移除" else "按 OK 查看详情 · 长按 OK 移除"
+                        if (historyMode) stringResource(R.string.library_hint_history) else stringResource(R.string.library_hint_favorites)
                     }
                     // 标题行与右侧动作同一条水平线。
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = if (historyMode) "继续观看" else "待看清单",
+                            text = if (historyMode) "继续观看" else stringResource(R.string.library_watchlist_title),
                             fontSize = 30.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = p.label,
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            text = if (historyMode) "${entries.size} 条记录" else "${entries.size} 部已收藏",
+                            text = if (historyMode) stringResource(R.string.library_history_count, entries.size) else stringResource(R.string.library_fav_count, entries.size),
                             fontSize = 15.sp,
                             color = p.label2,
                         )
@@ -214,13 +214,13 @@ fun LibraryScreen(
                         if (earlier.isNotEmpty()) {
                             Spacer(Modifier.height(24.dp))
                             Text(
-                                text = "更早",
+                                text = stringResource(R.string.library_older),
                                 fontSize = 30.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = p.label,
                             )
                             Spacer(Modifier.height(6.dp))
-                            Text("$recentDays 天之前的记录", fontSize = 15.sp, color = p.label2)
+                            Text(stringResource(R.string.library_older_days, recentDays), fontSize = 15.sp, color = p.label2)
                             Spacer(Modifier.height(14.dp))
                             LibraryRow(
                                 entries = earlier,
@@ -441,7 +441,7 @@ private fun LibraryCard(
                 overflow = TextOverflow.Ellipsis,
             )
             val subtitleText = if (historyMode && card.durationMs > 0) {
-                "看到 ${formatTime(card.positionMs)} / ${formatTime(card.durationMs)}"
+                stringResource(R.string.library_progress, formatTime(card.positionMs), formatTime(card.durationMs))
             } else {
                 card.subtitle
             }
@@ -482,7 +482,7 @@ private fun LibraryCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "按 OK 删除",
+                    text = stringResource(R.string.library_delete_selected),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White,
@@ -514,7 +514,7 @@ private fun LibraryCardMenu(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .background(Color.Black.copy(alpha = 0.42f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -524,15 +524,15 @@ private fun LibraryCardMenu(
             ) {
                 Column(
                     Modifier
-                        .width(560.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(p.card)
-                        .border(1.dp, p.ring, RoundedCornerShape(18.dp))
+                        .width(640.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(p.panel)
+                        .border(1.dp, p.ring, RoundedCornerShape(20.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {}
-                        .padding(16.dp),
+                        .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
@@ -546,7 +546,7 @@ private fun LibraryCardMenu(
                     )
                     MenuRow(stringResource(R.string.common_play), false, onOpen)
                     MenuRow(
-                        text = if (historyMode) "从继续观看移除" else "从待看清单移除",
+                        text = if (historyMode) stringResource(R.string.library_continue_remove) else stringResource(R.string.library_watchlist_remove),
                         danger = true,
                         onClick = onRemove,
                     )

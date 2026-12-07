@@ -1,5 +1,7 @@
 package com.onefilm.android.tv.compose.design.tvos
 
+import com.onefilm.android.tv.compose.R
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -443,11 +445,11 @@ fun TvosInfoCard(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(title, style = TvosType.hint.copy(fontSize = 17.sp), color = accent ?: p.label2)
+        Text(tvosText(title), style = TvosType.hint.copy(fontSize = 17.sp), color = accent ?: p.label2)
         lines.forEach { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("·", style = TvosType.value.copy(fontSize = 17.sp), color = p.label3)
-                Text(line, style = TvosType.value.copy(fontSize = 17.sp), color = p.label)
+                Text(tvosText(line), style = TvosType.value.copy(fontSize = 17.sp), color = p.label)
             }
         }
     }
@@ -970,7 +972,8 @@ fun TvosQrPreview(
     }
 }
 
-private fun tvosRowsText(lines: Int): String = if (lines <= 0) "自动" else "$lines 行"
+@androidx.compose.runtime.Composable
+private fun tvosRowsText(lines: Int): String = if (lines <= 0) "自动" else androidx.compose.ui.res.stringResource(R.string.tvos_s005, lines)
 
 
 /** 逐段比较版本号：latest 是否比 current 新（0.1.57 对 0.1.58 返回 false）。 */

@@ -87,7 +87,7 @@ import com.onefilm.android.tv.compose.feature.source.ResolveRoute
 import com.onefilm.android.tv.compose.feature.home.HomeScreen
 import com.onefilm.android.tv.compose.feature.home.HomeUiState
 import com.onefilm.android.tv.compose.feature.home.HomeViewModel
-import com.onefilm.android.tv.compose.feature.home.HomeSitePickerDialog
+import com.onefilm.android.tv.compose.feature.home.TvHomeSitePickerDialog
 import com.onefilm.android.tv.compose.bridge.WebConfigStore
 import com.onefilm.android.tv.compose.navigation.AdaptiveNavigation
 import com.onefilm.android.tv.compose.navigation.TvBrandState
@@ -570,7 +570,7 @@ class ComposeMainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { homeViewModel.retry() }
 
                 if (showStorageIntro) {
-                    StorageIntroDialog(
+                    com.onefilm.android.tv.compose.design.tvos.TvosStorageDialog(
                         onGrant = {
                             ComposeDependencies.settingsDataSource.markStorageIntroDone()
                             showStorageIntro = false
@@ -597,7 +597,7 @@ class ComposeMainActivity : ComponentActivity() {
                 }
                 if (showExitDialog) {
                     BackHandler(enabled = true) { showExitDialog = false }
-                    ExitAppDialog(
+                    com.onefilm.android.tv.compose.design.tvos.TvosExitDialog(
                         onConfirm = {
                             // 先停掉播放器和前台播放服务，再关界面，避免退出后还在出声
                             PlaybackSession.release()
@@ -615,7 +615,7 @@ class ComposeMainActivity : ComponentActivity() {
                             updateError = null
                         }
                     }
-                    UpdatePromptDialog(
+                    com.onefilm.android.tv.compose.design.tvos.TvosUpdateDialog(
                         version = info.version,
                         notes = info.notes,
                         progress = updateProgress,
@@ -1128,7 +1128,7 @@ class ComposeMainActivity : ComponentActivity() {
                         content = url,
                     ) { panLink = null }
                 }
-                if (showHomeSitePicker) {                    HomeSitePickerDialog(
+                if (showHomeSitePicker) {                    TvHomeSitePickerDialog(
                         options = remember(showHomeSitePicker) { ComposeDependencies.homeDataSource.sites() },
                         onDismiss = { showHomeSitePicker = false },
                         onPick = { key ->

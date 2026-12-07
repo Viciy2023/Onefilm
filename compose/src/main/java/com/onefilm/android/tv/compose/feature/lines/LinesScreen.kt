@@ -107,16 +107,16 @@ fun LinesScreen(
                     Spacer(Modifier.width(14.dp))
                     Text(
                         text = if (depotName.isBlank()) {
-                            "${lines.size} 条线路"
+                            stringResource(R.string.lines_count, lines.size)
                         } else {
-                            stringResource(R.string.lines_depot, depotName) + " · ${lines.size} 条线路"
+                            stringResource(R.string.lines_depot, depotName) + " · " + stringResource(R.string.lines_count, lines.size)
                         },
                         fontSize = 15.sp,
                         color = p.label2,
                     )
                     Spacer(Modifier.width(16.dp))
                     Text(
-                        text = "短按 OK 切换线路 · 长按 OK 打开「切换 / 删除」菜单",
+                        text = stringResource(R.string.lines_hint),
                         fontSize = 15.sp,
                         color = p.label2,
                     )

@@ -55,9 +55,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosTextEditDialog
@@ -322,11 +324,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             }.map { it.code }.toSet()
         }
 
-        val catalogItems = remember(
-            categoryIndex, snapshot, languageLabels, dohOptions, wallpaperOptions,
-            aiEnabled, aiLanguage, aiLanguages, aiConfig, aiStyle, aiInstalled, aiTesting,
-            latestVersion, searchSitesNow,
-        ) {
+        // 这里要拼「5 秒」「30 天」等模板文案，需要 stringResource，
+        // 所以用 inline 的 run 而不是 remember（列表很小，重算成本可忽略）。
+        val catalogItems = run {
             category.items.map { item ->
                 when {
                     categoryIndex == 2 -> when (item.label) {
@@ -444,7 +444,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         "后台播放" -> item.copy(
                             value = listOf("关闭", "后台", "PiP")[(snapshot?.background ?: 2).coerceIn(0, 2)],
                         )
-                        "缓冲区" -> item.copy(value = "${snapshot?.bufferSeconds ?: 5} 秒")
+                        "缓冲区" -> item.copy(value = stringResource(R.string.tvos_s002, snapshot?.bufferSeconds ?: 5))
                         "渲染方式" -> item.copy(
                             value = if (snapshot?.renderTexture == true) "Texture" else "Surface",
                         )
@@ -457,8 +457,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                             // 历史值可能是 20/45 秒；不在固定 5 档时补进选项，避免「值 20 秒、选中 5 秒」。
                             val base = listOf(5, 10, 15, 30, 60)
                             val options = (if (seconds in base) base else (base + seconds).sorted())
-                                .map { "$it 秒" }
-                            item.copy(value = "$seconds 秒", options = options)
+                                .map { stringResource(R.string.tvos_s004, it) }
+                            item.copy(value = stringResource(R.string.tvos_s006, seconds), options = options)
                         }
                         else -> item
                     }
@@ -476,7 +476,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         "参与搜索的站点" -> item.copy(
                             value = when {
                                 searchSitesNow.isEmpty() -> "未加载"
-                                searchSitesNow.all { it.enabled } -> "全部 ${searchSitesNow.size} 个"
+                                searchSitesNow.all { it.enabled } -> stringResource(R.string.tvos_s116, searchSitesNow.size)
                                 else -> "${searchSitesNow.count { it.enabled }} / ${searchSitesNow.size}"
                             },
                         )
@@ -487,7 +487,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     }
                     categoryIndex == 9 -> when (item.label) {
                         "缓存大小" -> item.copy(value = "${snapshot?.preloadSizeMb ?: 512} MB")
-                        "历史保留天数" -> item.copy(value = "${snapshot?.cacheDays ?: 30} 天")
+                        "历史保留天数" -> item.copy(value = stringResource(R.string.tvos_s003, snapshot?.cacheDays ?: 30))
                         "清除缓存" -> item.copy(value = snapshot?.cacheSizeLabel?.takeIf { it.isNotBlank() } ?: "—")
                         "自定义 UA" -> item.copy(value = snapshot?.ua?.takeIf { it.isNotBlank() } ?: "默认")
                         "检查更新" -> item.copy(on = snapshot?.updateCheck ?: true)
@@ -1134,7 +1134,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                 TvosSettingType.Switch -> {
                                     // 弹幕开关项把描述放到预览下方（一行），给 720 宽预览留出高度。
                                     if (current.value.isNotBlank() && categoryIndex != 5) {
-                                        Text(current.value, style = TvosType.value, color = p.label2)
+                                        Text(tvosText(current.value), style = TvosType.value, color = p.label2)
                                         Spacer(Modifier.height(22.dp))
                                     }
                                     val on = toggles[key] ?: current.on
@@ -1381,7 +1381,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                             firstFocus = detailFocus,
                                         )
                                     } else if (current.options.isEmpty()) {
-                                        Text(current.value, style = TvosType.value, color = p.label2)
+                                        Text(tvosText(current.value), style = TvosType.value, color = p.label2)
                                     } else if (current.options.size <= 6) {
                                         TvosSegmentedControl(
                                             options = current.options,
@@ -1423,9 +1423,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 TvosInfoCard(
                                                     title = "当前 DoH",
                                                     lines = listOf(
-                                                        "生效值：$selectedValue",
+                                                        stringResource(R.string.tvos_s127, selectedValue),
                                                         "写入后立即刷新 DNS，无需重启",
-                                                        "列表来自接口配置（${dohOptions.size} 项），换接口会变",
+                                                        stringResource(R.string.tvos_s101, dohOptions.size),
                                                     ),
                                                 )
                                             }
@@ -1663,7 +1663,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                             )
                                         }
                                     } else {
-                                        Text(current.value, style = TvosType.value, color = p.label2)
+                                        Text(tvosText(current.value), style = TvosType.value, color = p.label2)
                                         Spacer(Modifier.height(18.dp))
                                         Text(
                                             "S4.x 接线：动作 / 信息 / 模型 / 网盘空间",
@@ -1702,7 +1702,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
 
                                         "清除缓存" -> {
                                             Text(
-                                                text = "当前占用：${current.value}",
+                                                text = stringResource(R.string.tvos_s060, current.value),
                                                 style = TvosType.value,
                                                 color = p.label2,
                                             )
@@ -1723,14 +1723,14 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
 
                                         "导出诊断" -> {
                                             TvosActionButton(
-                                                text = "导出到 Download",
+                                                text = stringResource(R.string.tvos_s061),
                                                 onClick = {
                                                     val path = runCatching { ds.exportDiagnostics() }
                                                         .getOrDefault("")
                                                     tipMessage = if (path.isBlank()) {
                                                         "导出失败，请检查存储权限"
                                                     } else {
-                                                        "诊断已导出：$path"
+                                                        hostContext.getString(R.string.tvos_s161, path)
                                                     }
                                                 },
                                                 modifier = Modifier.focusRequester(detailFocus),
@@ -1748,7 +1748,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
 
                                         "自定义 UA" -> {
                                             Text(
-                                                text = "当前 UA：${current.value}",
+                                                text = stringResource(R.string.tvos_s057, current.value),
                                                 style = TvosType.value,
                                                 color = p.label2,
                                             )
@@ -1784,7 +1784,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
 
                                         "弹幕屏蔽词" -> {
                                             Text(
-                                                text = "当前：${current.value}",
+                                                text = stringResource(R.string.tvos_s058, current.value),
                                                 style = TvosType.value,
                                                 color = p.label2,
                                             )
@@ -1806,7 +1806,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
 
                                         "参与搜索的站点" -> {
                                             Text(
-                                                text = "当前：${current.value}",
+                                                text = stringResource(R.string.tvos_s058, current.value),
                                                 style = TvosType.value,
                                                 color = p.label2,
                                             )
@@ -1842,7 +1842,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                         }
 
                                         else -> {
-                                            Text(current.value, style = TvosType.value, color = p.label2)
+                                            Text(tvosText(current.value), style = TvosType.value, color = p.label2)
                                             Spacer(Modifier.height(18.dp))
                                             Text(
                                                 "S4.x 接线：动作 / 信息 / 模型 / 网盘空间",
@@ -1906,7 +1906,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 )
                                             }
                                         }
-                                        else -> Text(current.value, style = TvosType.value, color = p.label2)
+                                        else -> Text(tvosText(current.value), style = TvosType.value, color = p.label2)
                                     }
                                 }
 
@@ -1957,7 +1957,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                             readOnlyFields = ComposeDependencies.tvosAddressReadOnly,
                                         )
                                     } else {
-                                        Text(current.value, style = TvosType.value, color = p.label2)
+                                        Text(tvosText(current.value), style = TvosType.value, color = p.label2)
                                         Spacer(Modifier.height(18.dp))
                                         Text(
                                             "S4.x 接线：动作 / 信息 / 模型 / 网盘空间",
@@ -1976,7 +1976,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         pendingDelete?.let { line ->
             com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
                 title = "删除线路",
-                message = "删除「${line.name.ifBlank { line.url }}」？删除后不可恢复。",
+                message = stringResource(R.string.tvos_s120, line.name.ifBlank { line.url }),
                 confirmLabel = "删除",
                 onConfirm = {
                     pendingDelete = null
@@ -1988,7 +1988,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         pendingNetdiskDelete?.let { drive ->
             com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
                 title = "删除空间",
-                message = "删除「${drive.name.ifBlank { netdiskTypeLabel(drive.type) }}」？只移除这个空间，不会删除网盘里的文件。",
+                message = stringResource(R.string.tvos_s119, drive.name.ifBlank { netdiskTypeLabel(drive.type) }),
                 confirmLabel = "删除",
                 onConfirm = {
                     pendingNetdiskDelete = null
@@ -2003,7 +2003,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             val label = aiModelOptions.firstOrNull { it.code == code }?.label ?: code
             com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
                 title = "删除当前模型",
-                message = "删除「$label」后 AI 字幕将不可用，直到重新下载。确定删除？",
+                message = stringResource(R.string.tvos_s121, label),
                 confirmLabel = "删除",
                 onConfirm = {
                     pendingModelDelete = null
@@ -2106,7 +2106,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
 
 
 /** 弹幕行数标签：0 = 自动。 */
-private fun tvosRowsLabel(lines: Int): String = if (lines <= 0) "自动" else "$lines 行"
+@androidx.compose.runtime.Composable
+private fun tvosRowsLabel(lines: Int): String = if (lines <= 0) "自动" else androidx.compose.ui.res.stringResource(R.string.tvos_s005, lines)
 
 /** 弹幕时间偏移标签：+1s / -2s / 0s。 */
 private fun tvosOffsetLabel(ms: Long): String {

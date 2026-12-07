@@ -31,6 +31,7 @@ import com.onefilm.android.tv.bean.Keep
 import com.onefilm.android.tv.bean.Live
 import com.onefilm.android.tv.bean.Result
 import com.onefilm.android.tv.compose.bridge.LegacyPlayerListener
+import com.onefilm.android.tv.compose.design.tvos.TvosToast
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.design.OneFilmTheme
 import com.onefilm.android.tv.compose.feature.live.LivePlayerRoute
@@ -224,11 +225,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             }.getOrDefault(false)
             withContext(Dispatchers.Main) {
                 if (!ok) {
-                    android.widget.Toast.makeText(
-                        this@LivePlayerActivity,
-                        getString(com.onefilm.android.tv.compose.R.string.live_epg_replay_unavailable),
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
+                    TvosToast.show(this@LivePlayerActivity, getString(com.onefilm.android.tv.compose.R.string.live_epg_replay_unavailable))
                     return@withContext
                 }
                 // 交给控制器起播，界面缓冲状态才会同步；直接 legacy.start 会让「加载中」一直挂着
@@ -355,11 +352,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             if (ok == true) {
                 channel?.let { viewModel.getEpg(it) }
             } else if (ok == false && hasEpgSource) {
-                android.widget.Toast.makeText(
-                    this,
-                    getString(com.onefilm.android.tv.compose.R.string.live_epg_failed),
-                    android.widget.Toast.LENGTH_SHORT,
-                ).show()
+                TvosToast.show(this, getString(com.onefilm.android.tv.compose.R.string.live_epg_failed))
             }
         }
 
@@ -438,11 +431,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     val data = epgState.value.getOrNull(index)
                     val replayUrl = if (target != null && data != null) buildReplayUrl(target, data) else null
                     if (replayUrl == null || target == null || data == null) {
-                        android.widget.Toast.makeText(
-                            this@LivePlayerActivity,
-                            getString(com.onefilm.android.tv.compose.R.string.live_epg_replay_unavailable),
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
+                        TvosToast.show(this@LivePlayerActivity, getString(com.onefilm.android.tv.compose.R.string.live_epg_replay_unavailable))
                     } else {
                         startReplay(target, data, replayUrl)
                     }

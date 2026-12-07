@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,20 +34,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.onefilm.android.tv.compose.R
+import com.onefilm.android.tv.compose.design.ThemeController
+import com.onefilm.android.tv.compose.design.tvos.TvosDarkPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosLightPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosPalette
 
 /**
  * 隐藏式左侧抽屉。
  *
- * 颜色统一走 MaterialTheme（跟随设置里的简约 / 暗黑 / 跟随系统），
- * 不再使用固定 tvOS 暗色调色板，避免浅色主题下仍是黑面板。
+ * 颜色与所有 tvOS 弹层/面板共用同一套 palette（简约 = TvosLightPalette，
+ * 暗黑 = TvosDarkPalette，跟随系统按系统深浅），不再用 MaterialTheme 的
+ * surface（#2C2C2E），避免面板比主题亮一档、显得很重。
+ *
+ * 视觉对齐 `docs/tvos/preview/home-sidebar-tvos.html`：
+ * panel = rgba(28,28,30,.98)、右侧 1px 描边、24dp 投影。
  */
 @Composable
 fun TvDrawer(
@@ -63,36 +74,47 @@ fun TvDrawer(
     onLines: () -> Unit,
     onSettings: () -> Unit,
 ) {
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
+    }
+    val p = if (dark) TvosDarkPalette else TvosLightPalette
     val shape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
     Column(
         modifier = Modifier
             .fillMaxHeight()
             .navigationBarsPadding()
             .width(160.dp)
+            // 投影在裁剪外，让面板与内容分层，不再像一块实心板贴在画面上。
+            .shadow(elevation = 20.dp, shape = shape, clip = false)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), shape)
+            .background(p.panel)
+            .border(1.dp, p.ring, shape)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        GroupLabel("内容")
+        GroupLabel(stringResource(R.string.drawer_group_content), p)
         DrawerRow(
             label = "历史",
             icon = Icons.Outlined.History,
             selected = currentRoute == Routes.HISTORY,
             focusRequester = firstFocus,
+            palette = p,
             onClick = onHistory,
         )
         DrawerRow(
             label = "收藏",
             icon = Icons.Outlined.Star,
             selected = currentRoute == Routes.LIBRARY,
+            palette = p,
             onClick = onFavorites,
         )
         DrawerRow(
             label = "网盘",
             icon = Icons.Outlined.Cloud,
             selected = currentRoute == Routes.NETDISK,
+            palette = p,
             onClick = onNetdisk,
         )
         Spacer(
@@ -100,44 +122,47 @@ fun TvDrawer(
                 .padding(horizontal = 8.dp, vertical = 4.dp)
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                .background(p.sep),
         )
-        GroupLabel("系统")
+        GroupLabel("系统", p)
         DrawerRow(
             label = "配置",
             icon = Icons.Outlined.Tune,
             selected = configOpen,
+            palette = p,
             onClick = onConfig,
         )
         DrawerRow(
             label = "线路",
             icon = Icons.Outlined.SwapHoriz,
             selected = linesOpen,
+            palette = p,
             onClick = onLines,
         )
         DrawerRow(
             label = "设置",
             icon = Icons.Outlined.Settings,
             selected = settingsOpen,
+            palette = p,
             onClick = onSettings,
         )
         Spacer(Modifier.weight(1f))
         Text(
-            text = "三横/MENU 呼出 · 返回关闭",
+            text = stringResource(R.string.drawer_hint),
             fontSize = 10.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = p.label3,
             modifier = Modifier.padding(start = 8.dp, top = 4.dp),
         )
     }
 }
 
 @Composable
-private fun GroupLabel(text: String) {
+private fun GroupLabel(text: String, p: TvosPalette) {
     Text(
         text = text,
         fontSize = 10.sp,
         letterSpacing = 1.2.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = p.label3,
         modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 1.dp),
     )
 }
@@ -147,20 +172,22 @@ private fun DrawerRow(
     label: String,
     icon: ImageVector,
     selected: Boolean,
+    palette: TvosPalette,
     focusRequester: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    // 焦点才用实底反色；选中态用 14% 白（暗黑）/ 8% 黑（简约），避免整行过亮显得重。
     val background = when {
-        focused -> MaterialTheme.colorScheme.onSurface
-        selected -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+        focused -> palette.focus
+        selected -> palette.sel
         else -> Color.Transparent
     }
-    val foreground = if (focused) {
-        MaterialTheme.colorScheme.background
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val foreground = when {
+        focused -> palette.focusFg
+        selected -> palette.label
+        else -> palette.label2
     }
     Row(
         modifier = Modifier
