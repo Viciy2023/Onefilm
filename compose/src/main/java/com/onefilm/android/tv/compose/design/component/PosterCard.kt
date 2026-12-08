@@ -66,9 +66,9 @@ fun PosterCard(
     sourceLabel: String? = null,
     focusEnabled: Boolean = true,
     style: PosterStyle? = null,
-    titleSize: TextUnit = 13.sp,
-    subtitleSize: TextUnit = 11.sp,
-    sourceSize: TextUnit = 10.sp,
+    titleSize: TextUnit = 26.sp,
+    subtitleSize: TextUnit = 22.sp,
+    sourceSize: TextUnit = 20.sp,
     focusScale: Float = 1.1f,
 ) {
     val horizontal = (style ?: if (PosterStyleController.horizontal) {

@@ -79,13 +79,21 @@ fun HomeScreen(
     firstActionFocus: FocusRequester? = null,
     isTv: Boolean = false,
 ) {
-    if (isTv) {
-        // TV：外壳常驻，状态切换淡入；首帧即框架+卡片同步出现
-        Crossfade(targetState = state, animationSpec = tween(240), label = "home-content") { current ->
-            HomeStateContent(current, true, onRetry, onCardClick, onCategoryClick, onOpenConfig, firstActionFocus)
+    // 首页并入 tvOS 画布（1920 基准）：与分类/搜索/设置共用一套单位。
+    val dark = when (com.onefilm.android.tv.compose.design.ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
+    com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = dark) {
+        if (isTv) {
+            // TV：外壳常驻，状态切换淡入；首帧即框架+卡片同步出现
+            Crossfade(targetState = state, animationSpec = tween(240), label = "home-content") { current ->
+                HomeStateContent(current, true, onRetry, onCardClick, onCategoryClick, onOpenConfig, firstActionFocus)
+            }
+        } else {
+            HomeStateContent(state, false, onRetry, onCardClick, onCategoryClick, onOpenConfig, firstActionFocus)
         }
-    } else {
-        HomeStateContent(state, false, onRetry, onCardClick, onCategoryClick, onOpenConfig, firstActionFocus)
     }
 }
 
@@ -130,18 +138,18 @@ private fun TvContentLoading() {
                 painter = painterResource(R.drawable.app_logo),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.width(180.dp).alpha(0.18f),
+                modifier = Modifier.width(360.dp).alpha(0.18f),
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(36.dp))
             CircularProgressIndicator(
-                modifier = Modifier.width(26.dp).height(26.dp),
+                modifier = Modifier.width(52.dp).height(52.dp),
                 color = MaterialTheme.colorScheme.primary,
-                strokeWidth = 2.dp,
+                strokeWidth = 4.dp,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(20.dp))
             Text(
                 text = stringResource(R.string.home_loading),
-                fontSize = 13.sp,
+                fontSize = 26.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -175,33 +183,33 @@ private fun TvEmptyState(
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(horizontal = 48.dp),
+                .padding(horizontal = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = "ONEFILM",
-                style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = 6.sp),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 28.sp, letterSpacing = 12.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(36.dp))
             Text(
                 text = stringResource(R.string.home_welcome_title),
-                fontSize = 40.sp,
-                lineHeight = 52.sp,
+                fontSize = 80.sp,
+                lineHeight = 104.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(40.dp))
             Text(
                 text = stringResource(R.string.home_welcome_body),
-                fontSize = 20.sp,
-                lineHeight = 34.sp,
+                fontSize = 40.sp,
+                lineHeight = 68.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(36.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Spacer(Modifier.height(72.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                 EmptyTagAction(
                     label = stringResource(R.string.home_action_config),
                     onClick = onOpenConfig,
@@ -225,7 +233,7 @@ private fun EmptyTagAction(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(36.dp)
     val scale by animateFloatAsState(
         targetValue = if (focused) 1.06f else 1f,
         animationSpec = tween(durationMillis = 150),
@@ -241,19 +249,19 @@ private fun EmptyTagAction(
                 else MaterialTheme.colorScheme.surface,
             )
             .border(
-                width = if (focused) 2.dp else 1.dp,
+                width = if (focused) 4.dp else 2.dp,
                 color = if (focused) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                 shape = shape,
             )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = label }
-            .padding(horizontal = 26.dp, vertical = 10.dp),
+            .padding(horizontal = 52.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            fontSize = 16.sp,
+            fontSize = 32.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -269,8 +277,8 @@ private fun HomeContent(
     val feed = state.feed
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = PaddingValues(bottom = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(40.dp),
     ) {
         feed.hero.firstOrNull()?.let { hero ->
             item(key = "hero") {
@@ -334,7 +342,7 @@ private fun TvHomeContent(
             Text(
                 text = stringResource(R.string.home_no_recommend),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 16.sp,
+                fontSize = 32.sp,
                 textAlign = TextAlign.Center,
             )
         }
@@ -353,9 +361,9 @@ private fun TvHomeContent(
     LazyVerticalGrid(
         columns = GridCells.Fixed(if (horizontal) 4 else 6),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (horizontal) 12.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (horizontal) 24.dp else 32.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         if (hero != null) {
             item(key = "home-hero", span = { GridItemSpan(maxLineSpan) }) {
@@ -390,12 +398,12 @@ private fun CategoryRail(
     Column {
         Text(
             text = stringResource(R.string.home_category),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 56.sp, lineHeight = 72.sp),
+            modifier = Modifier.padding(horizontal = 32.dp),
         )
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(horizontal = 32.dp),
         ) {
             itemsIndexed(
                 items = categories,
@@ -403,12 +411,12 @@ private fun CategoryRail(
             ) { _, category ->
                 Text(
                     text = category.name.ifBlank { stringResource(R.string.detail_unnamed) },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 28.sp),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(36.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .clickable { onCategoryClick(category) }
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                        .padding(horizontal = 32.dp, vertical = 18.dp),
                 )
             }
         }
@@ -420,8 +428,8 @@ private fun CenterMessage(message: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             content()
-            Spacer(Modifier.height(12.dp))
-            Text(message, style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(24.dp))
+            Text(message, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 32.sp, lineHeight = 48.sp))
         }
     }
 }
@@ -430,8 +438,8 @@ private fun CenterMessage(message: String, content: @Composable () -> Unit) {
 private fun StatusMessage(message: String, onRetry: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(message, style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(12.dp))
+            Text(message, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 32.sp, lineHeight = 48.sp))
+            Spacer(Modifier.height(24.dp))
             Button(onClick = onRetry) { Text(stringResource(R.string.detail_retry)) }
         }
     }
