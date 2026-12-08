@@ -587,10 +587,10 @@ private fun ChannelItem(
                 // 遥控器落在这条频道上时，超长的频道名自右往左流动显示；放不下才滚，短名不动。
                 .then(
                     if (focused) {
+                        // 只传两个版本都有的参数（repeatDelayMillis 是 1.7+ 才有的）
                         Modifier.basicMarquee(
                             iterations = Int.MAX_VALUE,
                             initialDelayMillis = 600,
-                            repeatDelayMillis = 900,
                         )
                     } else {
                         Modifier

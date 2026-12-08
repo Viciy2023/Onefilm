@@ -260,7 +260,15 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private var gestureMode = 0 // 0 无 / 1 亮度 / 2 音量 / 3 切台
     private var startBrightness = 1f
     private var startVolume = 0
-    private val audioManager by lazy { getSystemService(AudioManager::class.java) }
+    // getSystemService(Class) 需要 API 23；LITE 的 minSdk 是 21，低版本走字符串接口。
+    private val audioManager by lazy {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            getSystemService(AudioManager::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
+        }
+    }
 
     // 手势 OSD：亮度/音量变化时短暂显示
     private val brightnessHint = mutableStateOf<Float?>(null)

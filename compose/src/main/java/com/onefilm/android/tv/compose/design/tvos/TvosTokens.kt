@@ -114,10 +114,20 @@ fun TvosTheme(
         )
         return
     }
-    // 用窗口像素宽 ÷ 平台 density 反推 dp 宽（Dialog 里 Configuration 不可靠）。
-    val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
-    val widthPx = windowInfo.containerSize.width
-    val heightPx = windowInfo.containerSize.height
+    // 取窗口像素尺寸：优先 View 实际尺寸（Dialog 里也准），拿不到再退回 Configuration。
+    // 注意：WindowInfo.containerSize 是 Compose 1.7+ 的 API，LITE 用的 1.6.8 没有它。
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val widthPx = if (hostView.width > 0) {
+        hostView.width
+    } else {
+        (config.screenWidthDp * base.density).toInt()
+    }
+    val heightPx = if (hostView.height > 0) {
+        hostView.height
+    } else {
+        (config.screenHeightDp * base.density).toInt()
+    }
     // 首帧还拿不到窗口像素宽：先不组合内容，等宽度确定后一次性按 1920 画布布局。
     // 否则会先按另一套密度排一帧再纠正，详情页看起来就是「从顶部滑下来」。
     if (widthPx <= 0) {
