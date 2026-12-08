@@ -92,6 +92,7 @@ import com.onefilm.android.tv.compose.design.tvos.TvosType
 import com.onefilm.android.tv.compose.design.tvos.tvosText
 import com.onefilm.android.tv.compose.design.tvos.TvosWallpaperCards
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * S4.0：设置面板三栏骨架。
@@ -266,9 +267,12 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val category = CATALOG[categoryIndex]
         var snapshot by remember {
             androidx.compose.runtime.mutableStateOf(
-                runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull(),
+                // 进程内缓存优先：进入设置不应该每次都重新读盘（真机实测约 2s）。
+                TvosSettingsCache.snapshot
+                    ?: runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull(),
             )
         }
+        LaunchedEffect(snapshot) { if (snapshot != null) TvosSettingsCache.snapshot = snapshot }
         val languageTags = remember { com.onefilm.android.tv.compose.bridge.LanguageBridge.tags() }
         val languageLabels = remember(languageTags) {
             languageTags.map { com.onefilm.android.tv.compose.bridge.LanguageBridge.labelOf(it) }
@@ -318,12 +322,23 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         var siteListRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         var cacheRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         val searchSitesNow = remember(snapshot?.configUrl, siteListRevision) {
-            runCatching { ComposeDependencies.settingsDataSource.searchSites() }.getOrDefault(emptyList())
+            // 站点列表也缓存：第一次进设置时由接口解析，之后直接复用；用户改开关时才重新读。
+            if (siteListRevision == 0 && TvosSettingsCache.sites != null) {
+                TvosSettingsCache.sites.orEmpty()
+            } else {
+                runCatching { ComposeDependencies.settingsDataSource.searchSites() }.getOrDefault(emptyList())
+            }
+        }
+        LaunchedEffect(searchSitesNow, siteListRevision) {
+            if (searchSitesNow.isNotEmpty()) TvosSettingsCache.sites = searchSitesNow
         }
         val officialUrl = "https://film.onetv.de5.net/"
         val officialQr = remember {
-            runCatching { ComposeDependencies.settingsDataSource.qrBitmap(officialUrl, 1024) }.getOrNull()
+            // 1024px 二维码生成很慢，缓存一份，避免每次进设置都重算。
+            TvosSettingsCache.officialQr
+                ?: runCatching { ComposeDependencies.settingsDataSource.qrBitmap(officialUrl, 1024) }.getOrNull()
         }
+        LaunchedEffect(officialQr) { if (officialQr != null) TvosSettingsCache.officialQr = officialQr }
         val aiInstalledCodes = remember(aiModelsRevision, aiLanguage) {
             aiModelOptions.filter { option ->
                 runCatching { aiModelBridge?.isInstalled(option.code) == true }.getOrDefault(false)
@@ -1089,7 +1104,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                 ) {
                                     Icon(cat.icon, null, tint = p.icoFg, modifier = Modifier.size(19.dp))
                                 }
-                                Text(tvosText(cat.title), style = TvosType.value.copy(fontSize = 30.sp), color = Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tvosText(cat.title), style = TvosType.value.copy(fontSize = 26.sp), color = Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -1172,7 +1187,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                 ) {
                                     Icon(category.icon, null, tint = p.icoFg, modifier = Modifier.size(28.dp))
                                 }
-                                Text(tvosText(current.label), style = TvosType.page, color = p.label)
+                                Text(tvosText(current.label), style = TvosType.page.copy(fontSize = 26.sp), color = p.label)
                                 // 站点数量与标题同一行右对齐（用户 2026-12-07 指定）。
                                 if (inlineSearchSites) {
                                     Spacer(Modifier.weight(1f))
@@ -1286,7 +1301,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                             modifier = Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 22.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Text(if (on) "已开启" else "已关闭", style = TvosType.value.copy(fontSize = 30.sp), modifier = Modifier.weight(1f))
+                                            Text(if (on) "已开启" else "已关闭", style = TvosType.value.copy(fontSize = 26.sp), modifier = Modifier.weight(1f))
                                             Box(
                                                 modifier = Modifier
                                                     .width(84.dp)
@@ -2182,5 +2197,44 @@ private fun tvosOffsetLabel(ms: Long): String {
         seconds > 0 -> "+${seconds}s"
         seconds < 0 -> "${seconds}s"
         else -> "0s"
+    }
+}
+
+/**
+ * 设置页进程内缓存。
+ *
+ * 进入设置一次性读盘 + 生成 1024px 二维码约 2s；缓存后再次进入直接复用。
+ * 设置保存后页面会重新 load，并通过 LaunchedEffect(snapshot) 写回这里。
+ */
+internal object TvosSettingsCache {
+    var snapshot: com.onefilm.android.tv.compose.bridge.SettingsSnapshot? = null
+    var sites: List<com.onefilm.android.tv.compose.bridge.SearchSiteItem>? = null
+    var officialQr: android.graphics.Bitmap? = null
+
+    private const val OFFICIAL_URL = "https://film.onetv.de5.net/"
+
+    @Volatile
+    private var warming = false
+
+    /**
+     * 后台预热：App 启动后不久在 IO 线程读盘、解析站点、生成二维码。
+     * 打开设置时直接命中缓存，不再现场加载。
+     */
+    fun warmUp(scope: kotlinx.coroutines.CoroutineScope) {
+        if (warming || snapshot != null) return
+        warming = true
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { ComposeDependencies.settingsDataSource.load() }
+                .getOrNull()
+                ?.let { snapshot = it }
+            runCatching { ComposeDependencies.settingsDataSource.searchSites() }
+                .getOrDefault(emptyList())
+                .takeIf { it.isNotEmpty() }
+                ?.let { sites = it }
+            runCatching {
+                ComposeDependencies.settingsDataSource.qrBitmap(OFFICIAL_URL, 1024)
+            }.getOrNull()?.let { officialQr = it }
+            warming = false
+        }
     }
 }

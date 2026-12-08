@@ -122,7 +122,7 @@ fun ConfigScreen(
                 Modifier
                     .width(1320.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(p.panel)
+                    .background(p.panel.copy(alpha = 0.92f))
                     .padding(horizontal = 32.dp, vertical = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {

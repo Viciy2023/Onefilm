@@ -128,7 +128,7 @@ fun SearchScreen(
             ) {
                 // 左栏：搜索框 + 动作 + 常驻键盘
                 Column(
-                    Modifier.weight(0.39f).fillMaxHeight()
+                    Modifier.weight(0.46f).fillMaxHeight()
                         .clip(RoundedCornerShape(18.dp))
                         .background(p.panel.copy(alpha = 0.78f))
                         .padding(24.dp),
@@ -189,7 +189,7 @@ fun SearchScreen(
             val p = LocalTvosPalette.current
             Column(
                 Modifier.fillMaxSize()
-                    .padding(start = 80.dp, end = 80.dp, top = 8.dp, bottom = 80.dp),
+                    .padding(start = 80.dp, end = 80.dp, top = 8.dp, bottom = 8.dp),
             ) {
                 SearchResults(
                     state = state,
@@ -294,21 +294,31 @@ private fun TvKeyboard(
         delay(80)
         runCatching { firstKeyFocus.requestFocus() }
     }
-    Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        keys.chunked(6).forEachIndexed { rowIndex, row ->
-            Row(
-                Modifier.fillMaxWidth().weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                row.forEachIndexed { colIndex, key ->
-                    val keyModifier = Modifier.weight(1f).fillMaxHeight().then(
-                        if (rowIndex == 0 && colIndex == 0) {
-                            Modifier.focusRequester(firstKeyFocus)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    TvKey(key, keyModifier) { onKey(key) }
+    // 正方形按键：按可用宽/高取最小值，整块键盘居中，不再拉成一条条长条。
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxHeight()) {
+        val gap = 12.dp
+        val columns = 6
+        val rows = (keys.size + columns - 1) / columns
+        val byWidth = (maxWidth - gap * (columns - 1)) / columns
+        val byHeight = (maxHeight - gap * (rows - 1)) / rows
+        val keySize = if (byWidth < byHeight) byWidth else byHeight
+        Column(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            keys.chunked(columns).forEachIndexed { rowIndex, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEachIndexed { colIndex, key ->
+                        val keyModifier = Modifier.size(keySize).then(
+                            if (rowIndex == 0 && colIndex == 0) {
+                                Modifier.focusRequester(firstKeyFocus)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        TvKey(key, keyModifier) { onKey(key) }
+                    }
                 }
             }
         }
@@ -560,7 +570,7 @@ private fun SearchResults(
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(
             Modifier
-                .width(300.dp)
+                .width(360.dp)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surface),
@@ -673,9 +683,9 @@ private fun SearchResults(
                                 SearchFocusState.cardKey = cardKey
                                 onCardClick(card)
                             },
-                            titleSize = 30.sp,
-                            subtitleSize = 25.sp,
-                            sourceSize = 25.sp,
+                            titleSize = 26.sp,
+                            subtitleSize = 22.sp,
+                            sourceSize = 20.sp,
                             focusScale = 1.06f,
                         )
                     }

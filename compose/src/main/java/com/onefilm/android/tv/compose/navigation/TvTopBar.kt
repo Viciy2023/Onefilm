@@ -69,8 +69,11 @@ fun TvTopBar(
     hasCategoryFilters: (HomeCategory) -> Boolean = { false },
     onHomeFocused: (Boolean) -> Unit = {},
     focusHomeToken: Int = 0,
-    /** 设置页：中间保留「首页」标签（原位置），设置紧贴其右，字号与「直播」一致。 */
-    settingsMode: Boolean = false,
+    /**
+     * 非空时走「简单顶栏」：中间只显示「首页 + 页面标题」，不渲染接口分类。
+     * 设置/历史/收藏/网盘/搜索这些页面用，避免分类标签抢焦点并在焦点移入时切页。
+     */
+    pageTitle: String? = null,
 ) {
     val p = MaterialTheme.colorScheme
     val menuFocus = remember { FocusRequester() }
@@ -132,8 +135,9 @@ fun TvTopBar(
                 .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         )
         Box(Modifier.weight(1f)) {
-            if (settingsMode) {
-                // 设置页：首页仍在原来的位置，设置紧贴其右；字号与「直播」一致（17sp）。
+            if (pageTitle != null) {
+                // 简单顶栏（设置/历史/收藏/网盘/搜索）：首页仍在原位置，页面标题紧贴其右。
+                // 不渲染接口分类，避免分类标签抢焦点并在焦点移入时自动切页。
                 Row(
                     modifier = Modifier.padding(start = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -146,7 +150,7 @@ fun TvTopBar(
                         leftFocus = liveFocus,
                     ) { onNavigate(Routes.HOME) }
                     TvTopTextTab(
-                        label = stringResource(R.string.nav_settings),
+                        label = pageTitle,
                         selected = true,
                     ) {}
                 }

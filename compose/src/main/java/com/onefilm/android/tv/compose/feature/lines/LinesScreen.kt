@@ -93,7 +93,7 @@ fun LinesScreen(
                 Modifier
                     .width(1100.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(p.panel)
+                    .background(p.panel.copy(alpha = 0.92f))
                     .padding(horizontal = 36.dp, vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {

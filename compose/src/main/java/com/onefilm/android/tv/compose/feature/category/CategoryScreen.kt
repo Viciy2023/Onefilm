@@ -155,8 +155,8 @@ private fun CategoryContent(
                     posterUrl = card.posterUrl,
                     landscapeUrl = card.landscapeUrl,
                     subtitle = card.subtitle,
-                    titleSize = 24.sp,
-                    subtitleSize = 19.sp,
+                    titleSize = 26.sp,
+                    subtitleSize = 22.sp,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { onCardClick(card) },
                 )
@@ -244,7 +244,7 @@ private fun FilterBottomSheet(
         Column(
             modifier
                 .clip(shape)
-                .background(p.panel)
+                .background(p.panel.copy(alpha = 0.92f))
                 .border(1.dp, p.ring, shape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

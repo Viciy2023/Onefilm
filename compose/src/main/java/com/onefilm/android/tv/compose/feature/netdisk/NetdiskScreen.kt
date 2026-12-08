@@ -219,6 +219,16 @@ private fun NetdiskContent(
 
     val inForm = adding || editing != null
 
+    val spaceEntryFocus = remember { FocusRequester() }
+    LaunchedEffect(inForm, drives.size) {
+        // 进入页面 / 表单关闭后把焦点放回空间列表（第一条空间或「添加网盘」），
+        // 否则焦点会落回顶栏的三条杠，遥控器选不中卡片。
+        if (!inForm) {
+            delay(150)
+            runCatching { spaceEntryFocus.requestFocus() }
+        }
+    }
+
     // 页面内有返回目标时先走页面层级：表单 → 空间列表；目录 → 上一级 → 空间列表。
     // 空间列表根部不拦截，交给宿主（回到首页）。
     BackHandler(enabled = inForm || currentDrive != null) { back() }
@@ -313,6 +323,7 @@ private fun NetdiskContent(
                     pendingDelete = item
                 },
                 onAdd = { adding = true },
+                firstFocus = spaceEntryFocus,
             )
 
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -425,6 +436,7 @@ private fun SpaceList(
     onMenuEdit: (NetdiskDrive) -> Unit,
     onMenuDelete: (NetdiskDrive) -> Unit,
     onAdd: () -> Unit,
+    firstFocus: FocusRequester,
 ) {
     val p = LocalTvosPalette.current
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -454,11 +466,15 @@ private fun SpaceList(
                         onMenuDismiss = onDismissMenu,
                         onMenuEdit = { onMenuEdit(item) },
                         onMenuDelete = { onMenuDelete(item) },
+                        modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                     )
                 }
                 RowSeparator()
             }
-            AddSpaceRow(onAdd = onAdd)
+            AddSpaceRow(
+                onAdd = onAdd,
+                modifier = if (drives.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
+            )
         }
         Spacer(Modifier.height(14.dp))
         Text(
@@ -492,10 +508,12 @@ private fun SpaceRow(
     onMenuDismiss: () -> Unit,
     onMenuEdit: () -> Unit,
     onMenuDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
     val address = remember(drive.configJson) { addressOf(drive) }
     TvosFocusable(
+        modifier = modifier,
         shape = RoundedCornerShape(14.dp),
         focusScale = 1.02f,
         onClick = onOpen,
@@ -635,9 +653,10 @@ private fun EmptySpaceRow() {
 }
 
 @Composable
-private fun AddSpaceRow(onAdd: () -> Unit) {
+private fun AddSpaceRow(onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val p = LocalTvosPalette.current
     TvosFocusable(
+        modifier = modifier,
         shape = RoundedCornerShape(14.dp),
         focusScale = 1.02f,
         onClick = onAdd,
@@ -1089,6 +1108,27 @@ private fun DriveForm(
     var error by remember(drive?.id) { mutableStateOf<String?>(null) }
     var showPicker by remember(drive?.id) { mutableStateOf(false) }
 
+    // 表单焦点链：类型 → 空间名称 → 其余字段 → 保存/取消。
+    // 之前是纯几何搜索，按「下」会直接跳到保存按钮、按「上」要先回到本地目录再到名称。
+    val typeFocus = remember { FocusRequester() }
+    val fieldFocus = remember { List(5) { FocusRequester() } }
+    val saveFocus = remember { FocusRequester() }
+    val cancelFocus = remember { FocusRequester() }
+    val fieldCount = if (type == 0) 2 else 5
+    val formScope = rememberCoroutineScope()
+
+    fun fieldModifier(index: Int): Modifier = Modifier
+        .focusRequester(fieldFocus[index])
+        .focusProperties {
+            up = if (index == 0) typeFocus else fieldFocus[index - 1]
+            down = if (index + 1 < fieldCount) fieldFocus[index + 1] else saveFocus
+        }
+
+    LaunchedEffect(Unit) {
+        delay(120)
+        runCatching { fieldFocus[0].requestFocus() }
+    }
+
     LaunchedEffect(drive?.id) {
         if (drive != null) {
             runCatching {
@@ -1135,9 +1175,31 @@ private fun DriveForm(
                 color = p.label2,
                 modifier = Modifier.width(76.dp),
             )
-            TypeChip(stringResource(R.string.netdisk_local_dir), type == 0) { type = 0; error = null }
-            TypeChip(stringResource(R.string.netdisk_type_webdav), type == 1) { type = 1; error = null }
-            TypeChip(stringResource(R.string.netdisk_type_alist), type == 2) { type = 2; error = null }
+            TypeChip(
+                label = stringResource(R.string.netdisk_local_dir),
+                selected = type == 0,
+                modifier = Modifier.focusRequester(typeFocus),
+            ) {
+                type = 0
+                error = null
+                formScope.launch { delay(60); runCatching { fieldFocus[0].requestFocus() } }
+            }
+            TypeChip(
+                label = stringResource(R.string.netdisk_type_webdav),
+                selected = type == 1,
+            ) {
+                type = 1
+                error = null
+                formScope.launch { delay(60); runCatching { fieldFocus[0].requestFocus() } }
+            }
+            TypeChip(
+                label = stringResource(R.string.netdisk_type_alist),
+                selected = type == 2,
+            ) {
+                type = 2
+                error = null
+                formScope.launch { delay(60); runCatching { fieldFocus[0].requestFocus() } }
+            }
         }
         Spacer(Modifier.height(26.dp))
         Text(
@@ -1153,11 +1215,12 @@ private fun DriveForm(
                 .background(p.card.copy(alpha = 0.78f)),
         ) {
             InlineFieldRow(
-                        label = stringResource(R.string.netdisk_space_name),
-                        value = name,
-                        onValueChange = { name = it },
-                        placeholder = stringResource(R.string.netdisk_name_hint),
-                    )
+                label = stringResource(R.string.netdisk_space_name),
+                value = name,
+                onValueChange = { name = it },
+                placeholder = stringResource(R.string.netdisk_name_hint),
+                modifier = fieldModifier(0),
+            )
             RowSeparator()
             when (type) {
                 0 -> {
@@ -1166,6 +1229,7 @@ private fun DriveForm(
                         value = localPath,
                         placeholder = stringResource(R.string.netdisk_no_dir),
                         onClick = { showPicker = true },
+                        modifier = fieldModifier(1),
                     )
                 }
                 1 -> {
@@ -1174,6 +1238,7 @@ private fun DriveForm(
                         value = url,
                         onValueChange = { url = it },
                         placeholder = "https://example.com/dav/",
+                        modifier = fieldModifier(1),
                     )
                     RowSeparator()
                     InlineFieldRow(
@@ -1181,6 +1246,7 @@ private fun DriveForm(
                         value = initPath,
                         onValueChange = { initPath = it },
                         placeholder = stringResource(R.string.netdisk_optional),
+                        modifier = fieldModifier(2),
                     )
                     RowSeparator()
                     InlineFieldRow(
@@ -1188,6 +1254,7 @@ private fun DriveForm(
                         value = username,
                         onValueChange = { username = it },
                         placeholder = stringResource(R.string.netdisk_optional),
+                        modifier = fieldModifier(3),
                     )
                     RowSeparator()
                     InlineFieldRow(
@@ -1196,6 +1263,7 @@ private fun DriveForm(
                         onValueChange = { password = it },
                         placeholder = stringResource(R.string.netdisk_optional),
                         masked = true,
+                        modifier = fieldModifier(4),
                     )
                 }
                 else -> {
@@ -1204,6 +1272,7 @@ private fun DriveForm(
                         value = url,
                         onValueChange = { url = it },
                         placeholder = "https://alist.example.com/",
+                        modifier = fieldModifier(1),
                     )
                     RowSeparator()
                     InlineFieldRow(
@@ -1211,6 +1280,7 @@ private fun DriveForm(
                         value = initPath,
                         onValueChange = { initPath = it },
                         placeholder = stringResource(R.string.netdisk_optional),
+                        modifier = fieldModifier(2),
                     )
                     RowSeparator()
                     InlineFieldRow(
@@ -1219,6 +1289,7 @@ private fun DriveForm(
                         onValueChange = { password = it },
                         placeholder = stringResource(R.string.netdisk_optional),
                         masked = true,
+                        modifier = fieldModifier(3),
                     )
                     RowSeparator()
                     InlineFieldRow(
@@ -1226,6 +1297,7 @@ private fun DriveForm(
                         value = token,
                         onValueChange = { token = it },
                         placeholder = stringResource(R.string.netdisk_optional),
+                        modifier = fieldModifier(4),
                     )
                 }
             }
@@ -1236,7 +1308,13 @@ private fun DriveForm(
         }
         Spacer(Modifier.height(32.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            NetdiskButton(text = stringResource(R.string.settings_save), primary = true) {
+            NetdiskButton(
+                text = stringResource(R.string.settings_save),
+                primary = true,
+                modifier = Modifier
+                    .focusRequester(saveFocus)
+                    .focusProperties { up = fieldFocus[fieldCount - 1] },
+            ) {
                 when {
                     name.isBlank() -> error = context.getString(R.string.netdisk_name_required)
                     type == 0 && localPath.isBlank() -> error = context.getString(R.string.netdisk_dir_required)
@@ -1275,7 +1353,13 @@ private fun DriveForm(
                     }
                 }
             }
-            NetdiskButton(text = stringResource(R.string.settings_cancel), primary = false) {
+            NetdiskButton(
+                text = stringResource(R.string.settings_cancel),
+                primary = false,
+                modifier = Modifier
+                    .focusRequester(cancelFocus)
+                    .focusProperties { up = fieldFocus[fieldCount - 1] },
+            ) {
                 onCancel()
             }
         }
@@ -1298,10 +1382,15 @@ private fun DriveForm(
 }
 
 @Composable
-private fun TypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun TypeChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val p = LocalTvosPalette.current
     TvosFocusable(
-        modifier = Modifier.height(52.dp),
+        modifier = modifier.height(52.dp),
         shape = RoundedCornerShape(12.dp),
         selected = selected,
         selectedColor = p.sel,
@@ -1329,10 +1418,11 @@ private fun InlineFieldRow(
     placeholder: String,
     singleLine: Boolean = true,
     masked: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = FormRowHeight)
             .padding(horizontal = 24.dp, vertical = 10.dp),
@@ -1386,9 +1476,11 @@ private fun FormRow(
     value: String,
     placeholder: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
     TvosFocusable(
+        modifier = modifier,
         shape = RoundedCornerShape(14.dp),
         focusScale = 1.02f,
         onClick = onClick,
@@ -1433,10 +1525,15 @@ private fun FormRow(
 /* 预览按钮：高 64、最小宽 232、row2 底、焦点白底黑字。
  * TvosActionButton 是 60 高 + 焦点环，尺寸与焦点表现都不同，故在本页单独实现。 */
 @Composable
-private fun NetdiskButton(text: String, primary: Boolean, onClick: () -> Unit) {
+private fun NetdiskButton(
+    text: String,
+    primary: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val p = LocalTvosPalette.current
     TvosFocusable(
-        modifier = Modifier.height(64.dp).widthIn(min = FormButtonWidth),
+        modifier = modifier.height(64.dp).widthIn(min = FormButtonWidth),
         shape = RoundedCornerShape(12.dp),
         baseColor = if (primary) p.sel else p.card,
         baseForeground = p.label,

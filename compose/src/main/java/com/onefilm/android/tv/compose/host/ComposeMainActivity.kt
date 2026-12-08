@@ -461,6 +461,12 @@ class ComposeMainActivity : ComponentActivity() {
                 }
                 var searchResultVisible by remember { mutableStateOf(false) }
                 val prefetchScope = rememberCoroutineScope()
+                // 启动后延迟预热设置页数据（读盘 + 站点解析 + 1024px 二维码），
+                // 打开设置时直接命中缓存，不再现场等约 2 秒。
+                LaunchedEffect(Unit) {
+                    delay(1500)
+                    com.onefilm.android.tv.compose.feature.settings.TvosSettingsCache.warmUp(prefetchScope)
+                }
                 val emptyActionFocus = remember { FocusRequester() }
                 val backStackEntry by navController.currentBackStackEntryAsState()
                 val route = backStackEntry?.destination?.route
@@ -679,8 +685,14 @@ class ComposeMainActivity : ComponentActivity() {
                             TvTopBar(
                                 currentRoute = route,
                                 brand = "ONEFILM",
-                                // 设置页保留顶栏：首页 + 设置（字号同「直播」），进入退出不改变布局。
-                                settingsMode = route?.startsWith("settings") == true,
+                                pageTitle = when {
+                                    route?.startsWith(Routes.SETTINGS) == true -> "设置"
+                                    route?.startsWith(Routes.HISTORY) == true -> "历史"
+                                    route?.startsWith(Routes.LIBRARY) == true -> "收藏"
+                                    route?.startsWith(Routes.NETDISK) == true -> "网盘"
+                                    route?.startsWith(Routes.SEARCH) == true -> "搜索"
+                                    else -> null
+                                },
                                 categories = feed?.categories.orEmpty(),
                                 selectedCategoryKey = selectedCategoryKey,
                                 selectedCategoryId = selectedCategoryId,

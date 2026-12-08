@@ -88,10 +88,14 @@ fun LibraryScreen(
 
     // 从详情返回时恢复上次的卡片焦点。
     LaunchedEffect(entries.size) {
-        val key = lastFocusedKey ?: return@LaunchedEffect
         if (entries.isEmpty()) return@LaunchedEffect
         delay(120)
-        runCatching { focusRequesters[key]?.requestFocus() }
+        runCatching {
+            // 第一次进入没有记录时给第一张卡（否则焦点会落在顶栏三条杠）。
+            val target = lastFocusedKey?.let { focusRequesters[it] }
+                ?: entries.firstOrNull()?.let { focusRequesters["${it.key}:${it.id}"] }
+            target?.requestFocus()
+        }
     }
 
     val dark = when (ThemeController.mode) {
@@ -165,7 +169,7 @@ fun LibraryScreen(
                     } else {
                         if (historyMode) stringResource(R.string.library_hint_history) else stringResource(R.string.library_hint_favorites)
                     }
-                    // 标题行与右侧动作同一条水平线。
+                    // 标题、数量、说明同一行；右侧是删除类动作（用户要求说明不再单独占一行）。
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = if (historyMode) "继续观看" else stringResource(R.string.library_watchlist_title),
@@ -179,6 +183,8 @@ fun LibraryScreen(
                             fontSize = 25.sp,
                             color = p.label2,
                         )
+                        Spacer(Modifier.width(16.dp))
+                        Text(hint, fontSize = 25.sp, color = p.label2, maxLines = 1)
                         Spacer(Modifier.weight(1f))
                         LibraryActions(
                             historyMode = historyMode,
@@ -188,8 +194,6 @@ fun LibraryScreen(
                             onClear = { pendingClear = true },
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(hint, fontSize = 25.sp, color = p.label2)
                     Spacer(Modifier.height(14.dp))
                     if (historyMode) {
                         // 分组阈值跟随「历史保留天数」，改了设置回历史页立即按新天数分组。
@@ -404,8 +408,7 @@ private fun LibraryCard(
             }
             .clip(shape)
             .background(p.card.copy(alpha = 0.78f))
-            .border(if (focused) 3.dp else 0.dp, p.focus, shape)
-            .focusable()
+            .border(if (focused) 3.dp else 0.dp, Color.White, shape)
             .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
