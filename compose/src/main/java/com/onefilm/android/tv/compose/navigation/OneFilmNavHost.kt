@@ -1,5 +1,7 @@
 package com.onefilm.android.tv.compose.navigation
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
@@ -32,6 +34,9 @@ fun OneFilmNavHost(
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
+        // 必须固定为窗口大小：否则 NavHost 会按「当前页面内容高度」测量，
+        // 页面切换时容器高度在动画中变化（内容居中），表现为详情页从上方滑下来。
+        modifier = Modifier.fillMaxSize(),
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
         popEnterTransition = { EnterTransition.None },

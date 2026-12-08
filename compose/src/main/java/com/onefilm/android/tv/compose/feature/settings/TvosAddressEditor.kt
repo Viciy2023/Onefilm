@@ -199,25 +199,20 @@ fun TvosAddressEditor(
             }
 
             if (qrBitmap != null) {
-                Column(
+                // 二维码高度对齐右侧「名称 + 地址」两个输入框加中间 8dp 间隔（80+8+80=168dp）。
+                Box(
                     modifier = Modifier.width(190.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
                     Image(
                         bitmap = qrBitmap.asImageBitmap(),
                         contentDescription = "配置二维码",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .size(152.dp)
+                            .size(168.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color.White)
                             .padding(4.dp),
-                    )
-                    Text(
-                        text = qrHint.ifBlank { "扫码打开配置页推送地址" },
-                        style = TvosType.hint.copy(fontSize = 25.sp),
-                        color = p.label2,
                     )
                 }
             } else {

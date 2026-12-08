@@ -120,6 +120,7 @@ fun TvosTheme(
     }
     val widthDp = widthPx.toFloat() / base.density
     val scale = (widthDp / 1920f).coerceIn(0.35f, 1.5f)
+
     val canvasDensity = androidx.compose.ui.unit.Density(base.density * scale, base.fontScale)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalTvosPalette provides palette,
