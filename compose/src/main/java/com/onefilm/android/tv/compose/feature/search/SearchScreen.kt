@@ -582,7 +582,11 @@ private fun SearchResults(
                 )
             }
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 SiteButton(
                     text = stringResource(R.string.search_show_all),
@@ -590,16 +594,7 @@ private fun SearchResults(
                     focusEnabled = !restoringCard,
                     onClick = { selectedSite = null },
                 )
-                sites.forEachIndexed { index, site ->
-                    if (index >= 0) {
-                        Box(
-                            Modifier
-                                .padding(start = 16.dp)
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        )
-                    }
+                sites.forEach { site ->
                     SiteButton(
                         text = site,
                         selected = selectedSite == site,
@@ -697,32 +692,28 @@ private fun SiteButton(
     focusEnabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                when {
-                    focused -> MaterialTheme.colorScheme.onSurface
-                    selected -> MaterialTheme.colorScheme.surfaceVariant
-                    else -> Color.Transparent
-                },
-            )
-            .focusProperties { canFocus = focusEnabled }
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.CenterStart,
+    // 与「首页数据源」弹窗同一套样式：p.sel 浅底卡片、无分隔线、无复选框。
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = Modifier.fillMaxWidth(),
+        focusable = focusEnabled,
+        selected = selected,
+        shape = RoundedCornerShape(10.dp),
+        focusScale = 1.02f,
+        baseColor = p.sel,
+        contentDescription = text,
+        onClick = onClick,
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = text,
-                color = when {
-                    focused -> MaterialTheme.colorScheme.background
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
+                color = LocalContentColor.current,
                 fontSize = 28.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
@@ -732,11 +723,7 @@ private fun SiteButton(
             if (selected) {
                 Text(
                     text = "✓",
-                    color = if (focused) {
-                        MaterialTheme.colorScheme.background
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = LocalContentColor.current.copy(alpha = 0.65f),
                     fontSize = 25.sp,
                     modifier = Modifier.padding(start = 12.dp),
                 )

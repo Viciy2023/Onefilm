@@ -90,7 +90,8 @@ fun TvosFocusable(
             .graphicsLayer {
                 scaleX = if (focused) focusScale else 1f
                 scaleY = if (focused) focusScale else 1f
-                shadowElevation = if (focused) 24.dp.toPx() else 0f
+                // 不用投影：手机上 8dp 也会被看成一条灰色长条（筛选条件标签最明显）。
+                shadowElevation = 0f
                 this.shape = shape
                 clip = false
             }

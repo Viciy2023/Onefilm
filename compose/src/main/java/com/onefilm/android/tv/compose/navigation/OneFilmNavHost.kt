@@ -72,7 +72,7 @@ fun OneFilmNavHost(
         }
         composable(Routes.NETDISK) { netdiskContent() }
         composable(Routes.SETTINGS) {
-            // 设置是整页：返回键交给 NavHost，不再用全屏 Dialog。
+            // 设置整页：顶栏保留（中间显示「设置」），返回键交给 NavHost。
             androidx.activity.compose.BackHandler(enabled = true) { navController.popBackStack() }
             TvosSettingsScreen(onConfigChanged = onConfigChanged)
         }

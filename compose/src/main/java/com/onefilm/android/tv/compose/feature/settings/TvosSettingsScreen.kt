@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,12 +64,13 @@ import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosTextEditDialog
-import com.onefilm.android.tv.compose.design.tvos.TvosSearchSitesDialog
+import com.onefilm.android.tv.compose.design.tvos.TvosSearchSitesInline
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
 import com.onefilm.android.tv.compose.bridge.AiSubtitleStyle
 import com.onefilm.android.tv.compose.bridge.NetdiskDrive
 import com.onefilm.android.tv.compose.design.tvos.TvosAboutPreview
+import com.onefilm.android.tv.compose.design.component.PanTextField
 import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosDanmakuPreview
@@ -309,7 +311,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         var pendingCacheClear by remember { androidx.compose.runtime.mutableStateOf(false) }
         var pendingResetUa by remember { androidx.compose.runtime.mutableStateOf(false) }
         var textEditLabel by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-        var showSearchSites by remember { androidx.compose.runtime.mutableStateOf(false) }
+        // 自定义 UA 改为右栏内嵌编辑（用户 2026-12-07），不再弹文本编辑窗。
+        var uaDraft by remember { androidx.compose.runtime.mutableStateOf("") }
         var sitesLoading by remember { androidx.compose.runtime.mutableStateOf(false) }
         var tipMessage by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var siteListRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -525,6 +528,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val items = if (categoryIndex == 3) netdiskItems else catalogItems
         val current = items[itemIndex.coerceIn(0, items.lastIndex)]
         val key = "$categoryIndex/$itemIndex"
+        // 「参与搜索的站点」直接在右栏内嵌站点列表，不再弹窗。
+        val inlineSearchSites = current.label == "参与搜索的站点"
 
         fun applyChoice(label: String, optionIndex: Int, option: String) {
             values[key] = option
@@ -912,6 +917,21 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             }
         }
 
+        // 「参与搜索的站点」内嵌列表：选中这一项后直接把焦点交给第三栏的网格，
+        // 上下键即可浏览全部站点，不要求用户先按右键。
+        var inlineSitesDone by remember { androidx.compose.runtime.mutableStateOf(false) }
+        LaunchedEffect(categoryIndex, itemIndex) { inlineSitesDone = false }
+        LaunchedEffect(categoryIndex, itemIndex) {
+            if (current.label == "自定义 UA") uaDraft = snapshot?.ua.orEmpty()
+        }
+        LaunchedEffect(zone, categoryIndex, itemIndex) {
+            if (zone == "items" && current.label == "参与搜索的站点" && !inlineSitesDone) {
+                delay(50)
+                runCatching { detailFocus.requestFocus() }
+                zone = "detail"
+            }
+        }
+
         // 返回键必须一直拦截：输入法可见时先收键盘；否则再回退层级。
         // 交给 Activity 处理会直接退出 App（输入法不一定消费 Back）。
         val imeVisible = WindowInsets.isImeVisible
@@ -956,9 +976,14 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         "cats" -> when (key) {
                             Key.DirectionUp -> {
                                 val pos = navCategories.indexOfFirst { it.index == categoryIndex }.coerceAtLeast(0)
-                                categoryIndex = navCategories[(pos - 1 + navCategories.size) % navCategories.size].index
-                                itemIndex = 0
-                                true
+                                if (pos == 0) {
+                                    // 第一项再往上：不拦截，交给焦点系统跳到顶栏（首页/直播/搜索）。
+                                    false
+                                } else {
+                                    categoryIndex = navCategories[pos - 1].index
+                                    itemIndex = 0
+                                    true
+                                }
                             }
                             Key.DirectionDown -> {
                                 val pos = navCategories.indexOfFirst { it.index == categoryIndex }.coerceAtLeast(0)
@@ -1013,7 +1038,15 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                             else -> false
                         }
                         // 右栏不拦截方向键：←→ 留给分段/网格内部移动；退出右栏用返回键。
-                        "detail" -> false
+                        // 站点内嵌网格例外：← 直接回中栏列表。
+                        "detail" -> when {
+                            inlineSearchSites && key == Key.DirectionLeft -> {
+                                inlineSitesDone = true
+                                zone = "items"
+                                true
+                            }
+                            else -> false
+                        }
                         else -> false
                     }
                 },
@@ -1021,7 +1054,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 80.dp, vertical = 12.dp)
+                    .padding(horizontal = 80.dp, vertical = 8.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(p.panel.copy(alpha = 0.92f)),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -1123,7 +1156,13 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .verticalScroll(rememberScrollState())
+                                .then(
+                                    if (inlineSearchSites) {
+                                        Modifier
+                                    } else {
+                                        Modifier.verticalScroll(rememberScrollState())
+                                    },
+                                )
                                 .padding(horizontal = 36.dp, vertical = 24.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1134,6 +1173,19 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                     Icon(category.icon, null, tint = p.icoFg, modifier = Modifier.size(28.dp))
                                 }
                                 Text(tvosText(current.label), style = TvosType.page, color = p.label)
+                                // 站点数量与标题同一行右对齐（用户 2026-12-07 指定）。
+                                if (inlineSearchSites) {
+                                    Spacer(Modifier.weight(1f))
+                                    Text(
+                                        text = if (searchSitesNow.isEmpty()) {
+                                            if (sitesLoading) "加载中…" else "未加载"
+                                        } else {
+                                            "全部 ${searchSitesNow.size} 个"
+                                        },
+                                        style = TvosType.value,
+                                        color = p.label2,
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(6.dp))
 
@@ -1754,17 +1806,37 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                         }
 
                                         "自定义 UA" -> {
-                                            Text(
-                                                text = stringResource(R.string.tvos_s057, current.value),
-                                                style = TvosType.value,
-                                                color = p.label2,
+                                            // 内嵌编辑（用户 2026-12-07）：默认就是输入框 + 保存/取消，不再弹窗、不再有「编辑 UA」按钮。
+                                            PanTextField(
+                                                value = uaDraft,
+                                                onValueChange = { uaDraft = it },
+                                                placeholder = "留空使用默认 UA",
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 64.dp),
+                                                singleLine = true,
                                             )
-                                            Spacer(Modifier.height(20.dp))
-                                            TvosActionButton(
-                                                text = "编辑 UA",
-                                                onClick = { textEditLabel = "自定义 UA" },
-                                                modifier = Modifier.focusRequester(detailFocus),
-                                            )
+                                            Spacer(Modifier.height(12.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                TvosActionButton(
+                                                    text = "保存",
+                                                    onClick = {
+                                                        runCatching {
+                                                            ComposeDependencies.settingsDataSource.setUa(uaDraft)
+                                                        }
+                                                        snapshot = runCatching {
+                                                            ComposeDependencies.settingsDataSource.load()
+                                                        }.getOrNull()
+                                                        tipMessage = "已保存"
+                                                    },
+                                                    style = TvosButtonStyle.Primary,
+                                                    modifier = Modifier.focusRequester(detailFocus),
+                                                )
+                                                TvosActionButton(
+                                                    text = "取消",
+                                                    onClick = { uaDraft = snapshot?.ua.orEmpty() },
+                                                )
+                                            }
                                             Spacer(Modifier.height(24.dp))
                                             TvosInfoCard(
                                                 title = "自定义 UA",
@@ -1812,39 +1884,41 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                         }
 
                                         "参与搜索的站点" -> {
-                                            Text(
-                                                text = stringResource(R.string.tvos_s058, current.value),
-                                                style = TvosType.value,
-                                                color = p.label2,
-                                            )
-                                            Spacer(Modifier.height(20.dp))
-                                            TvosActionButton(
-                                                text = "选择站点",
-                                                onClick = {
-                                                    showSearchSites = true
-                                                    // 设置页直接启动时点播接口可能尚未载入；先拉一次配置再列站点。
-                                                    val url = snapshot?.configUrl.orEmpty()
-                                                    if (searchSitesNow.isEmpty() && url.isNotBlank()) {
-                                                        sitesLoading = true
-                                                        runCatching {
-                                                            ds.loadConfig(0, url, "") { ok, _ ->
-                                                                sitesLoading = false
-                                                                if (ok) siteListRevision++
-                                                            }
+                                            // 用户 2026-12-07：第三栏直接显示站点，不再弹「选择站点」面板。
+                                            // 设置页直接启动时点播接口可能尚未载入，进到这一项就先拉一次配置。
+                                            LaunchedEffect(categoryIndex, itemIndex) {
+                                                val url = snapshot?.configUrl.orEmpty()
+                                                if (searchSitesNow.isEmpty() && url.isNotBlank()) {
+                                                    sitesLoading = true
+                                                    runCatching {
+                                                        ds.loadConfig(0, url, "") { ok, _ ->
+                                                            sitesLoading = false
+                                                            if (ok) siteListRevision++
                                                         }
-                                                    } else {
-                                                        sitesLoading = false
                                                     }
+                                                } else {
+                                                    sitesLoading = false
+                                                }
+                                            }
+                                            TvosSearchSitesInline(
+                                                sites = searchSitesNow,
+                                                loading = sitesLoading,
+                                                onToggle = { siteKey, enabled ->
+                                                    runCatching {
+                                                        ComposeDependencies.settingsDataSource
+                                                            .setSearchSiteEnabled(siteKey, enabled)
+                                                    }
+                                                    siteListRevision++
                                                 },
-                                                modifier = Modifier.focusRequester(detailFocus),
-                                            )
-                                            Spacer(Modifier.height(24.dp))
-                                            TvosInfoCard(
-                                                title = "参与搜索的站点",
-                                                lines = listOf(
-                                                    "关闭的站点不会参与聚合搜索",
-                                                    "只影响搜索，不影响首页与详情",
-                                                ),
+                                                onAll = { enabled ->
+                                                    runCatching {
+                                                        ComposeDependencies.settingsDataSource.setAllSearchSites(enabled)
+                                                    }
+                                                    siteListRevision++
+                                                },
+                                                onDone = { inlineSitesDone = true; zone = "items" },
+                                                firstFocus = detailFocus,
+                                                modifier = Modifier.fillMaxWidth().weight(1f),
                                             )
                                         }
 
@@ -2091,21 +2165,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     tipMessage = "已保存"
                 },
                 onDismiss = { textEditLabel = null },
-            )
-        }
-        if (showSearchSites) {
-            TvosSearchSitesDialog(
-                sites = searchSitesNow,
-                loading = sitesLoading,
-                onToggle = { key, enabled ->
-                    runCatching { ComposeDependencies.settingsDataSource.setSearchSiteEnabled(key, enabled) }
-                    siteListRevision++
-                },
-                onAll = { enabled ->
-                    runCatching { ComposeDependencies.settingsDataSource.setAllSearchSites(enabled) }
-                    siteListRevision++
-                },
-                onDismiss = { showSearchSites = false },
             )
         }
     }

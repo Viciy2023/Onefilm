@@ -69,6 +69,8 @@ fun TvTopBar(
     hasCategoryFilters: (HomeCategory) -> Boolean = { false },
     onHomeFocused: (Boolean) -> Unit = {},
     focusHomeToken: Int = 0,
+    /** 设置页：中间保留「首页」标签（原位置），设置紧贴其右，字号与「直播」一致。 */
+    settingsMode: Boolean = false,
 ) {
     val p = MaterialTheme.colorScheme
     val menuFocus = remember { FocusRequester() }
@@ -130,20 +132,40 @@ fun TvTopBar(
                 .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         )
         Box(Modifier.weight(1f)) {
-            TvCategoryBar(
-                currentRoute = currentRoute,
-                categories = categories,
-                selectedCategoryKey = selectedCategoryKey,
-                selectedCategoryId = selectedCategoryId,
-                onNavigate = onNavigate,
-                onCategory = onCategory,
-                onHomeClick = onHomeClick,
-                hasCategoryFilters = hasCategoryFilters,
-                onHomeFocused = onHomeFocused,
-                leftFocus = liveFocus,
-                focusHomeToken = focusHomeToken,
-                firstChipFocus = homeFocus,
-            )
+            if (settingsMode) {
+                // 设置页：首页仍在原来的位置，设置紧贴其右；字号与「直播」一致（17sp）。
+                Row(
+                    modifier = Modifier.padding(start = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TvTopTextTab(
+                        label = stringResource(R.string.category_home),
+                        selected = false,
+                        modifier = Modifier.focusRequester(homeFocus),
+                        leftFocus = liveFocus,
+                    ) { onNavigate(Routes.HOME) }
+                    TvTopTextTab(
+                        label = stringResource(R.string.nav_settings),
+                        selected = true,
+                    ) {}
+                }
+            } else {
+                TvCategoryBar(
+                    currentRoute = currentRoute,
+                    categories = categories,
+                    selectedCategoryKey = selectedCategoryKey,
+                    selectedCategoryId = selectedCategoryId,
+                    onNavigate = onNavigate,
+                    onCategory = onCategory,
+                    onHomeClick = onHomeClick,
+                    hasCategoryFilters = hasCategoryFilters,
+                    onHomeFocused = onHomeFocused,
+                    leftFocus = liveFocus,
+                    focusHomeToken = focusHomeToken,
+                    firstChipFocus = homeFocus,
+                )
+            }
         }
         Text(
             text = clock,

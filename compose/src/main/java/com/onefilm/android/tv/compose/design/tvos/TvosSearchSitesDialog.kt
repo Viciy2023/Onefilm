@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -111,34 +112,11 @@ fun TvosSearchSitesDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         itemsIndexed(sites, key = { _, item -> item.key }) { index, item ->
-                            TvosFocusable(
-                                modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
-                                selected = false,
-                                shape = RoundedCornerShape(10.dp),
-                                baseColor = p.sel,
-                                onClick = { onToggle(item.key, !item.enabled) },
-                            ) { focused ->
-                                val color = if (focused) {
-                                    androidx.compose.material3.LocalContentColor.current
-                                } else {
-                                    p.label
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    TvosCheckbox(checked = item.enabled, color = color)
-                                    Text(
-                                        text = item.name.ifBlank { item.key },
-                                        style = TvosType.value.copy(fontSize = 28.sp),
-                                        color = color,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
+                            TvosSearchSiteCell(
+                                item = item,
+                                focusRequester = if (index == 0) firstFocus else null,
+                                onToggle = onToggle,
+                            )
                         }
                     }
                 }
@@ -166,6 +144,115 @@ fun TvosSearchSitesDialog(
     LaunchedEffect(Unit) {
         delay(80)
         runCatching { firstFocus.requestFocus() }
+    }
+}
+
+/**
+ * 单个站点行：复选框 + 名称。对话框与设置页内嵌列表共用同一套样式。
+ */
+@Composable
+internal fun TvosSearchSiteCell(
+    item: SearchSiteItem,
+    focusRequester: FocusRequester? = null,
+    onToggle: (String, Boolean) -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
+        selected = false,
+        shape = RoundedCornerShape(10.dp),
+        baseColor = p.sel,
+        onClick = { onToggle(item.key, !item.enabled) },
+    ) { focused ->
+        val color = if (focused) {
+            androidx.compose.material3.LocalContentColor.current
+        } else {
+            p.label
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TvosCheckbox(checked = item.enabled, color = color)
+            Text(
+                text = item.name.ifBlank { item.key },
+                style = TvosType.value.copy(fontSize = 28.sp),
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/**
+ * 设置页右栏内嵌的站点选择：全部启用 / 全部关闭 / 完成在上，站点两列多行占满剩余高度。
+ *
+ * 与 [TvosSearchSitesDialog] 共用 [TvosSearchSiteCell]，避免第二套站点样式。
+ */
+@Composable
+fun TvosSearchSitesInline(
+    sites: List<SearchSiteItem>,
+    loading: Boolean,
+    onToggle: (String, Boolean) -> Unit,
+    onAll: (Boolean) -> Unit,
+    onDone: () -> Unit,
+    firstFocus: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalTvosPalette.current
+    Column(modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TvosActionButton(
+                text = "全部启用",
+                onClick = { onAll(true) },
+                modifier = Modifier.weight(1f),
+            )
+            TvosActionButton(
+                text = "全部关闭",
+                onClick = { onAll(false) },
+                modifier = Modifier.weight(1f),
+            )
+            TvosActionButton(
+                text = "完成",
+                onClick = onDone,
+                style = TvosButtonStyle.Primary,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        if (sites.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (loading) "正在加载接口站点…" else "当前接口没有可搜索的站点",
+                    style = TvosType.value,
+                    color = p.label2,
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                itemsIndexed(sites, key = { _, item -> item.key }) { index, item ->
+                    TvosSearchSiteCell(
+                        item = item,
+                        focusRequester = if (index == 0) firstFocus else null,
+                        onToggle = onToggle,
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -145,7 +145,7 @@ private fun SiteGrid(
             .heightIn(max = 520.dp),
         contentPadding = PaddingValues(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         items(options, key = { it.key }) { option ->
             SiteRow(
@@ -164,25 +164,29 @@ private fun SiteRow(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
+    // 站点名可能为空（接口没给 name）：退化到 key，再退化到占位，避免出现空白行。
+    val label = option.name.ifBlank { option.key }.ifBlank { "未命名站点" }
     TvosFocusable(
         modifier = modifier.fillMaxWidth(),
         selected = option.current,
         shape = RoundedCornerShape(10.dp),
         focusScale = 1.02f,
-        contentDescription = option.name.ifBlank { option.key },
+        baseColor = p.sel,
+        contentDescription = label,
         onClick = { onPick(option.key) },
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 16.dp),
+                .height(54.dp)
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = option.name.ifBlank { option.key },
-                style = TvosType.body.copy(
-                    fontSize = 22.sp,
+                text = label,
+                style = TvosType.value.copy(
+                    fontSize = 28.sp,
                     fontWeight = if (option.current) FontWeight.SemiBold else FontWeight.Normal,
                 ),
                 color = androidx.compose.material3.LocalContentColor.current,
@@ -191,10 +195,9 @@ private fun SiteRow(
                 modifier = Modifier.weight(1f),
             )
             if (option.current) {
-                Spacer(Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.home_pick_site_current),
-                    style = TvosType.tiny,
+                    style = TvosType.small.copy(fontSize = 24.sp),
                     color = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.7f),
                     maxLines = 1,
                 )
