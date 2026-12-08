@@ -2,23 +2,24 @@ package com.onefilm.android.tv.compose.design.tvos
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +77,7 @@ fun TvosFolderPicker(
                 .getOrNull()
                 ?.filter {
                     it.isDirectory && it.canRead() &&
+                        !it.name.startsWith(".") &&
                         !it.name.equals("emulated", true) &&
                         !it.name.equals("self", true)
                 }
@@ -124,132 +126,174 @@ fun TvosFolderPicker(
     ) {
         TvosTheme(darkTheme = isDark) {
             val p = LocalTvosPalette.current
-            val shape = RoundedCornerShape(16.dp)
-            Column(
+            val shape = RoundedCornerShape(18.dp)
+            // 固定画布尺寸：弹窗高度不为内容多少而变，避免目录一多整块弹窗往上顶。
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 640.dp).fillMaxWidth(0.86f)
-                    .clip(shape)
-                    .background(p.card, shape)
-                    .border(1.dp, p.ring, shape)
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.24f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = "选择目录",
-                    style = TvosType.value.copy(fontSize = 30.sp),
-                    color = p.label,
-                )
-                Text(
-                    text = middleEllipsis(dir.path, 64),
-                    style = TvosType.hint.copy(fontSize = 25.sp),
-                    color = p.label2,
-                    maxLines = 1,
-                )
-                if (roots.size > 1) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        roots.forEach { root ->
-                            val selected = dir.absolutePath.startsWith(root.absolutePath)
-                            TvosFocusable(
-                                selected = selected,
-                                shape = RoundedCornerShape(9.dp),
-                                selectedColor = p.sel,
-                                onClick = { dir = root },
-                            ) {
-                                Text(
-                                    text = rootLabel(root),
-                                    style = TvosType.hint.copy(fontSize = 25.sp),
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
-
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 300.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                        .width(860.dp)
+                        .height(560.dp)
+                        .clip(shape)
+                        .background(p.card, shape)
+                        .border(1.dp, p.ring, shape)
+                        .padding(horizontal = 28.dp, vertical = 22.dp),
                 ) {
-                    when {
-                        unreadable -> {
-                            Text(
-                                text = "无法读取此文件夹，请在系统设置授予文件访问权限",
-                                style = TvosType.hint.copy(fontSize = 28.sp),
-                                color = Color(0xFFFF453A),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
-                            )
-                        }
-                        children.isEmpty() -> {
-                            Text(
-                                text = "此文件夹为空",
-                                style = TvosType.hint.copy(fontSize = 28.sp),
-                                color = p.label3,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
-                            )
-                        }
-                        else -> children.forEachIndexed { index, child ->
-                            TvosFocusable(
-                                modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
-                                shape = RoundedCornerShape(10.dp),
-                                onClick = {
-                                    dir = child
-                                },
-                            ) { focused ->
-                                val rowColor = androidx.compose.material3.LocalContentColor.current
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(56.dp)
-                                        .padding(horizontal = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.Folder,
+                            contentDescription = null,
+                            tint = p.label2,
+                            modifier = Modifier.size(26.dp),
+                        )
+                        Text(
+                            text = "选择目录",
+                            style = TvosType.heading,
+                            color = p.label,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = middleEllipsis(dir.path, 80),
+                        style = TvosType.hint,
+                        color = p.label2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (roots.size > 1) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            roots.forEach { root ->
+                                val selected = dir.absolutePath.startsWith(root.absolutePath)
+                                TvosFocusable(
+                                    selected = selected,
+                                    shape = RoundedCornerShape(9.dp),
+                                    baseColor = if (selected) p.sel else Color.Transparent,
+                                    selectedColor = p.sel,
+                                    onClick = { dir = root },
                                 ) {
-                                    androidx.compose.material3.Icon(
-                                        androidx.compose.material.icons.Icons.Outlined.Folder,
-                                        contentDescription = null,
-                                        tint = rowColor,
-                                        modifier = Modifier.size(22.dp),
-                                    )
                                     Text(
-                                        text = child.name,
-                                        style = TvosType.value.copy(fontSize = 28.sp),
-                                        color = rowColor,
+                                        text = rootLabel(root).let {
+                                            if (it.length > 18) it.take(17) + "…" else it
+                                        },
+                                        style = TvosType.hint,
+                                        color = Color.Unspecified,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     )
                                 }
                             }
                         }
                     }
-                }
+                    Spacer(Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TvosActionButton(
-                        text = "上一層",
-                        onClick = {
-                            dir.parentFile?.let { parent -> dir = parent }
-                        },
-                        minWidth = 150.dp,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    TvosActionButton(
-                        text = "取消",
-                        onClick = onDismiss,
-                        minWidth = 130.dp,
-                    )
-                    TvosActionButton(
-                        text = "选择此目录",
-                        onClick = { onPick(dir.path) },
-                        style = TvosButtonStyle.Primary,
-                        minWidth = 180.dp,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    ) {
+                        when {
+                            unreadable -> {
+                                Text(
+                                    text = "无法读取此文件夹，请在系统设置授予文件访问权限",
+                                    style = TvosType.body,
+                                    color = Color(0xFFFF453A),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
+                                )
+                            }
+                            children.isEmpty() -> {
+                                Text(
+                                    text = "此文件夹为空",
+                                    style = TvosType.body,
+                                    color = p.label3,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
+                                )
+                            }
+                            else -> {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    items(children.size) { index ->
+                                        val child = children[index]
+                                        TvosFocusable(
+                                            modifier = if (index == 0) {
+                                                Modifier.focusRequester(firstFocus)
+                                            } else {
+                                                Modifier
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            onClick = { dir = child },
+                                        ) { focused ->
+                                            val rowColor = if (focused) p.focusFg else p.label
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(58.dp)
+                                                    .padding(horizontal = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.Folder,
+                                                    contentDescription = null,
+                                                    tint = rowColor,
+                                                    modifier = Modifier.size(22.dp),
+                                                )
+                                                Text(
+                                                    text = child.name,
+                                                    style = TvosType.value,
+                                                    color = rowColor,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TvosActionButton(
+                            text = "上一层",
+                            onClick = {
+                                dir.parentFile?.let { parent -> dir = parent }
+                            },
+                            minWidth = 150.dp,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        TvosActionButton(
+                            text = "取消",
+                            onClick = onDismiss,
+                            minWidth = 130.dp,
+                        )
+                        TvosActionButton(
+                            text = "选择此目录",
+                            onClick = { onPick(dir.path) },
+                            style = TvosButtonStyle.Primary,
+                            minWidth = 180.dp,
+                        )
+                    }
                 }
             }
         }

@@ -109,7 +109,7 @@ private val FileDateWidth = 190.dp
 private val FileTypeWidth = 96.dp
 private val FileSizeWidth = 112.dp
 
-private val FormRowHeight = 84.dp
+private val FormRowHeight = 64.dp
 private val FormLabelWidth = 168.dp
 private val FormButtonWidth = 232.dp
 
@@ -542,7 +542,6 @@ private fun SpaceRow(
                     color = fg2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
                 Spacer(Modifier.width(10.dp))
                 Box(
@@ -720,6 +719,14 @@ private fun DriveMenu(
             dismissOnClickOutside = true,
         ),
     ) {
+        val dark = when (com.onefilm.android.tv.compose.design.ThemeController.mode) {
+            0 -> false
+            1 -> true
+            else -> androidx.compose.foundation.isSystemInDarkTheme()
+        }
+        // Popup 是独立窗口：重新进画布，否则菜单会按手机原生密度渲染成大字。
+        com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = dark) {
+        val p = LocalTvosPalette.current
         Column(
             Modifier
                 .width(MenuWidth)
@@ -745,6 +752,7 @@ private fun DriveMenu(
                 danger = true,
                 onClick = onDelete,
             )
+        }
         }
     }
 }

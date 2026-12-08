@@ -1021,7 +1021,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 80.dp, vertical = 24.dp)
+                    .padding(horizontal = 80.dp, vertical = 12.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(p.panel.copy(alpha = 0.92f)),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),

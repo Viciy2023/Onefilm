@@ -451,6 +451,9 @@ class ComposeMainActivity : ComponentActivity() {
                 var searchFocusToken by remember { mutableIntStateOf(0) }
                 var homeCategoryFocusToken by remember { mutableIntStateOf(0) }
                 var drawerOpen by remember { mutableStateOf(false) }
+                // 点击「设置」时先隐藏顶栏：route 状态比 NavHost 内容晚一帧，
+                // 否则设置页会先被顶栏挤到下方，再跳回顶部。
+                var headerPendingHide by remember { mutableStateOf(false) }
                 var menuFocusToken by remember { mutableIntStateOf(0) }
                 val drawerFirstFocus = remember { FocusRequester() }
                 LaunchedEffect(drawerOpen) {
@@ -478,6 +481,7 @@ class ComposeMainActivity : ComponentActivity() {
                         TvHeaderFocusState.homeCategoryFocused = false
                     }
                     if (route?.startsWith("search") == true) searchFocusToken++
+                    if (route?.startsWith(Routes.SETTINGS) != true) headerPendingHide = false
                     playerRouteActive = route?.startsWith("player") == true
                     val keepPlaying = route?.startsWith("detail") == true ||
                         route?.startsWith("player") == true
@@ -671,7 +675,8 @@ class ComposeMainActivity : ComponentActivity() {
                     },
                     tvHeader = {
                         val feed = (homeState as? HomeUiState.Content)?.feed
-                        val showBrand = route?.startsWith("detail") != true &&
+                        val showBrand = !headerPendingHide &&
+                            route?.startsWith("detail") != true &&
                             route?.startsWith("sources") != true &&
                             route?.startsWith("resolve") != true &&
                             route?.startsWith("player") != true && route?.startsWith("settings") != true
@@ -782,6 +787,7 @@ class ComposeMainActivity : ComponentActivity() {
                             },
                             onSettings = {
                                 drawerOpen = false
+                                headerPendingHide = true
                                 navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
                             },
                         )
