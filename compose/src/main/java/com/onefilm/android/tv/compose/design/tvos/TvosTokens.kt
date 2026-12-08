@@ -126,11 +126,13 @@ fun TvosTheme(
     }
     val widthDp = widthPx.toFloat() / base.density
     val heightDp = heightPx.toFloat() / base.density
-    val scale = if (fitHeight && heightDp > 0f) {
-        (heightDp / 1080f).coerceIn(0.35f, 1.5f)
-    } else {
-        (widthDp / 1920f).coerceIn(0.35f, 1.5f)
-    }
+    val byWidth = widthDp / 1920f
+    // 全屏媒体（播放器）取「宽高两者的小值」：16:9 上与只看高度完全等价，
+    // 4:3 / 16:10 / 21:9 上不会因为只看高度而左右溢出。
+    val byHeight = if (heightDp > 0f) heightDp / 1080f else byWidth
+    // 下限放到 0.22：覆盖 720p 电视却报 320dpi 的盒子（宽 640dp）这类窄画布；
+    // 上限放到 2.0：覆盖 4K 电视（宽 1920dp）。
+    val scale = (if (fitHeight) minOf(byWidth, byHeight) else byWidth).coerceIn(0.22f, 2.0f)
     val canvasDensity = androidx.compose.ui.unit.Density(base.density * scale, base.fontScale)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalTvosPalette provides palette,

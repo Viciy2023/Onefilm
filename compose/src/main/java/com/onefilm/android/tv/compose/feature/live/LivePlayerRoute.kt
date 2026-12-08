@@ -58,6 +58,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -203,6 +204,14 @@ fun LivePlayerRoute(
         browseVisible = false
     }
 
+    // 直播播放器整体并入 1920 画布：加载页、亮度/音量 OSD、锁屏/旋转按钮、
+    // 线路弹窗与底栏/中央按钮统一由 TvosTheme 管理（内层 PlayerControls 的画布会提前返回）。
+    val liveDark = when (com.onefilm.android.tv.compose.design.ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
+    com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = liveDark) {
     Box(
         modifier = modifier
             .background(Color.Black)
@@ -321,8 +330,7 @@ fun LivePlayerRoute(
                     onUserAction = { lastAction = SystemClock.uptimeMillis() },
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .fillMaxHeight()
-                        .padding(24.dp),
+                        .fillMaxHeight(),
                 )
             }
         }
@@ -331,8 +339,8 @@ fun LivePlayerRoute(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(end = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(end = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 FuncButton(if (isLocked) "解锁" else "锁屏") { onToggleLock() }
@@ -345,7 +353,10 @@ fun LivePlayerRoute(
         if (loading && splashAlpha < 0.01f) {
             CircularProgressIndicator(
                 color = Color.White,
-                modifier = Modifier.align(Alignment.Center),
+                strokeWidth = 7.dp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(84.dp),
             )
         }
         // 启动页在错误提示下面：换源失败时错误文案仍可见
@@ -360,28 +371,28 @@ fun LivePlayerRoute(
             Text(
                 text = stringResource(R.string.live_replay_now, replayTitle),
                 color = Color.White,
-                fontSize = 14.sp,
+                fontSize = 28.sp,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 16.dp, end = 16.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .padding(top = 32.dp, end = 32.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(Color.Black.copy(alpha = 0.6f))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
             )
         }
         if (linePanelVisible) {
             // 直播播放器不在 1920 画布里：这里用原生 dp，避免面板被画布值撑满整屏。
             PanelScrim(
                 onDismiss = { linePanelVisible = false },
-                maxWidth = 610.dp,
-                corner = 14.dp,
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                maxWidth = 1220.dp,
+                corner = 26.dp,
+                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 30.dp),
             ) {
                 val lineListState = rememberLazyListState()
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
                     state = lineListState,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     itemsIndexed(lines) { index, line ->
                         LiveLineRow(
@@ -419,6 +430,7 @@ fun LivePlayerRoute(
             )
         }
     }
+    }
 }
 
 /** 手机侧边功能按钮（锁屏 / 旋转）。 */
@@ -426,13 +438,13 @@ fun LivePlayerRoute(
 private fun FuncButton(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(52.dp)
+            .size(96.dp)
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.5f))
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = label, color = Color.White, fontSize = 11.sp)
+        Text(text = label, color = Color.White, fontSize = 22.sp)
     }
 }
 
@@ -442,18 +454,18 @@ private fun HintOsd(label: String, value: String) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = 160.dp),
+            .padding(bottom = 320.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(Color.Black.copy(alpha = 0.65f))
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+                .padding(horizontal = 48.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = label, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-            Text(text = value, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(text = label, color = Color.White.copy(alpha = 0.8f), fontSize = 26.sp)
+            Text(text = value, color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -472,7 +484,7 @@ private fun LiveLineRow(
     var focused by remember { mutableStateOf(false) }
     val bringIntoView = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(13.dp)
     val scheme = MaterialTheme.colorScheme
     val background = when {
         focused -> scheme.primary
@@ -481,10 +493,13 @@ private fun LiveLineRow(
     }
     val contentColor = if (focused) scheme.onPrimary else scheme.onSurface
     val metaColor = if (focused) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant
+    // 「支持回放」按规范用绿色：浅色主题用深绿保证对比度，聚焦反色/暗色主题用亮绿。
+    val isLight = scheme.background.luminance() > 0.5f
+    val replayColor = if (focused || !isLight) Color(0xFF30D158) else Color(0xFF1E9E4A)
     Row(
         Modifier
             .fillMaxWidth()
-            .height(30.dp)
+            .height(64.dp)
             .clip(shape)
             .background(background)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -494,12 +509,12 @@ private fun LiveLineRow(
                 if (it.isFocused) scope.launch { bringIntoView.bringIntoView() }
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "第${line.number}条线路",
-            fontSize = 13.sp,
+            fontSize = 25.sp,
             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Medium,
             color = contentColor,
             maxLines = 1,
@@ -508,31 +523,29 @@ private fun LiveLineRow(
         if (current) {
             Text(
                 text = stringResource(R.string.home_pick_site_current),
-                fontSize = 10.sp,
+                fontSize = 19.sp,
                 color = metaColor,
                 maxLines = 1,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = 16.dp),
             )
         }
         Spacer(Modifier.weight(1f))
         Text(
             text = if (line.replay) "支持回放" else "不支持回放",
-            fontSize = 11.sp,
-            color = if (focused) metaColor
-            else if (line.replay) scheme.primary
-            else scheme.onSurfaceVariant,
+            fontSize = 21.sp,
+            color = if (line.replay) replayColor else metaColor,
         )
         Text(
             text = if (line.ipv6) "IPV6" else "IPV4",
-            fontSize = 11.sp,
+            fontSize = 21.sp,
             color = metaColor,
-            modifier = Modifier.padding(start = 8.dp),
+            modifier = Modifier.padding(start = 16.dp),
         )
         Text(
             text = line.delayMs?.let { "${it}ms" } ?: "—",
-            fontSize = 11.sp,
+            fontSize = 21.sp,
             color = metaColor,
-            modifier = Modifier.padding(start = 8.dp).width(50.dp),
+            modifier = Modifier.padding(start = 16.dp).width(96.dp),
         )
     }
 }

@@ -58,8 +58,8 @@ fun AppLoadingState(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-        AppLogoLoading(size = 84.dp)
-        Spacer(Modifier.height(14.dp))
-        Text(text, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AppLogoLoading(size = 220.dp)
+        Spacer(Modifier.height(22.dp))
+        Text(text, fontSize = 32.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

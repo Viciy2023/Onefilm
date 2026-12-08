@@ -357,7 +357,13 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         }
 
         setContent {
-            val groupItems = groupsState.value.map { com.onefilm.android.tv.compose.feature.live.LiveGroupItem(it.name) }
+            val groupItems = groupsState.value.map {
+                // 分组频道数：数据本来就在组里，透传给 UI 显示（不改任何行为）。
+                com.onefilm.android.tv.compose.feature.live.LiveGroupItem(
+                    it.name,
+                    it.channel?.filterNotNull()?.size ?: 0,
+                )
+            }
             val currentGroup = groupsState.value.getOrNull(groupIndexState.value)
             val channelItems = currentGroup?.channel
                 ?.filterNotNull()

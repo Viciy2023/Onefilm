@@ -56,15 +56,15 @@ fun LiveSplash(modifier: Modifier = Modifier) {
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 56.dp),
+                .padding(bottom = 150.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            SplashProgressBar(width = 260.dp, height = 6.dp)
-            Spacer(Modifier.height(14.dp))
+            SplashProgressBar(width = 760.dp, height = 20.dp)
+            Spacer(Modifier.height(34.dp))
             Text(
                 text = stringResource(R.string.live_splash_loading),
-                color = Color(0xFFAEAEB2),
-                fontSize = 14.sp,
+                color = Color(0xFFE5E5EA),
+                fontSize = 40.sp,
             )
         }
     }

@@ -671,17 +671,22 @@ fun PlayerControls(
     ) {
         if (session.isBuffering && session.error == null) {
             Column(
-                Modifier.align(Alignment.Center),
+                Modifier
+                    .align(Alignment.Center)
+                    // 深色底衬：白字与 LOGO 落在亮画面上也看得清。
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color.Black.copy(alpha = 0.34f))
+                    .padding(horizontal = 56.dp, vertical = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AppLogoLoading(size = 64.dp)
-                Spacer(Modifier.height(6.dp))
+                AppLogoLoading(size = 220.dp)
+                Spacer(Modifier.height(22.dp))
                 Text(
                     text = stringResource(R.string.player_loading_hint),
                     color = Ink,
-                    fontSize = 13.sp,
+                    fontSize = 32.sp,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(10.dp))
                 // 缓冲时显示实时下载速度，与旧播放器中心加载区一致
                 TrafficText()
             }
