@@ -89,12 +89,15 @@ fun LibraryScreen(
     // 从详情返回时恢复上次的卡片焦点。
     LaunchedEffect(entries.size) {
         if (entries.isEmpty()) return@LaunchedEffect
-        delay(120)
-        runCatching {
-            // 第一次进入没有记录时给第一张卡（否则焦点会落在顶栏三条杠）。
-            val target = lastFocusedKey?.let { focusRequesters[it] }
-                ?: entries.firstOrNull()?.let { focusRequesters["${it.key}:${it.id}"] }
-            target?.requestFocus()
+        // 从抽屉进入时，抽屉消失后焦点会被系统还回顶栏三横；
+        // 连续请求几次，确保最终落在卡片上。
+        repeat(3) { attempt ->
+            delay(if (attempt == 0) 120 else 220)
+            runCatching {
+                val target = lastFocusedKey?.let { focusRequesters[it] }
+                    ?: entries.firstOrNull()?.let { focusRequesters["${it.key}:${it.id}"] }
+                target?.requestFocus()
+            }
         }
     }
 
