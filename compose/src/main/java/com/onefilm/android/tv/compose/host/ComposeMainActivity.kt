@@ -265,6 +265,7 @@ class ComposeMainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.onefilm.android.tv.compose.design.tvos.TvosOpacity.init(this)
         com.onefilm.android.tv.compose.bridge.LanguageBridge.current =
             { com.github.catvod.utils.LocaleManager.get() }
         com.onefilm.android.tv.compose.bridge.LanguageBridge.labelOf =
@@ -451,12 +452,22 @@ class ComposeMainActivity : ComponentActivity() {
                 var searchFocusToken by remember { mutableIntStateOf(0) }
                 var homeCategoryFocusToken by remember { mutableIntStateOf(0) }
                 var drawerOpen by remember { mutableStateOf(false) }
+                // 抽屉 10 秒无操作自动收起；切页也会收起（见下方 LaunchedEffect）。
+                var drawerActivity by remember { mutableIntStateOf(0) }
                 var menuFocusToken by remember { mutableIntStateOf(0) }
                 val drawerFirstFocus = remember { FocusRequester() }
                 LaunchedEffect(drawerOpen) {
                     if (drawerOpen) {
                         delay(80)
                         runCatching { drawerFirstFocus.requestFocus() }
+                    }
+                }
+                // 10 秒内没有按键操作就自动收起抽屉；任何按键都会重置计时。
+                LaunchedEffect(drawerOpen, drawerActivity) {
+                    if (drawerOpen) {
+                        delay(10_000)
+                        drawerOpen = false
+                        menuFocusToken++
                     }
                 }
                 var searchResultVisible by remember { mutableStateOf(false) }
@@ -470,6 +481,8 @@ class ComposeMainActivity : ComponentActivity() {
                 val emptyActionFocus = remember { FocusRequester() }
                 val backStackEntry by navController.currentBackStackEntryAsState()
                 val route = backStackEntry?.destination?.route
+                // 操作了其它页面（路由变化）时同样收起抽屉。
+                LaunchedEffect(route) { if (drawerOpen) drawerOpen = false }
                 val categoryArgs = backStackEntry?.arguments
                 val selectedCategoryKey = categoryArgs?.getString("key")
                 val selectedCategoryId = categoryArgs?.getString("tid")
@@ -768,37 +781,44 @@ class ComposeMainActivity : ComponentActivity() {
                     },
                     onMenuKey = { drawerOpen = !drawerOpen },
                     drawer = {
-                        TvDrawer(
-                            currentRoute = route,
-                            configOpen = showConfigDialog,
-                            linesOpen = showLinesDialog,
-                            settingsOpen = route?.startsWith(Routes.SETTINGS) == true,
-                            firstFocus = drawerFirstFocus,
-                            onHistory = {
-                                drawerOpen = false
-                                navController.navigate(Routes.HISTORY) { launchSingleTop = true }
+                        Box(
+                            Modifier.onPreviewKeyEvent {
+                                drawerActivity++
+                                false
                             },
-                            onFavorites = {
-                                drawerOpen = false
-                                navController.navigate(Routes.LIBRARY) { launchSingleTop = true }
-                            },
-                            onNetdisk = {
-                                drawerOpen = false
-                                navController.navigate(Routes.NETDISK) { launchSingleTop = true }
-                            },
-                            onConfig = {
-                                drawerOpen = false
-                                showConfigDialog = true
-                            },
-                            onLines = {
-                                drawerOpen = false
-                                showLinesDialog = true
-                            },
-                            onSettings = {
-                                drawerOpen = false
-                                navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
-                            },
-                        )
+                        ) {
+                            TvDrawer(
+                                currentRoute = route,
+                                configOpen = showConfigDialog,
+                                linesOpen = showLinesDialog,
+                                settingsOpen = route?.startsWith(Routes.SETTINGS) == true,
+                                firstFocus = drawerFirstFocus,
+                                onHistory = {
+                                    drawerOpen = false
+                                    navController.navigate(Routes.HISTORY) { launchSingleTop = true }
+                                },
+                                onFavorites = {
+                                    drawerOpen = false
+                                    navController.navigate(Routes.LIBRARY) { launchSingleTop = true }
+                                },
+                                onNetdisk = {
+                                    drawerOpen = false
+                                    navController.navigate(Routes.NETDISK) { launchSingleTop = true }
+                                },
+                                onConfig = {
+                                    drawerOpen = false
+                                    showConfigDialog = true
+                                },
+                                onLines = {
+                                    drawerOpen = false
+                                    showLinesDialog = true
+                                },
+                                onSettings = {
+                                    drawerOpen = false
+                                    navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                                },
+                            )
+                        }
                     },
                 ) {
                     OneFilmNavHost(

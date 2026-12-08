@@ -130,7 +130,7 @@ fun SearchScreen(
                 Column(
                     Modifier.weight(0.46f).fillMaxHeight()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(p.panel.copy(alpha = 0.78f))
+                        .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
                         .padding(24.dp),
                 ) {
                     SearchField(query)
@@ -163,7 +163,7 @@ fun SearchScreen(
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(p.panel.copy(alpha = 0.78f))
+                        .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
                         .padding(24.dp),
                 ) {
                     when {
@@ -189,7 +189,7 @@ fun SearchScreen(
             val p = LocalTvosPalette.current
             Column(
                 Modifier.fillMaxSize()
-                    .padding(start = 80.dp, end = 80.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
             ) {
                 SearchResults(
                     state = state,
@@ -352,16 +352,22 @@ private fun BrowseContent(
     onSearch: (String) -> Unit,
     onClearHistory: () -> Unit,
 ) {
+    var historyExpanded by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         SectionGroup(
             title = stringResource(R.string.search_history),
-            words = history,
+            // 默认只显示最近 15 条，点「更多」展开全部（用户 2026-12-08）。
+            words = if (historyExpanded) history else history.take(15),
             onSearch = onSearch,
             action = if (history.isNotEmpty()) stringResource(R.string.search_clear) else null,
             onAction = onClearHistory,
+            action2 = if (!historyExpanded && history.size > 15) "更多" else null,
+            onAction2 = { historyExpanded = true },
             emptyText = stringResource(R.string.search_history_empty),
         )
         SectionGroup(
@@ -387,6 +393,8 @@ private fun SectionGroup(
     onSearch: (String) -> Unit,
     action: String? = null,
     onAction: (() -> Unit)? = null,
+    action2: String? = null,
+    onAction2: (() -> Unit)? = null,
     hint: String? = null,
     emptyText: String? = null,
 ) {
@@ -404,6 +412,21 @@ private fun SectionGroup(
                 Text(hint, fontSize = 25.sp, color = p.label2)
             }
             Spacer(Modifier.weight(1f))
+            if (action2 != null && onAction2 != null) {
+                TvosFocusable(
+                    modifier = Modifier.height(44.dp).tvKeyClick(onAction2),
+                    shape = RoundedCornerShape(10.dp),
+                    onClick = onAction2,
+                ) {
+                    Text(
+                        text = action2,
+                        fontSize = 28.sp,
+                        color = LocalContentColor.current,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             if (action != null && onAction != null) {
                 TvosFocusable(
                     modifier = Modifier.height(44.dp).tvKeyClick(onAction),
@@ -570,7 +593,7 @@ private fun SearchResults(
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(
             Modifier
-                .width(360.dp)
+                .width(320.dp)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surface),

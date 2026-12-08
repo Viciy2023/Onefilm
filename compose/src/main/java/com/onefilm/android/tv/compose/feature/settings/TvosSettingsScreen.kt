@@ -1,6 +1,8 @@
 package com.onefilm.android.tv.compose.feature.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +55,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -129,6 +132,7 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
         TvosSettingItem("界面语言", TvosSettingType.Choice, "简体中文", listOf("跟随系统", "简体中文", "繁體中文", "English", "Tiếng Việt", "ไทย")),
         TvosSettingItem("外观主题", TvosSettingType.Choice, "跟随系统", listOf("简约", "暗黑", "跟随系统")),
         TvosSettingItem("海报样式", TvosSettingType.Choice, "竖版（2:3）", listOf("竖版（2:3）", "横版（16:9）")),
+        TvosSettingItem("主题透明度", TvosSettingType.Choice, "92%", emptyList()),
         TvosSettingItem("壁纸切换", TvosSettingType.Choice, "纯色 1", emptyList()),
         TvosSettingItem("DoH", TvosSettingType.Choice, "跟随配置", emptyList()),
         TvosSettingItem("隐身模式", TvosSettingType.Switch, "不写入历史与缓存", on = false),
@@ -399,6 +403,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         )
                         "海报样式" -> item.copy(
                             value = if ((snapshot?.posterStyle ?: 0) == 1) "横版（16:9）" else "竖版（2:3）",
+                        )
+                        "主题透明度" -> item.copy(
+                            value = "${(com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha * 100f).toInt()}%",
                         )
                         "壁纸切换" -> item.copy(
                             value = snapshot?.wallpaperLabel?.takeIf { it.isNotBlank() } ?: "纯色 1",
@@ -1071,7 +1078,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     .fillMaxSize()
                     .padding(horizontal = 80.dp, vertical = 8.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(p.panel.copy(alpha = 0.92f)),
+                    .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha)),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 // 左：分类
@@ -1434,7 +1441,23 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                     val selectedValue = rowOverrides[categoryIndex * 100 + itemIndex]
                                         ?: values[key]
                                         ?: current.value
-                                    if (current.label == "壁纸切换" && wallpaperOptions.isNotEmpty()) {
+                                    if (current.label == "主题透明度") {
+                                        TvosAlphaSlider(
+                                            value = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha,
+                                            onChange = {
+                                                com.onefilm.android.tv.compose.design.tvos.TvosOpacity.set(it)
+                                            },
+                                            firstFocus = detailFocus,
+                                        )
+                                        Spacer(Modifier.height(24.dp))
+                                        TvosInfoCard(
+                                            title = "主题透明度",
+                                            lines = listOf(
+                                                "统一控制设置面板、历史/收藏、网盘、配置、线路、首页与各分类页、详情页的底板透明度",
+                                                "左右键每次 2%，也可拖动；范围 0%–100%，默认 92%",
+                                            ),
+                                        )
+                                    } else if (current.label == "壁纸切换" && wallpaperOptions.isNotEmpty()) {
                                         TvosWallpaperCards(
                                             options = wallpaperOptions,
                                             selectedValue = wallpaperOptions.firstOrNull { it.label == selectedValue }?.value ?: -1,
@@ -2235,6 +2258,72 @@ internal object TvosSettingsCache {
                 ComposeDependencies.settingsDataSource.qrBitmap(OFFICIAL_URL, 1024)
             }.getOrNull()?.let { officialQr = it }
             warming = false
+        }
+    }
+}
+
+/**
+ * 主题透明度滑杆：可聚焦，左右键每次 2% 调节；也支持拖动。
+ */
+@Composable
+private fun TvosAlphaSlider(
+    value: Float,
+    onChange: (Float) -> Unit,
+    firstFocus: FocusRequester,
+) {
+    val p = LocalTvosPalette.current
+    var focused by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val percent = (value * 100f).toInt().coerceIn(0, 100)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("$percent%", style = TvosType.value.copy(fontSize = 26.sp), color = p.label)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(p.sel)
+                .border(
+                    width = if (focused) 2.dp else 1.dp,
+                    color = if (focused) p.focus else p.ring,
+                    shape = RoundedCornerShape(14.dp),
+                )
+                .focusRequester(firstFocus)
+                .onFocusChanged { focused = it.isFocused }
+                .onKeyEvent { event ->
+                    if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                        return@onKeyEvent false
+                    }
+                    when (event.key) {
+                        androidx.compose.ui.input.key.Key.DirectionLeft -> {
+                            onChange(value - 0.02f)
+                            true
+                        }
+                        androidx.compose.ui.input.key.Key.DirectionRight -> {
+                            onChange(value + 0.02f)
+                            true
+                        }
+                        else -> false
+                    }
+                }
+                .focusable()
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(p.track),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(value.coerceIn(0f, 1f))
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(if (focused) p.focus else p.label2),
+                )
+            }
         }
     }
 }

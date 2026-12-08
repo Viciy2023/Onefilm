@@ -73,7 +73,7 @@ fun TvosDialogCard(
     Column(
         modifier = modifier
             .width(width)
-            .background(p.panel.copy(alpha = 0.92f), shape)
+            .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha), shape)
             .border(1.dp, p.ring, shape)
             .padding(horizontal = 32.dp, vertical = 30.dp),
     ) {
@@ -383,7 +383,7 @@ fun TvosUpdateDialog(
         Column(
             Modifier
                 .width(700.dp)
-                .background(p.panel.copy(alpha = 0.92f), shape)
+                .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha), shape)
                 .border(1.dp, p.ring, shape)
                 .padding(horizontal = 32.dp, vertical = 30.dp),
         ) {

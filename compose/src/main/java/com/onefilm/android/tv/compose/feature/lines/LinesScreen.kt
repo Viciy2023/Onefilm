@@ -44,6 +44,7 @@ import com.onefilm.android.tv.compose.bridge.SettingsDataSource
 import com.onefilm.android.tv.compose.design.ThemeController
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
+import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
 import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import kotlinx.coroutines.delay
@@ -59,6 +60,7 @@ fun LinesScreen(
     fun currentLines(): List<ConfigLine> =
         dataSource.depotLines().ifEmpty { dataSource.allConfigLines() }
     var lines by remember { mutableStateOf(currentLines()) }
+    var pendingDeleteLine by remember { mutableStateOf<com.onefilm.android.tv.compose.bridge.ConfigLine?>(null) }
     var loadingKey by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val firstLineFocus = remember { FocusRequester() }
@@ -93,7 +95,7 @@ fun LinesScreen(
                 Modifier
                     .width(1100.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(p.panel.copy(alpha = 0.92f))
+                    .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
                     .padding(horizontal = 36.dp, vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -180,9 +182,7 @@ fun LinesScreen(
                                     },
                                     onDelete = {
                                         if (loadingKey == null) {
-                                            dataSource.deleteConfigLine(line.type, line.url)
-                                            refresh()
-                                            onConfigChanged()
+                                            pendingDeleteLine = line
                                         }
                                     },
                                 )
@@ -200,6 +200,23 @@ fun LinesScreen(
                 }
             }
         }
+    }
+
+    // 删除线路前统一走共享确认弹窗。
+    pendingDeleteLine?.let { line ->
+        com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
+            title = "删除线路",
+            message = "确定删除「${line.name.ifBlank { line.url }}」吗？",
+            confirmLabel = stringResource(R.string.common_delete),
+            confirmStyle = TvosButtonStyle.Danger,
+            onConfirm = {
+                dataSource.deleteConfigLine(line.type, line.url)
+                refresh()
+                onConfigChanged()
+                pendingDeleteLine = null
+            },
+            onDismiss = { pendingDeleteLine = null },
+        )
     }
 }
 

@@ -1,5 +1,9 @@
 package com.onefilm.android.tv.compose.feature.library
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,6 +89,8 @@ fun LibraryScreen(
     var menuCard by remember { mutableStateOf<MediaCard?>(null) }
     val focusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var lastFocusedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    // 卡片按「上」回到标题行的删除动作，而不是跳到顶栏。
+    val actionsFocus = remember { FocusRequester() }
 
     // 从详情返回时恢复上次的卡片焦点。
     LaunchedEffect(entries.size) {
@@ -195,6 +201,7 @@ fun LibraryScreen(
                             enabled = entries.isNotEmpty(),
                             onToggleDelete = { deleteMode = !deleteMode },
                             onClear = { pendingClear = true },
+                            firstFocus = actionsFocus,
                         )
                     }
                     Spacer(Modifier.height(14.dp))
@@ -215,8 +222,9 @@ fun LibraryScreen(
                             deleteMode = deleteMode,
                             focusRequesters = focusRequesters,
                             onFocusedKey = { lastFocusedKey = it },
-                            onOpen = { card -> if (deleteMode) pendingDelete = card else onCardClick(card) },
+                            onOpen = { card -> if (deleteMode) pendingDelete = card else if (menuCard == null) onCardClick(card) },
                             onLongPress = { card -> if (!deleteMode) menuCard = card },
+                            upFocus = actionsFocus,
                         )
                         if (earlier.isNotEmpty()) {
                             Spacer(Modifier.height(24.dp))
@@ -235,8 +243,9 @@ fun LibraryScreen(
                                 deleteMode = deleteMode,
                                 focusRequesters = focusRequesters,
                                 onFocusedKey = { lastFocusedKey = it },
-                                onOpen = { card -> if (deleteMode) pendingDelete = card else onCardClick(card) },
+                                onOpen = { card -> if (deleteMode) pendingDelete = card else if (menuCard == null) onCardClick(card) },
                                 onLongPress = { card -> if (!deleteMode) menuCard = card },
+                            upFocus = actionsFocus,
                             )
                         }
                     } else {
@@ -246,8 +255,9 @@ fun LibraryScreen(
                             deleteMode = deleteMode,
                             focusRequesters = focusRequesters,
                             onFocusedKey = { lastFocusedKey = it },
-                            onOpen = { card -> if (deleteMode) pendingDelete = card else onCardClick(card) },
+                            onOpen = { card -> if (deleteMode) pendingDelete = card else if (menuCard == null) onCardClick(card) },
                             onLongPress = { card -> if (!deleteMode) menuCard = card },
+                            upFocus = actionsFocus,
                         )
                     }
                 }
@@ -323,6 +333,7 @@ private fun LibraryRow(
     onFocusedKey: (String) -> Unit,
     onOpen: (MediaCard) -> Unit,
     onLongPress: (MediaCard) -> Unit,
+    upFocus: FocusRequester? = null,
 ) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -346,7 +357,14 @@ private fun LibraryRow(
                 deleteMode = deleteMode,
                 modifier = Modifier
                     .focusRequester(requester)
-                    .onFocusChanged { if (it.isFocused) onFocusedKey(cardKey) },
+                    .onFocusChanged { if (it.isFocused) onFocusedKey(cardKey) }
+                    .then(
+                        if (upFocus != null) {
+                            Modifier.focusProperties { up = upFocus }
+                        } else {
+                            Modifier
+                        },
+                    ),
                 onOpen = { onOpen(card) },
                 onLongPress = { onLongPress(card) },
             )
@@ -361,6 +379,7 @@ private fun LibraryActions(
     enabled: Boolean,
     onToggleDelete: () -> Unit,
     onClear: () -> Unit,
+    firstFocus: FocusRequester? = null,
 ) {
     TvosActionButton(
         text = if (deleteMode) {
@@ -372,6 +391,7 @@ private fun LibraryActions(
         },
         enabled = enabled,
         onClick = onToggleDelete,
+        modifier = if (firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier,
     )
     if (historyMode) {
         Spacer(Modifier.width(10.dp))
@@ -401,16 +421,30 @@ private fun LibraryCard(
     val favoritesHorizontal = !historyMode && com.onefilm.android.tv.compose.design.PosterStyleController.horizontal
     val cardWidth = if (historyMode || favoritesHorizontal) 420.dp else 260.dp
     val cardHeight = if (historyMode || favoritesHorizontal) 236.dp else 390.dp
+    val scale by animateFloatAsState(
+        targetValue = if (focused) 1.1f else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.82f,
+            stiffness = 320f,
+            visibilityThreshold = 0.0005f,
+        ),
+        label = "library-focus",
+    )
     Box(
         modifier
             .width(cardWidth)
             .height(cardHeight)
+            .zIndex(if (focused) 1f else 0f)
             .graphicsLayer {
-                scaleX = if (focused) 1.03f else 1f
-                scaleY = if (focused) 1.03f else 1f
+                scaleX = scale
+                scaleY = scale
+                this.shape = shape
+                clip = true
+                ambientShadowColor = Color.Black
+                spotShadowColor = Color.Black
+                shadowElevation = if (focused) 18.dp.toPx() else 0f
             }
-            .clip(shape)
-            .background(p.card.copy(alpha = 0.78f))
+            .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
             .border(if (focused) 3.dp else 0.dp, Color.White, shape)
             .combinedClickable(
                 interactionSource = interaction,
@@ -513,6 +547,12 @@ private fun LibraryCardMenu(
         1 -> true
         else -> isSystemInDarkTheme()
     }
+    // 长按弹出后焦点直接落在「播放」，避免还要先按方向键。
+    val playFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(80)
+        runCatching { playFocus.requestFocus() }
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -534,7 +574,7 @@ private fun LibraryCardMenu(
                     Modifier
                         .width(640.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(p.panel.copy(alpha = 0.78f))
+                        .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
                         .border(1.dp, p.ring, RoundedCornerShape(20.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -552,7 +592,7 @@ private fun LibraryCardMenu(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
                     )
-                    MenuRow(stringResource(R.string.common_play), false, onOpen)
+                    MenuRow(stringResource(R.string.common_play), false, onOpen, modifier = Modifier.focusRequester(playFocus))
                     MenuRow(
                         text = if (historyMode) stringResource(R.string.library_continue_remove) else stringResource(R.string.library_watchlist_remove),
                         danger = true,
@@ -565,10 +605,15 @@ private fun LibraryCardMenu(
 }
 
 @Composable
-private fun MenuRow(text: String, danger: Boolean, onClick: () -> Unit) {
+private fun MenuRow(
+    text: String,
+    danger: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val p = LocalTvosPalette.current
     TvosFocusable(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
         baseColor = Color.Transparent,
         baseForeground = if (danger) p.red else p.label,

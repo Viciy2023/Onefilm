@@ -89,7 +89,7 @@ fun TvDrawer(
             // 投影在裁剪外，让面板与内容分层，不再像一块实心板贴在画面上。
             .shadow(elevation = 20.dp, shape = shape, clip = false)
             .clip(shape)
-            .background(p.panel.copy(alpha = 0.92f))
+            .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
             .border(1.dp, p.ring, shape)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),

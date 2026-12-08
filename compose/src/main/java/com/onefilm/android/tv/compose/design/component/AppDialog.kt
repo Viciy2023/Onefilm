@@ -90,7 +90,7 @@ fun AppDialog(
                                 .widthIn(max = if (touch) 440.dp else 760.dp)
                                 .fillMaxWidth(if (touch) 0.92f else 0.62f)
                                 .heightIn(max = maxCardHeight)
-                                .background(p.panel.copy(alpha = 0.92f), shape)
+                                .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha), shape)
                                 .border(1.dp, p.ring, shape)
                                 .padding(horizontal = 32.dp, vertical = 30.dp),
                         ) {

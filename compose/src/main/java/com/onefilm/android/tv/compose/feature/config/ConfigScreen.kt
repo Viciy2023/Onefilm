@@ -74,6 +74,7 @@ fun ConfigScreen(
     var loadingLineKey by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var lines by remember { mutableStateOf(dataSource.allConfigLines()) }
+    var pendingDeleteLine by remember { mutableStateOf<com.onefilm.android.tv.compose.bridge.ConfigLine?>(null) }
     val firstLineFocus = remember { FocusRequester() }
     val resContext = LocalContext.current
     val pushUrl = remember { dataSource.configPushUrl() }
@@ -122,7 +123,7 @@ fun ConfigScreen(
                 Modifier
                     .width(1320.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(p.panel.copy(alpha = 0.92f))
+                    .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
                     .padding(horizontal = 32.dp, vertical = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -255,9 +256,7 @@ fun ConfigScreen(
                                         },
                                         onDelete = {
                                             if (loadingLineKey == null && !loading) {
-                                                dataSource.deleteConfigLine(line.type, line.url)
-                                                refreshLines()
-                                                onConfigChanged()
+                                                pendingDeleteLine = line
                                             }
                                         },
                                     )
@@ -330,6 +329,23 @@ fun ConfigScreen(
                 }
             }
         }
+    }
+
+    // 删除线路前统一走共享确认弹窗。
+    pendingDeleteLine?.let { line ->
+        com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
+            title = "删除线路",
+            message = "确定删除「${line.name.ifBlank { line.url }}」吗？",
+            confirmLabel = stringResource(R.string.common_delete),
+            confirmStyle = TvosButtonStyle.Danger,
+            onConfirm = {
+                dataSource.deleteConfigLine(line.type, line.url)
+                refreshLines()
+                onConfigChanged()
+                pendingDeleteLine = null
+            },
+            onDismiss = { pendingDeleteLine = null },
+        )
     }
 }
 

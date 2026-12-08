@@ -244,7 +244,7 @@ private fun FilterBottomSheet(
         Column(
             modifier
                 .clip(shape)
-                .background(p.panel.copy(alpha = 0.92f))
+                .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
                 .border(1.dp, p.ring, shape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

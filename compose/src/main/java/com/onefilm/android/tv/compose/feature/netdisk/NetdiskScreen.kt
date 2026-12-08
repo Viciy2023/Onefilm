@@ -450,7 +450,7 @@ private fun SpaceList(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(p.card.copy(alpha = 0.78f)),
+                .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha)),
         ) {
             if (drives.isEmpty()) {
                 EmptySpaceRow()
@@ -750,7 +750,7 @@ private fun DriveMenu(
             Modifier
                 .width(MenuWidth)
                 .clip(RoundedCornerShape(18.dp))
-                .background(p.card.copy(alpha = 0.78f))
+                .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
                 .border(1.dp, p.sep, RoundedCornerShape(18.dp))
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -896,7 +896,7 @@ private fun FileList(
             Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(16.dp))
-                .background(p.card.copy(alpha = 0.78f)),
+                .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha)),
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -1212,7 +1212,7 @@ private fun DriveForm(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(p.card.copy(alpha = 0.78f)),
+                .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha)),
         ) {
             InlineFieldRow(
                 label = stringResource(R.string.netdisk_space_name),
