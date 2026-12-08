@@ -29,11 +29,7 @@ android {
             java.exclude 'com/onefilm/android/tv/compose/design/component/TvFocusScrolling.kt'
             kotlin.exclude 'com/onefilm/android/tv/compose/design/component/TvFocusScrolling.kt'
             // Compose 1.6.8 下输入框会吞掉 DPAD，LITE 用带「焦点逃逸」的副本替代
-            java.exclude 'com/onefilm/android/tv/compose/feature/config/ConfigScreen.kt'
-            kotlin.exclude 'com/onefilm/android/tv/compose/feature/config/ConfigScreen.kt'
             // LITE 去掉设置面板的 45% 黑遮罩（小屏上显示成半屏灰块），用去遮罩版宿主
-            java.exclude 'com/onefilm/android/tv/compose/host/ComposeMainActivity.kt'
-            kotlin.exclude 'com/onefilm/android/tv/compose/host/ComposeMainActivity.kt'
             // 品牌行加版本后缀：ONEFILM -> ONEFILM_lite
             java.exclude 'com/onefilm/android/tv/compose/navigation/TvHeader.kt'
             kotlin.exclude 'com/onefilm/android/tv/compose/navigation/TvHeader.kt'
