@@ -1179,7 +1179,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .then(
-                                    if (inlineSearchSites) {
+                                    if (inlineSearchSites || categoryIndex == 0) {
                                         Modifier
                                     } else {
                                         Modifier.verticalScroll(rememberScrollState())
@@ -1195,6 +1195,16 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                     Icon(category.icon, null, tint = p.icoFg, modifier = Modifier.size(28.dp))
                                 }
                                 Text(tvosText(current.label), style = TvosType.page.copy(fontSize = 26.sp), color = p.label)
+                                // 网络接口页：把「已保存的线路」当作标题后的说明行（比标题小）。
+                                if (categoryIndex == 0) {
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        text = "已保存的线路",
+                                        style = TvosType.hint.copy(fontSize = 20.sp),
+                                        color = p.label2,
+                                        maxLines = 1,
+                                    )
+                                }
                                 // 站点数量与标题同一行右对齐（用户 2026-12-07 指定）。
                                 if (inlineSearchSites) {
                                     Spacer(Modifier.weight(1f))
@@ -2074,6 +2084,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 dummyFocus
                                             },
                                             readOnlyFields = ComposeDependencies.tvosAddressReadOnly,
+                                            modifier = Modifier.weight(1f),
                                         )
                                     } else {
                                         Text(tvosText(current.value), style = TvosType.value, color = p.label2)

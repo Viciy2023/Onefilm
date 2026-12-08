@@ -104,6 +104,7 @@ fun TvosAddressEditor(
     firstDepotFocus: FocusRequester,
     /** 调试：字段不可聚焦，焦点顺序变成 返回 → 保存 → 取消（手机输入法会抢方向键）。 */
     readOnlyFields: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
     // 外层右栏已经是滚动容器，这里不再套第二层 verticalScroll。
@@ -126,13 +127,11 @@ fun TvosAddressEditor(
         }
 
         if (savedLines.isNotEmpty()) {
-            TvosSectionTitle("已保存的线路")
-            // 固定高度的选择框：最多显示 5 条，超出只在框内上下滚动（遥控器上下移动自动滚），
-            // 避免线路越加越多把整个设置面板撑高。
+            // 自适应高度：占满标题与地址区之外剩余的一屏空间，超出只在框内滚动。
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 500.dp)
+                    .weight(1f)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {

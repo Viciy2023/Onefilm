@@ -387,7 +387,13 @@ fun TvosWallpaperCards(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(cardBrush),
+                                .background(cardBrush)
+                                // 焦点必须可见：底板色被卡片自己的背景盖住，改用描边表示选中。
+                                .border(
+                                    width = if (focused) 3.dp else 0.dp,
+                                    color = if (focused) p.focus else Color.Transparent,
+                                    shape = RoundedCornerShape(12.dp),
+                                ),
                         ) {
                             Text(
                                 text = option.label,
