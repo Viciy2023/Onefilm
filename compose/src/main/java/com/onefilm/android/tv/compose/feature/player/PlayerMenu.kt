@@ -108,9 +108,12 @@ fun buildPlayerMenu(
     if (!isLive) {
         add(PlayerMenuEntry(s(R.string.player_select_episode), session.queue.size > 1) { actions.onOpenEpisodes() })
     }
+    // 画面比例：直播也必须保留（16:9 / 4:3 / 填充 / 裁剪），手机直播靠它消除黑边
+    add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel)) { session.cycleResizeMode() })
     if (!isLive) {
-        add(PlayerMenuEntry(s(R.string.player_chapter), actions.onOpenChapters != null) { actions.onOpenChapters?.invoke() })
-        add(PlayerMenuEntry(s(R.string.player_edition), actions.onOpenEditions != null) { actions.onOpenEditions?.invoke() })
+        // 用户 2026-12-08 指定：把「画面」「轨道」从更多面板换到底栏，
+        // 「章节」「版次」移入更多面板。
+        add(PlayerMenuEntry(s(R.string.player_track_panel), actions.onOpenTracks != null) { actions.onOpenTracks?.invoke() })
         add(PlayerMenuEntry(s(R.string.player_description), actions.onOpenDescription != null) { actions.onOpenDescription?.invoke() })
     }
     add(
@@ -140,13 +143,10 @@ fun buildPlayerMenu(
                 if (session.repeatMode == Player.REPEAT_MODE_ONE) s(R.string.player_loop_on) else s(R.string.player_loop_off),
             ) { session.toggleRepeat() },
         )
-    }
-    if (!isLive) {
-        add(PlayerMenuEntry(s(R.string.player_track_panel), actions.onOpenTracks != null) { actions.onOpenTracks?.invoke() })
+        add(PlayerMenuEntry(s(R.string.player_edition), actions.onOpenEditions != null) { actions.onOpenEditions?.invoke() })
+        add(PlayerMenuEntry(s(R.string.player_chapter), actions.onOpenChapters != null) { actions.onOpenChapters?.invoke() })
         add(PlayerMenuEntry(s(R.string.player_pip)) { actions.onPip() })
     }
-    // 画面比例：直播也必须保留（16:9 / 4:3 / 填充 / 裁剪），手机直播靠它消除黑边
-    add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel)) { session.cycleResizeMode() })
     if (!isLive) {
         add(PlayerMenuEntry(s(R.string.player_subtitle_search), actions.onSearchSubtitle != null) { actions.onSearchSubtitle?.invoke() })
         add(PlayerMenuEntry(s(R.string.player_subtitle_import), actions.onImportSubtitle != null) { actions.onImportSubtitle?.invoke() })

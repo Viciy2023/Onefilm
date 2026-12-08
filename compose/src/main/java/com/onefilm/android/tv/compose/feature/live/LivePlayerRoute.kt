@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.rememberCoroutineScope
@@ -368,12 +370,18 @@ fun LivePlayerRoute(
             )
         }
         if (linePanelVisible) {
-            PanelScrim(onDismiss = { linePanelVisible = false }) {
+            // 直播播放器不在 1920 画布里：这里用原生 dp，避免面板被画布值撑满整屏。
+            PanelScrim(
+                onDismiss = { linePanelVisible = false },
+                maxWidth = 610.dp,
+                corner = 14.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+            ) {
                 val lineListState = rememberLazyListState()
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
                     state = lineListState,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     itemsIndexed(lines) { index, line ->
                         LiveLineRow(
@@ -450,7 +458,10 @@ private fun HintOsd(label: String, value: String) {
     }
 }
 
-/** 与「线路导航」LineRow 同一套视觉：26dp 高、8dp 圆角、主题色描边。 */
+/**
+ * 直播线路行：与「请选择首页数据源」站点卡片同一套视觉——
+ * 有底色、无描边、圆角 10dp；当前线路用略深的底色 + 「当前」标签，聚焦时整行反色。
+ */
 @Composable
 private fun LiveLineRow(
     line: LiveLineItem,
@@ -461,24 +472,21 @@ private fun LiveLineRow(
     var focused by remember { mutableStateOf(false) }
     val bringIntoView = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(10.dp)
+    val scheme = MaterialTheme.colorScheme
     val background = when {
-        current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-        focused -> MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        focused -> scheme.primary
+        current -> scheme.surfaceVariant.copy(alpha = 0.95f)
+        else -> scheme.surfaceVariant.copy(alpha = 0.55f)
     }
-    val borderColor = when {
-        focused -> MaterialTheme.colorScheme.primary
-        current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.outline
-    }
+    val contentColor = if (focused) scheme.onPrimary else scheme.onSurface
+    val metaColor = if (focused) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant
     Row(
         Modifier
             .fillMaxWidth()
-            .height(26.dp)
+            .height(30.dp)
             .clip(shape)
             .background(background)
-            .border(width = if (focused) 2.dp else 1.dp, color = borderColor, shape = shape)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .bringIntoViewRequester(bringIntoView)
             .onFocusChanged {
@@ -486,34 +494,44 @@ private fun LiveLineRow(
                 if (it.isFocused) scope.launch { bringIntoView.bringIntoView() }
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "第${line.number}条线路",
             fontSize = 13.sp,
             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
         )
+        if (current) {
+            Text(
+                text = stringResource(R.string.home_pick_site_current),
+                fontSize = 10.sp,
+                color = metaColor,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        Spacer(Modifier.weight(1f))
         Text(
             text = if (line.replay) "支持回放" else "不支持回放",
             fontSize = 11.sp,
-            color = if (line.replay) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (focused) metaColor
+            else if (line.replay) scheme.primary
+            else scheme.onSurfaceVariant,
         )
         Text(
             text = if (line.ipv6) "IPV6" else "IPV4",
             fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = metaColor,
             modifier = Modifier.padding(start = 8.dp),
         )
         Text(
             text = line.delayMs?.let { "${it}ms" } ?: "—",
             fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = metaColor,
             modifier = Modifier.padding(start = 8.dp).width(50.dp),
         )
     }

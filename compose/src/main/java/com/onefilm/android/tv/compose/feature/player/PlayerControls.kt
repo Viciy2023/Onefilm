@@ -641,6 +641,13 @@ fun PlayerControls(
         onDispose { session.saveHistory() }
     }
 
+    // 播放器 UI 也并入 1920 画布：与首页/分类/设置共用一套单位（用户 2026-12-08 指定）。
+    val playerDark = when (com.onefilm.android.tv.compose.design.ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
+    com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = playerDark, fitHeight = true) {
     Box(
         modifier
             .fillMaxSize()
@@ -705,11 +712,11 @@ fun PlayerControls(
             )
             if (!inline) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 4.dp),
+                    Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 34.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onBack != null) {
-                        IconAction(PlayerGlyph.Back, 42.dp) { onBack() }
+                        IconAction(PlayerGlyph.Back, 52.dp) { onBack() }
                         Spacer(Modifier.width(2.dp))
                     }
                     Text(
@@ -722,7 +729,7 @@ fun PlayerControls(
                             }
                         },
                         color = Ink,
-                        fontSize = 16.sp,
+                        fontSize = 34.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -731,7 +738,7 @@ fun PlayerControls(
                     // 右上角时钟：与旧播放器一致，仅在控制栏可见时刷新
                     PlayerClock()
                     Spacer(Modifier.width(8.dp))
-                    IconAction(PlayerGlyph.More, 42.dp) {
+                    IconAction(PlayerGlyph.More, 52.dp) {
                         overflowEntries = menuEntries
                         moreParent = false
                         showMore = true
@@ -741,17 +748,17 @@ fun PlayerControls(
 
             Row(
                 Modifier.align(Alignment.Center),
-                horizontalArrangement = Arrangement.spacedBy(if (inline) 18.dp else 34.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (inline) 40.dp else 110.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!inline) {
-                    IconAction(PlayerGlyph.Previous, 46.dp, enabled = onPrevious != null) {
+                    IconAction(PlayerGlyph.Previous, 84.dp, enabled = onPrevious != null) {
                         onPrevious?.invoke()
                     }
                 }
                 Box(
                     Modifier
-                        .size(if (inline) 46.dp else 64.dp)
+                        .size(if (inline) 92.dp else 132.dp)
                         // 全屏下键固定落到菜单行，避免跑到底部右侧的全屏按钮。
                         .then(
                             if (inline) Modifier
@@ -777,7 +784,7 @@ fun PlayerControls(
                     )
                 }
                 if (!inline) {
-                    IconAction(PlayerGlyph.Next, 46.dp, enabled = onNext != null) {
+                    IconAction(PlayerGlyph.Next, 84.dp, enabled = onNext != null) {
                         onNext?.invoke()
                     }
                 }
@@ -788,7 +795,7 @@ fun PlayerControls(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     // 菜单行与屏幕底部 5dp；左右保持 14dp
-                    .padding(start = 14.dp, end = 14.dp, top = 0.dp, bottom = 0.dp),
+                    .padding(start = 48.dp, end = 48.dp, top = 0.dp, bottom = 12.dp),
             ) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -797,21 +804,24 @@ fun PlayerControls(
                     Text(
                         text = formatTime(position),
                         color = InkDim,
-                        fontSize = 11.sp,
+                        fontSize = 24.sp,
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
                         text = formatTime(session.durationMs),
                         color = InkFaint,
-                        fontSize = 11.sp,
+                        fontSize = 24.sp,
                     )
                 }
+                androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
                 SeekBar(
                     position = position,
                     duration = session.durationMs,
                     onPreview = { position = it },
                     onCommit = { session.seekTo(it) },
                 )
+                // 进度条与控制行之间留出间距，避免贴在一起（按设计稿）。
+                androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
                 MenuRow(
                     entries = menuEntries,
                     inline = inline,
@@ -831,6 +841,7 @@ fun PlayerControls(
 
         if (showAiPanel) {
             PanelScrim(onDismiss = { showAiPanel = false }) {
+                PlayerPanelTitle("AI 字幕")
                 var aiVersion by remember { mutableStateOf(0) }
                 // 读取版本号：任一项改动后重组，重建面板条目
                 LaunchedEffect(aiVersion) { }
@@ -858,11 +869,12 @@ fun PlayerControls(
         }
         if (showEpisodes) {
             PanelScrim(onDismiss = { showEpisodes = false }) {
+                PlayerPanelTitle("选集", session.title.ifBlank { "" })
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
                 ) {
                     itemsIndexed(session.queue) { index, episode ->
                         val selected = index == session.currentIndex
@@ -883,11 +895,12 @@ fun PlayerControls(
 
         if (showParse) {
             PanelScrim(onDismiss = { showParse = false }) {
+                PlayerPanelTitle("解析", "选择解析源")
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
                 ) {
                     item {
                         FlatTile(
@@ -908,11 +921,12 @@ fun PlayerControls(
 
         if (showQuality) {
             PanelScrim(onDismiss = { showQuality = false }) {
+                PlayerPanelTitle("清晰度")
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
                 ) {
                     itemsIndexed(session.qualityOptions) { index, option ->
                         FlatTile(
@@ -931,11 +945,12 @@ fun PlayerControls(
 
         if (showTracks) {
             PanelScrim(onDismiss = { showTracks = false }) {
+                PlayerPanelTitle("轨道")
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
                 ) {
                     itemsIndexed(trackList) { index, track ->
                         FlatTile(
@@ -958,6 +973,7 @@ fun PlayerControls(
                 showDanmakuPanel = false
                 danmakuPage = -1
             }) {
+                PlayerPanelTitle("弹幕设置")
                 val snapshot = danmakuSnapshot
                 when {
                     snapshot == null -> Text(
@@ -993,11 +1009,12 @@ fun PlayerControls(
 
         if (showSpeed) {
             PanelScrim(onDismiss = { showSpeed = false }) {
+                PlayerPanelTitle("播放速度", "当前 ${session.speedText(session.speed)}")
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
                 ) {
                     itemsIndexed(session.speedPresets) { index, value ->
                         FlatTile(
@@ -1029,9 +1046,9 @@ fun PlayerControls(
 
                     else -> LazyVerticalGrid(
                         columns = GridCells.Fixed(5),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
                     ) {
                         itemsIndexed(subtitleList) { index, item ->
                             FlatTile(
@@ -1065,11 +1082,12 @@ fun PlayerControls(
 
         if (showChapters) {
             PanelScrim(onDismiss = { showChapters = false }) {
+                PlayerPanelTitle("章节")
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
                 ) {
                     itemsIndexed(session.chapters) { index, chapter ->
                         FlatTile(
@@ -1090,11 +1108,12 @@ fun PlayerControls(
 
         if (showEditions) {
             PanelScrim(onDismiss = { showEditions = false }) {
+                PlayerPanelTitle("版次")
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
                 ) {
                     itemsIndexed(session.editions) { index, edition ->
                         FlatTile(
@@ -1115,12 +1134,13 @@ fun PlayerControls(
 
         if (showDescription) {
             PanelScrim(onDismiss = { showDescription = false }) {
+                PlayerPanelTitle("简介")
                 val scrollState = rememberScrollState()
                 Text(
                     text = session.description,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp,
+                    color = PlayerInk,
+                    fontSize = 12.5.sp,
+                    lineHeight = 21.sp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 320.dp)
@@ -1224,6 +1244,7 @@ fun PlayerControls(
                 )
             }
         }
+    }
     }
 }
 
