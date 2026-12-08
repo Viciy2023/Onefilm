@@ -1,7 +1,9 @@
 <resources>
     <!-- Home empty state -->
-    <string name="home_welcome_title">欢迎使用壹影</string>
-    <string name="home_welcome_body">请在左侧边栏的「配置」中完成接口配置，\n祝您观影愉快！</string>
+    <string name="home_welcome_title">欢迎使用壹家影院</string>
+    <string name="home_welcome_eyebrow">首次使用</string>
+    <string name="home_welcome_body">添加一个点播接口后即可开始观影</string>
+    <string name="home_welcome_footer">配置完成后回到首页即可完成加载</string>
     <string name="home_action_config">前往配置</string>
     <string name="home_action_retry">重试</string>
 
@@ -322,7 +324,7 @@
     <string name="home_load_failed">加载失败，请重试</string>
     <string name="home_loading">正在加载…</string>
     <string name="search_load_failed">搜索失败，请重试</string>
-    <string name="config_tip">壹影提示：第1次使用点配置点储存权限再点确定，或者手机浏览器直接访问 %1$s</string>
+    <string name="config_tip">壹家影院提示：第1次使用点配置点储存权限再点确定，或者手机浏览器直接访问 %1$s</string>
     <string name="config_push_off">（推送服务未启动）</string>
     <string name="config_qr_desc">配置二维码</string>
     <string name="config_qr_failed">二维码生成失败</string>
@@ -358,11 +360,11 @@
     <string name="source_load_failed">来源加载失败</string>
     <string name="source_no_other">没有找到其他站点来源</string>
     <string name="source_unknown_site">未知站点</string>
-    <string name="app_exit_title">退出壹影</string>
+    <string name="app_exit_title">退出壹家影院</string>
     <string name="app_exit_message">退出后将停止当前播放，确定要关闭应用吗？</string>
     <string name="app_exit_confirm">退出</string>
     <string name="app_permission_title">存储权限</string>
-    <string name="app_permission_message">壹影需要“所有文件访问”权限来做缓存、下载更新包和导入本地配置。你可以先跳过，部分功能会受限，之后可在系统设置里重新授权。</string>
+    <string name="app_permission_message">壹家影院需要“所有文件访问”权限来做缓存、下载更新包和导入本地配置。你可以先跳过，部分功能会受限，之后可在系统设置里重新授权。</string>
     <string name="app_permission_later">暂不</string>
     <string name="app_permission_grant">去授权</string>
     <string name="app_update_title">发现新版本 · %1$s</string>

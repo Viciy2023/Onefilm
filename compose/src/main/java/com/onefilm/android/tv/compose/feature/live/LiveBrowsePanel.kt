@@ -118,6 +118,7 @@ fun LiveBrowsePanel(
     // 不放 fitHeight：面板是侧栏，手机超宽屏按宽度对齐后仍占 79% 宽、字号不变小；电视上两者等价。
     TvosTheme(darkTheme = dark) {
         val p = LocalTvosPalette.current
+    val dark = LocalTvosIsDark.current
         // 右侧上下圆角，左侧贴边。
         val panelShape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp)
         var hintVisible by remember { mutableStateOf(true) }
@@ -187,6 +188,7 @@ fun LiveBrowsePanel(
 @Composable
 private fun KeyHint(key: String, label: String) {
     val p = LocalTvosPalette.current
+    val dark = LocalTvosIsDark.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = key,
@@ -212,6 +214,7 @@ private fun GroupColumn(
     onUserAction: () -> Unit,
 ) {
     val p = LocalTvosPalette.current
+    val dark = LocalTvosIsDark.current
     val state = rememberLazyListState()
     LaunchedEffect(state) {
         snapshotFlow { state.isScrollInProgress }.collect { if (it) onUserAction() }
@@ -253,6 +256,7 @@ private fun ChannelColumn(
     onUserAction: () -> Unit,
 ) {
     val p = LocalTvosPalette.current
+    val dark = LocalTvosIsDark.current
     val state = rememberLazyListState()
     val initialFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -312,6 +316,7 @@ private fun EpgColumn(
     onUserAction: () -> Unit,
 ) {
     val p = LocalTvosPalette.current
+    val dark = LocalTvosIsDark.current
     if (!epgVisible) {
         // 收起态：窄条提示，点一下展开（不出现竖排逐字排版）。
         Box(
@@ -386,6 +391,7 @@ private fun EpgColumn(
 @Composable
 private fun ColumnHeader(title: String, extra: String) {
     val p = LocalTvosPalette.current
+    val dark = LocalTvosIsDark.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -420,8 +426,13 @@ private fun GroupItem(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
+    val dark = LocalTvosIsDark.current
     var focused by remember { mutableStateOf(false) }
-    val fg = if (focused) p.focusFg else p.label
+    // 暗色主题下不要用纯白反色：很多频道 LOGO 是白色，翻白后完全看不见。
+    // 改用深灰底 + 亮描边，白 LOGO 依然清晰，焦点也仍然一眼可辨。
+    val focusBg = if (dark) Color(0xFF3A3A3C) else p.focus
+    val focusFg = if (dark) Color(0xFFFFFFFF) else p.focusFg
+    val fg = if (focused) focusFg else p.label
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -429,14 +440,14 @@ private fun GroupItem(
             .clip(RoundedCornerShape(14.dp))
             .background(
                 when {
-                    focused -> p.focus
+                    focused -> focusBg
                     selected -> p.sel
                     else -> Color.Transparent
                 },
             )
             .then(
                 if (focused) {
-                    Modifier.border(2.dp, p.focusFg.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+                    Modifier.border(2.dp, focusFg.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                 } else {
                     Modifier
                 },
@@ -481,8 +492,13 @@ private fun ChannelItem(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
+    val dark = LocalTvosIsDark.current
     var focused by remember { mutableStateOf(false) }
-    val fg = if (focused) p.focusFg else p.label
+    // 暗色主题下不要用纯白反色：很多频道 LOGO 是白色，翻白后完全看不见。
+    // 改用深灰底 + 亮描边，白 LOGO 依然清晰，焦点也仍然一眼可辨。
+    val focusBg = if (dark) Color(0xFF3A3A3C) else p.focus
+    val focusFg = if (dark) Color(0xFFFFFFFF) else p.focusFg
+    val fg = if (focused) focusFg else p.label
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -490,14 +506,14 @@ private fun ChannelItem(
             .clip(RoundedCornerShape(16.dp))
             .background(
                 when {
-                    focused -> p.focus
+                    focused -> focusBg
                     selected -> p.sel
                     else -> Color.Transparent
                 },
             )
             .then(
                 if (focused) {
-                    Modifier.border(2.dp, p.focusFg.copy(alpha = 0.40f), RoundedCornerShape(16.dp))
+                    Modifier.border(2.dp, focusFg.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                 } else {
                     Modifier
                 },
@@ -585,13 +601,13 @@ private fun ChannelItem(
             Spacer(Modifier.width(14.dp))
             Text(
                 text = "正在播",
-                color = if (focused) p.focus else p.panel,
+                color = if (focused) focusBg else p.panel,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (focused) p.focusFg.copy(alpha = 0.18f) else p.label)
+                    .background(if (focused) focusFg else p.label)
                     .padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
@@ -613,7 +629,11 @@ private fun EpgItem(
     val duration = item.endMs - item.startMs
     val fraction = if (duration > 0L) ((now - item.startMs).toFloat() / duration).coerceIn(0f, 1f) else 0f
     val past = item.endMs in 1..now
-    val fg = if (focused) p.focusFg else p.label
+    // 暗色主题下不要用纯白反色：很多频道 LOGO 是白色，翻白后完全看不见。
+    // 改用深灰底 + 亮描边，白 LOGO 依然清晰，焦点也仍然一眼可辨。
+    val focusBg = if (dark) Color(0xFF3A3A3C) else p.focus
+    val focusFg = if (dark) Color(0xFFFFFFFF) else p.focusFg
+    val fg = if (focused) focusFg else p.label
     val statusGreen = if (dark) Color(0xFF30D158) else Color(0xFF1E9E4A)
     Row(
         modifier = Modifier
@@ -622,14 +642,14 @@ private fun EpgItem(
             .clip(RoundedCornerShape(14.dp))
             .background(
                 when {
-                    focused -> p.focus
+                    focused -> focusBg
                     current -> p.sel
                     else -> Color.Transparent
                 },
             )
             .then(
                 if (focused) {
-                    Modifier.border(2.dp, p.focusFg.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+                    Modifier.border(2.dp, focusFg.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                 } else {
                     Modifier
                 },
@@ -670,14 +690,14 @@ private fun EpgItem(
                 if (current) {
                     Text(
                         text = "正在播",
-                        color = if (focused) p.focus else p.panel,
+                        color = if (focused) focusBg else p.panel,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         modifier = Modifier
                             .padding(start = 10.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (focused) p.focusFg.copy(alpha = 0.18f) else p.label)
+                            .background(if (focused) focusFg else p.label)
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                 }
@@ -689,13 +709,13 @@ private fun EpgItem(
                         .padding(top = 6.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background((if (focused) p.focusFg else p.label).copy(alpha = 0.2f)),
+                        .background((if (focused) focusFg else p.label).copy(alpha = 0.2f)),
                 ) {
                     Box(
                         Modifier
                             .fillMaxWidth(fraction)
                             .fillMaxHeight()
-                            .background(if (focused) p.focusFg else p.label),
+                            .background(if (focused) focusFg else p.label),
                     )
                 }
             }

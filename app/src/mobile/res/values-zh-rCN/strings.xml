@@ -31,7 +31,7 @@
     <!-- Device -->
     <string name="device_select">选择装置</string>
     <string name="device_offline">装置已离线</string>
-    <string name="device_scan">请扫描壹影 QRCode 进行绑定</string>
+    <string name="device_scan">请扫描壹家影院 QRCode 进行绑定</string>
 
     <!-- Control -->
     <string name="control_speed">倍速</string>
@@ -62,7 +62,7 @@
     </string-array>
 
     <!-- Mobile App -->
-    <string name="mobile_app_brand">壹影</string>
+    <string name="mobile_app_brand">壹家影院</string>
     <string name="mobile_tab_home">首页</string>
     <string name="mobile_tab_continue">继续观看</string>
     <string name="mobile_tab_library">收藏</string>

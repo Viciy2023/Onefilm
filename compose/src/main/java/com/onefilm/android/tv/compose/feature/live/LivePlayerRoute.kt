@@ -206,6 +206,9 @@ fun LivePlayerRoute(
 
     // 直播播放器整体并入 1920 画布：加载页、亮度/音量 OSD、锁屏/旋转按钮、
     // 线路弹窗与底栏/中央按钮统一由 TvosTheme 管理（内层 PlayerControls 的画布会提前返回）。
+    // 启动页要跟 App 启动页（EntryActivity，原生 dp/sp）逐像素一致，
+    // 所以先把系统密度存一份，画布内的 LiveSplash 用这份密度渲染。
+    val systemDensity = androidx.compose.ui.platform.LocalDensity.current
     val liveDark = when (com.onefilm.android.tv.compose.design.ThemeController.mode) {
         0 -> false
         1 -> true
@@ -361,11 +364,15 @@ fun LivePlayerRoute(
         }
         // 启动页在错误提示下面：换源失败时错误文案仍可见
         if (splashAlpha > 0.01f) {
-            LiveSplash(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = splashAlpha },
-            )
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides systemDensity,
+            ) {
+                LiveSplash(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = splashAlpha },
+                )
+            }
         }
         if (!replayTitle.isNullOrBlank()) {
             Text(

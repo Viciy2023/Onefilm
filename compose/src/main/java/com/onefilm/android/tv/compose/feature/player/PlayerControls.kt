@@ -671,12 +671,7 @@ fun PlayerControls(
     ) {
         if (session.isBuffering && session.error == null) {
             Column(
-                Modifier
-                    .align(Alignment.Center)
-                    // 深色底衬：白字与 LOGO 落在亮画面上也看得清。
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color.Black.copy(alpha = 0.34f))
-                    .padding(horizontal = 56.dp, vertical = 40.dp),
+                Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 AppLogoLoading(size = 220.dp)
@@ -1358,7 +1353,7 @@ private fun TrafficText() {
         }
     }
     if (text.isNotBlank()) {
-        Text(text = text, color = InkFaint, fontSize = 11.sp, maxLines = 1)
+        Text(text = text, color = InkDim, fontSize = 22.sp, maxLines = 1)
     }
 }
 

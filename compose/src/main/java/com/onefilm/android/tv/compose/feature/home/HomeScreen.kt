@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -170,56 +172,70 @@ private fun TvEmptyState(
     onRetry: () -> Unit,
     firstActionFocus: FocusRequester? = null,
 ) {
-    Box(Modifier.fillMaxSize()) {
+    val scheme = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val centerY = maxHeight / 2
+        // 字标：正好压在屏幕中心（上下左右居中），用 App 启动页字母跳完的定格图。
         Image(
-            painter = painterResource(R.drawable.app_logo),
+            painter = painterResource(R.drawable.mark_onefilm),
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .align(Alignment.Center)
-                .fillMaxSize()
-                .alpha(0.12f),
+                // 略高于屏幕正中：给下方文案腾出空间（用户 2026-12-08 指定）。
+                .offset(y = (-40).dp)
+                .height(130.dp),
         )
+        // 文案：从「屏幕中心 + 字标半高 65 + 44」开始往下排。
+        // 用 maxHeight 算中心，20:9 手机（画布只有 864dp 高）也不会溢出或与字标重叠。
         Column(
             modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 96.dp),
+                .align(Alignment.TopCenter)
+                .padding(top = centerY + 69.dp, start = 96.dp, end = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "ONEFILM",
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 28.sp, letterSpacing = 12.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                text = stringResource(R.string.home_welcome_eyebrow),
+                fontSize = 22.sp,
+                letterSpacing = 2.sp,
+                color = scheme.onSurface.copy(alpha = 0.55f),
             )
-            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = stringResource(R.string.home_welcome_title),
-                fontSize = 80.sp,
-                lineHeight = 104.sp,
+                fontSize = 56.sp,
+                lineHeight = 64.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = scheme.onSurface,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.home_welcome_body),
-                fontSize = 40.sp,
-                lineHeight = 68.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 26.sp,
+                lineHeight = 40.sp,
+                color = scheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(72.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+            Spacer(Modifier.height(30.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 EmptyTagAction(
                     label = stringResource(R.string.home_action_config),
                     onClick = onOpenConfig,
                     focusRequester = firstActionFocus,
+                    primary = true,
                 )
                 EmptyTagAction(
                     label = stringResource(R.string.home_action_retry),
                     onClick = onRetry,
                 )
             }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = stringResource(R.string.home_welcome_footer),
+                fontSize = 20.sp,
+                color = scheme.onSurfaceVariant.copy(alpha = 0.9f),
+            )
         }
     }
 }
@@ -230,44 +246,48 @@ private fun EmptyTagAction(
     label: String,
     onClick: () -> Unit,
     focusRequester: FocusRequester? = null,
+    primary: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(36.dp)
-    val scale by animateFloatAsState(
-        targetValue = if (focused) 1.06f else 1f,
-        animationSpec = tween(durationMillis = 150),
-        label = "emptyActionScale",
-    )
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(30.dp)
+    val background = when {
+        primary && focused -> scheme.surface
+        primary -> scheme.primary
+        focused -> scheme.primary
+        else -> scheme.surfaceVariant.copy(alpha = 0.55f)
+    }
+    val foreground = when {
+        primary && focused -> scheme.onSurface
+        primary -> scheme.onPrimary
+        focused -> scheme.onPrimary
+        else -> scheme.onSurface
+    }
     Box(
         modifier = Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .scale(scale)
+            .height(60.dp)
             .clip(shape)
-            .background(
-                if (focused) MaterialTheme.colorScheme.surfaceVariant
-                else MaterialTheme.colorScheme.surface,
-            )
+            .background(background)
             .border(
                 width = if (focused) 4.dp else 2.dp,
-                color = if (focused) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                color = if (focused) scheme.primary else scheme.outline.copy(alpha = 0.35f),
                 shape = shape,
             )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = label }
-            .padding(horizontal = 52.dp, vertical = 20.dp),
+            .padding(horizontal = 44.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            fontSize = 32.sp,
+            fontSize = 26.sp,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = foreground,
         )
     }
 }
-
 @Composable
 private fun HomeContent(
     state: HomeUiState.Content,

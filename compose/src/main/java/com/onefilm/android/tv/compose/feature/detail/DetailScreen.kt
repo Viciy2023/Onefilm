@@ -333,8 +333,8 @@ private fun DetailContent(
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = it,
-                        fontSize = 30.sp,
-                        lineHeight = 30.sp,
+                        fontSize = 26.sp,
+                        lineHeight = 36.sp,
                         color = p.label2,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,

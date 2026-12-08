@@ -693,7 +693,7 @@ fun MobileApp() {
     }
 }
 
-/** 顶部品牌行：ONEFILM 与「壹影」同一行居中。 */
+/** 顶部品牌行：ONEFILM 与「壹家影院」同一行居中。 */
 @Composable
 private fun MobileTopBar() {
     Row(
@@ -701,7 +701,7 @@ private fun MobileTopBar() {
             .fillMaxWidth()
             .padding(horizontal = 18.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
-        // 壹影与 ONEFILM 底端对齐。
+        // 壹家影院与 ONEFILM 底端对齐。
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(

@@ -9,8 +9,8 @@ import com.onefilm.android.tv.compose.R
  * tvOS 新增的专属文案（说明卡、预览提示等）不在表内，走中文兜底。
  */
 internal val TvosStringTable: Map<String, Int> = mapOf(
-    "欢迎使用壹影" to R.string.home_welcome_title,
-    "请在左侧边栏的「配置」中完成接口配置，\n祝您观影愉快！" to R.string.home_welcome_body,
+    "欢迎使用壹家影院" to R.string.home_welcome_title,
+    "添加一个点播接口后即可开始观影" to R.string.home_welcome_body,
     "前往配置" to R.string.home_action_config,
     "重试" to R.string.home_action_retry,
     "点播" to R.string.nav_vod,
@@ -302,11 +302,11 @@ internal val TvosStringTable: Map<String, Int> = mapOf(
     "来源加载失败" to R.string.source_load_failed,
     "没有找到其他站点来源" to R.string.source_no_other,
     "未知站点" to R.string.source_unknown_site,
-    "退出壹影" to R.string.app_exit_title,
+    "退出壹家影院" to R.string.app_exit_title,
     "退出后将停止当前播放，确定要关闭应用吗？" to R.string.app_exit_message,
     "退出" to R.string.app_exit_confirm,
     "存储权限" to R.string.app_permission_title,
-    "壹影需要“所有文件访问”权限来做缓存、下载更新包和导入本地配置。你可以先跳过，部分功能会受限，之后可在系统设置里重新授权。" to R.string.app_permission_message,
+    "壹家影院需要“所有文件访问”权限来做缓存、下载更新包和导入本地配置。你可以先跳过，部分功能会受限，之后可在系统设置里重新授权。" to R.string.app_permission_message,
     "暂不" to R.string.app_permission_later,
     "去授权" to R.string.app_permission_grant,
     "当前已启用强制升级，更新完成后才能继续使用。" to R.string.app_update_force,
