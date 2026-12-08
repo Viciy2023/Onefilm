@@ -366,8 +366,12 @@ private fun BrowseContent(
             onSearch = onSearch,
             action = if (history.isNotEmpty()) stringResource(R.string.search_clear) else null,
             onAction = onClearHistory,
-            action2 = if (!historyExpanded && history.size > 15) "更多" else null,
-            onAction2 = { historyExpanded = true },
+            action2 = when {
+                historyExpanded -> "收起"
+                history.size > 15 -> "更多"
+                else -> null
+            },
+            onAction2 = { historyExpanded = !historyExpanded },
             emptyText = stringResource(R.string.search_history_empty),
         )
         SectionGroup(

@@ -127,7 +127,15 @@ fun TvosAddressEditor(
 
         if (savedLines.isNotEmpty()) {
             TvosSectionTitle("已保存的线路")
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // 固定高度的选择框：最多显示 5 条，超出只在框内上下滚动（遥控器上下移动自动滚），
+            // 避免线路越加越多把整个设置面板撑高。
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 500.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 savedLines.forEachIndexed { index, line ->
                     TvosLineRow(
                         line = line,
