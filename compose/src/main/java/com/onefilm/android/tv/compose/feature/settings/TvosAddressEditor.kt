@@ -127,15 +127,17 @@ fun TvosAddressEditor(
 
         if (savedLines.isNotEmpty()) {
             TvosSectionTitle("已保存的线路")
-            savedLines.forEachIndexed { index, line ->
-                TvosLineRow(
-                    line = line,
-                    enabled = !loading,
-                    showDelete = true,
-                    modifier = if (index == 0) Modifier.focusRequester(firstSavedFocus) else Modifier,
-                    onLoad = { onLoadSaved(line) },
-                    onDelete = { onDeleteSaved(line) },
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                savedLines.forEachIndexed { index, line ->
+                    TvosLineRow(
+                        line = line,
+                        enabled = !loading,
+                        showDelete = true,
+                        modifier = if (index == 0) Modifier.focusRequester(firstSavedFocus) else Modifier,
+                        onLoad = { onLoadSaved(line) },
+                        onDelete = { onDeleteSaved(line) },
+                    )
+                }
             }
         }
 
@@ -277,6 +279,7 @@ private fun TvosLineRow(
             enabled = enabled,
             selected = line.current,
             shape = RoundedCornerShape(12.dp),
+            baseColor = p.sel,
             selectedColor = p.sel,
             onClick = onLoad,
         ) {

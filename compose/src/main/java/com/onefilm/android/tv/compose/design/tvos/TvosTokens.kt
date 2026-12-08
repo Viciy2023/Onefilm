@@ -1,5 +1,8 @@
 package com.onefilm.android.tv.compose.design.tvos
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -109,8 +112,13 @@ fun TvosTheme(
     // 用窗口像素宽 ÷ 平台 density 反推 dp 宽（Dialog 里 Configuration 不可靠）。
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
     val widthPx = windowInfo.containerSize.width
-    val widthDp = if (widthPx > 0) widthPx.toFloat() / base.density
-    else androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.toFloat()
+    // 首帧还拿不到窗口像素宽：先不组合内容，等宽度确定后一次性按 1920 画布布局。
+    // 否则会先按另一套密度排一帧再纠正，详情页看起来就是「从顶部滑下来」。
+    if (widthPx <= 0) {
+        Box(Modifier.fillMaxSize())
+        return
+    }
+    val widthDp = widthPx.toFloat() / base.density
     val scale = (widthDp / 1920f).coerceIn(0.35f, 1.5f)
     val canvasDensity = androidx.compose.ui.unit.Density(base.density * scale, base.fontScale)
     androidx.compose.runtime.CompositionLocalProvider(

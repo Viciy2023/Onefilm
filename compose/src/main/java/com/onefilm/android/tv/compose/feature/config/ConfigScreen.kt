@@ -203,13 +203,12 @@ fun ConfigScreen(
                         )
                     }
 
-                    // 接口线路
+                    // 接口线路：每行一张 p.sel 卡片（与首页数据源弹窗一致），不再用分隔线。
                     Column(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(p.sel),
+                            .clip(RoundedCornerShape(18.dp)),
                     ) {
                         Text(
                             text = stringResource(R.string.config_lines_title),
@@ -225,7 +224,11 @@ fun ConfigScreen(
                                 modifier = Modifier.padding(20.dp),
                             )
                         } else {
-                            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                            LazyColumn(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
                                 itemsIndexed(lines, key = { _, line -> line.key() }) { index, line ->
                                     ConfigLineRow(
                                         line = line,
@@ -258,7 +261,6 @@ fun ConfigScreen(
                                             }
                                         },
                                     )
-                                    if (index < lines.lastIndex) ConfigSeparator()
                                 }
                             }
                         }
@@ -343,7 +345,7 @@ private fun ConfigLineRow(
     val p = LocalTvosPalette.current
     val canAct = enabled && !loading
     Row(
-        Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth().height(60.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TvosFocusable(
@@ -353,6 +355,8 @@ private fun ConfigLineRow(
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
             shape = RoundedCornerShape(10.dp),
             focusScale = 1.0f,
+            baseColor = p.sel,
+            selectedColor = p.sel,
             enabled = canAct,
             contentAlignment = Alignment.CenterStart,
             onClick = onPick,
@@ -368,7 +372,7 @@ private fun ConfigLineRow(
             } else {
                 "点播"
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (loading) stringResource(R.string.settings_loading) else line.name.ifBlank { line.url },
                     fontSize = 30.sp,

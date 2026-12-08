@@ -127,8 +127,7 @@ fun LinesScreen(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(p.sel),
+                        .clip(RoundedCornerShape(16.dp)),
                 ) {
                     Text(
                         text = "仓库线路",
@@ -148,7 +147,11 @@ fun LinesScreen(
                             modifier = Modifier.padding(20.dp),
                         )
                     } else {
-                        LazyColumn(Modifier.fillMaxWidth().height(600.dp)) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().height(600.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             itemsIndexed(lines, key = { _, line -> line.key() }) { index, line ->
                                 LineRow(
                                     line = line,
@@ -183,7 +186,6 @@ fun LinesScreen(
                                         }
                                     },
                                 )
-                                if (index < lines.lastIndex) LineSeparator()
                             }
                         }
                     }
@@ -213,7 +215,7 @@ private fun LineRow(
     val p = LocalTvosPalette.current
     val canAct = enabled && !loading
     Row(
-        Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth().height(60.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TvosFocusable(
@@ -223,6 +225,8 @@ private fun LineRow(
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
             shape = RoundedCornerShape(10.dp),
             focusScale = 1f,
+            baseColor = p.sel,
+            selectedColor = p.sel,
             enabled = canAct,
             contentAlignment = Alignment.CenterStart,
             onClick = onPick,
@@ -238,7 +242,7 @@ private fun LineRow(
             } else {
                 "点播"
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (loading) stringResource(R.string.settings_loading) else line.name.ifBlank { line.url },
                     fontSize = 30.sp,
