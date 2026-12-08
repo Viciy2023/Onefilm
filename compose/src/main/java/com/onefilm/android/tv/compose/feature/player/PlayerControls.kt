@@ -758,7 +758,7 @@ fun PlayerControls(
                 }
                 Box(
                     Modifier
-                        .size(if (inline) 92.dp else 132.dp)
+                        .size(if (inline) 76.dp else 132.dp)
                         // 全屏下键固定落到菜单行，避免跑到底部右侧的全屏按钮。
                         .then(
                             if (inline) Modifier
@@ -794,8 +794,13 @@ fun PlayerControls(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    // 菜单行与屏幕底部 5dp；左右保持 14dp
-                    .padding(start = 48.dp, end = 48.dp, top = 0.dp, bottom = 12.dp),
+                    // 全屏：菜单行与底边 12dp、左右 48dp；小屏：收到 20dp / 24dp
+                    .padding(
+                        start = if (inline) 24.dp else 48.dp,
+                        end = if (inline) 24.dp else 48.dp,
+                        top = 0.dp,
+                        bottom = if (inline) 20.dp else 12.dp,
+                    ),
             ) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -804,14 +809,23 @@ fun PlayerControls(
                     Text(
                         text = formatTime(position),
                         color = InkDim,
-                        fontSize = 24.sp,
+                        fontSize = if (inline) 18.sp else 24.sp,
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
                         text = formatTime(session.durationMs),
                         color = InkFaint,
-                        fontSize = 24.sp,
+                        fontSize = if (inline) 18.sp else 24.sp,
                     )
+                    // 小屏：全屏入口独立放在这一行右端（点画面也能展开全屏）。
+                    if (inline) {
+                        Spacer(Modifier.width(16.dp))
+                        IconAction(
+                            PlayerGlyph.Fullscreen,
+                            56.dp,
+                            modifier = Modifier.focusRequester(fullscreenFocus),
+                        ) { onToggleFullscreen() }
+                    }
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
                 SeekBar(
@@ -820,22 +834,24 @@ fun PlayerControls(
                     onPreview = { position = it },
                     onCommit = { session.seekTo(it) },
                 )
-                // 进度条与控制行之间留出间距，避免贴在一起（按设计稿）。
-                androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
-                MenuRow(
-                    entries = menuEntries,
-                    inline = inline,
-                    onMore = { hidden ->
-                        overflowEntries = hidden
-                        moreParent = false
-                        showMore = true
-                    },
-                    onFullscreen = onToggleFullscreen,
-                    fullscreenFocusRequester = if (inline) fullscreenFocus else null,
-                    firstItemFocusRequester = if (inline) null else menuFirstFocus,
-                    itemFocusRequesters = if (inline) null else menuItemFocus,
-                    onItemFocused = { if (!inline) lastMenuIndex = it },
-                )
+                // 小屏不放菜单行：选集/线路等入口由详情页承担，面板也不该压在小画面上。
+                if (!inline) {
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
+                    MenuRow(
+                        entries = menuEntries,
+                        inline = false,
+                        onMore = { hidden ->
+                            overflowEntries = hidden
+                            moreParent = false
+                            showMore = true
+                        },
+                        onFullscreen = onToggleFullscreen,
+                        fullscreenFocusRequester = null,
+                        firstItemFocusRequester = menuFirstFocus,
+                        itemFocusRequesters = menuItemFocus,
+                        onItemFocused = { lastMenuIndex = it },
+                    )
+                }
             }
         }
 

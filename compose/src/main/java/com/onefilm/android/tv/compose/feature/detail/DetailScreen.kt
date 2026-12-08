@@ -68,6 +68,7 @@ import com.onefilm.android.tv.compose.design.KeepScreenOn
 import com.onefilm.android.tv.compose.design.ThemeController
 import com.onefilm.android.tv.compose.design.component.AppLogoLoading
 import com.onefilm.android.tv.compose.design.component.RemoteImage
+import com.onefilm.android.tv.compose.design.tvos.LocalTvosIsDark
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
 import com.onefilm.android.tv.compose.design.tvos.TvosTheme
@@ -422,10 +423,13 @@ private fun DetailAction(
     onClick: () -> Unit,
 ) {
     val p = LocalTvosPalette.current
+    val dark = LocalTvosIsDark.current
+    // 选中/已收藏：暗色用中灰 #3A3A3C，浅色用 #E2E2E7，与默认底 p.card 有明显色差
+    val selectedFill = if (dark) Color(0xFF3A3A3C) else Color(0xFFE2E2E7)
     TvosFocusable(
         modifier = modifier.height(64.dp),
         shape = RoundedCornerShape(12.dp),
-        baseColor = if (active) p.sel else p.card,
+        baseColor = if (active) selectedFill else p.card,
         baseForeground = p.label,
         showOutline = true,
         focusScale = 1.03f,
@@ -449,13 +453,18 @@ private fun DetailLineChip(
     onClick: () -> Unit,
 ) {
     val p = LocalTvosPalette.current
+    val dark = LocalTvosIsDark.current
+    val shape = RoundedCornerShape(12.dp)
+    val selectedFill = if (dark) Color(0xFF3A3A3C) else Color(0xFFE2E2E7)
+    val selectedBorder = if (dark) Color(0xB3FFFFFF) else Color(0x661C1C1E)
+    // 选中态包一圈 2dp 描边：电视上远距离也能一眼看出当前线路
+    Box(Modifier.border(if (selected) 2.dp else 0.dp, selectedBorder, shape)) {
     TvosFocusable(
         modifier = Modifier.height(56.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = shape,
         selected = selected,
-        selectedColor = p.sel,
+        selectedColor = selectedFill,
         baseColor = p.card,
-        showOutline = true,
         focusScale = 1.03f,
         contentAlignment = Alignment.Center,
         onClick = onClick,
@@ -469,6 +478,7 @@ private fun DetailLineChip(
             modifier = Modifier.padding(horizontal = 22.dp),
         )
     }
+    }
 }
 
 @Composable
@@ -478,13 +488,17 @@ private fun EpisodeButton(
     onClick: () -> Unit,
 ) {
     val p = LocalTvosPalette.current
+    val dark = LocalTvosIsDark.current
+    val shape = RoundedCornerShape(12.dp)
+    val selectedFill = if (dark) Color(0xFF3A3A3C) else Color(0xFFE2E2E7)
+    val selectedBorder = if (dark) Color(0xB3FFFFFF) else Color(0x661C1C1E)
+    Box(Modifier.border(if (playing) 2.dp else 0.dp, selectedBorder, shape)) {
     TvosFocusable(
         modifier = Modifier.fillMaxWidth().height(84.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = shape,
         selected = playing,
-        selectedColor = p.sel,
+        selectedColor = selectedFill,
         baseColor = p.card,
-        showOutline = true,
         focusScale = 1.03f,
         contentAlignment = Alignment.Center,
         onClick = onClick,
@@ -496,6 +510,7 @@ private fun EpisodeButton(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
     }
 }
 
