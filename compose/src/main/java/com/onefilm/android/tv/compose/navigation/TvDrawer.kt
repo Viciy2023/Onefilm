@@ -39,6 +39,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,6 +95,8 @@ fun TvDrawer(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        // LITE 包在「系统」分组标题右侧显示版本徽标（运行期按包名判断，两端共用一份代码）
+        val isLite = LocalContext.current.packageName.endsWith(".lite")
         GroupLabel(stringResource(R.string.drawer_group_content), p)
         DrawerRow(
             label = "历史",
@@ -124,7 +127,7 @@ fun TvDrawer(
                 .height(1.dp)
                 .background(p.sep),
         )
-        GroupLabel("系统", p)
+        GroupLabel("系统", p, badge = if (isLite) "LITE" else null)
         DrawerRow(
             label = "配置",
             icon = Icons.Outlined.Tune,
@@ -157,14 +160,34 @@ fun TvDrawer(
 }
 
 @Composable
-private fun GroupLabel(text: String, p: TvosPalette) {
-    Text(
-        text = text,
-        fontSize = 10.sp,
-        letterSpacing = 1.2.sp,
-        color = p.label3,
-        modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 1.dp),
-    )
+private fun GroupLabel(text: String, p: TvosPalette, badge: String? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = text,
+            fontSize = 10.sp,
+            letterSpacing = 1.2.sp,
+            color = p.label3,
+        )
+        if (!badge.isNullOrBlank()) {
+            val tagShape = RoundedCornerShape(6.dp)
+            Text(
+                text = badge,
+                fontSize = 10.sp,
+                letterSpacing = 1.2.sp,
+                color = p.label3,
+                modifier = Modifier
+                    .clip(tagShape)
+                    .border(1.dp, p.ring, tagShape)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+    }
 }
 
 @Composable

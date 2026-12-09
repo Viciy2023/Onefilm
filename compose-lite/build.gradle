@@ -31,8 +31,6 @@ android {
             // Compose 1.6.8 下输入框会吞掉 DPAD，LITE 用带「焦点逃逸」的副本替代
             // LITE 去掉设置面板的 45% 黑遮罩（小屏上显示成半屏灰块），用去遮罩版宿主
             // 品牌行加版本后缀：ONEFILM -> ONEFILM_lite
-            java.exclude 'com/onefilm/android/tv/compose/navigation/TvHeader.kt'
-            kotlin.exclude 'com/onefilm/android/tv/compose/navigation/TvHeader.kt'
         }
     }
 
