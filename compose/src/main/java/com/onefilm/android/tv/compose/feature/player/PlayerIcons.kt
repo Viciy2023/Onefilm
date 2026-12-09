@@ -80,7 +80,7 @@ fun PlayerIcon(
                 drawLine(tint, Offset(r, b), Offset(r, b - h * len), stroke.width)
             }
             PlayerGlyph.More -> {
-                val radius = w * 0.07f
+                val radius = w * 0.10f
                 drawCircle(tint, radius, Offset(w * 0.24f, h * 0.5f))
                 drawCircle(tint, radius, Offset(w * 0.5f, h * 0.5f))
                 drawCircle(tint, radius, Offset(w * 0.76f, h * 0.5f))

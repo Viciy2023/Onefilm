@@ -75,6 +75,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private val firstFrameListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             Log.i("LiveSplash", "onRenderedFirstFrame")
+            markPlaybackEstablished()
             hideSplash("first-frame")
         }
 
@@ -82,12 +83,20 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             Log.i("LiveSplash", "state=$playbackState")
             if (playbackState == Player.STATE_READY) {
                 playerReady = true
+                markPlaybackEstablished()
                 splashHandler.removeCallbacks(playWatchdog)
             }
         }
     }
     private var firstFramePlayer: Player? = null
     private var playerReady = false
+    /** 是否已经播出过画面：用于区分「启动失败」与「运行中换台失败」。 */
+    private var firstFrameSeen = false
+    /**
+     * 本轮失败是否已经提示过：一次换台/换线可能触发播放器回调 + 8 秒看门狗两次错误，
+     * 这里保证同一个失败回合只提示一次；起播成功（首帧/READY）后再重置。
+     */
+    private var tipShownForEpisode = false
     /** 当前是否在回放，以及回放的节目名（右上角提示用）。 */
     private val replayTitle = mutableStateOf<String?>(null)
     /** 线路面板数据与当前线路。 */
@@ -318,9 +327,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 override fun onDecodeChanged() = Unit
 
                 override fun onError(message: String) {
-                    errorState.value = message
-                    startupErrorState.value = message
-                    loadingState.value = false
+                    // 启动阶段弹窗，播放中换台/换线路只轻提示（见 notifyPlaybackError）。
+                    notifyPlaybackError(message)
                     // 不能在播放器自己的错误回调里同步重建播放（会触发 media3 内部状态错乱），
                     // post 到主线程队列，等回调返回后再换源。
                     splashHandler.post {
@@ -522,13 +530,56 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         }
     }
 
-    /** 直播失败：启动与从点播进入都弹窗提示具体原因。 */
-    private fun handleLiveError(msg: String?) {
+    /** 已经出过画面：清掉启动失败弹窗，允许下一次失败重新提示。 */
+    private fun markPlaybackEstablished() {
+        firstFrameSeen = true
+        tipShownForEpisode = false
+        startupErrorState.value = null
+    }
+
+    /**
+     * 播放失败统一入口：
+     * - 从未出过画面（启动阶段）→ 保留启动失败弹窗（确认后回退点播）；
+     * - 已经播出过画面（换台 / 换线路失败）→ 只做一次非模态轻提示，不打断观看。
+     */
+    private fun notifyPlaybackError(message: String?) {
+        val reason = message?.takeIf { it.isNotBlank() }
+            ?: getString(com.onefilm.android.tv.compose.R.string.live_connect_timeout)
         loadingState.value = false
-        val reason = msg?.takeIf { it.isNotBlank() }
-            ?: getString(com.onefilm.android.tv.compose.R.string.live_start_fail_no_config)
-        startupErrorState.value = reason
-        errorState.value = reason
+        if (!firstFrameSeen) {
+            errorState.value = reason
+            startupErrorState.value = reason
+            return
+        }
+        errorState.value = null
+        startupErrorState.value = null
+        // 同一失败回合（含自动换线重试）只提示一次
+        if (tipShownForEpisode) return
+        tipShownForEpisode = true
+        TvosToast.show(
+            this,
+            getString(com.onefilm.android.tv.compose.R.string.live_channel_error_toast, reason),
+            android.widget.Toast.LENGTH_SHORT,
+            // 与播放器加载提示「哎呀！正在加载中呢」的 32sp 画布字号保持一致
+            liveCanvasSp(32f),
+        )
+    }
+
+    /**
+     * 把 TvosTheme 画布里的 sp 换算成原生 sp：
+     * 直播页外层 TvosTheme 按宽度对齐 1920 画布，canvasDensity = density * (widthDp / 1920)。
+     */
+    private fun liveCanvasSp(canvasSp: Float): Float {
+        val dm = resources.displayMetrics
+        val base = dm.density.takeIf { it > 0f } ?: 1f
+        val widthPx = window.decorView.width.takeIf { it > 0 } ?: dm.widthPixels
+        val scale = (widthPx / base / 1920f).coerceIn(0.22f, 2.0f)
+        return canvasSp * scale
+    }
+
+    /** 直播失败：启动阶段弹窗，运行中只轻提示。 */
+    private fun handleLiveError(msg: String?) {
+        notifyPlaybackError(msg ?: getString(com.onefilm.android.tv.compose.R.string.live_start_fail_no_config))
     }
 
     private fun loadLive() {
@@ -651,6 +702,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             return
         }
         playbackKey = url
+        // 新流已起播：清掉上一轮启动失败弹窗，避免自动换线成功后弹窗还挂着
+        startupErrorState.value = null
         val startedAt = System.currentTimeMillis()
         legacy.start(url, url, metadata.displayTitle?.toString().orEmpty(), position, result.header)
         // 每条线路起播后 8 秒没 READY 就换线
@@ -664,9 +717,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     }
 
     override fun resetPlaybackForError(msg: String) {
-        errorState.value = msg
-        startupErrorState.value = msg
-        loadingState.value = false
+        notifyPlaybackError(msg)
     }
 
     override fun renderGroupSelection(group: Group) {
@@ -682,6 +733,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         errorState.value = null
         loadingState.value = true
         replayTitle.value = null
+        // 新频道：允许下一次失败重新提示
+        tipShownForEpisode = false
         refreshLines(channel)
         // 切台后刷新该频道的节目单（XML EPG 已在解析阶段写入 dataList，这里取当天数据）
         viewModel.getEpg(channel)

@@ -32,6 +32,19 @@ class LiveUiSession(
 ) : PlayerUiSession {
 
     private val playerStateImpl = mutableStateOf(legacy.player)
+    /** 缓冲状态用 Compose State 驱动：直接读 playbackState 不会在 BUFFERING→READY 时触发重组。 */
+    private val bufferingStateImpl = mutableStateOf(false)
+    private var stateListenedPlayer: Player? = null
+    private val playbackStateListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            bufferingStateImpl.value = playbackState == Player.STATE_BUFFERING
+        }
+
+        override fun onRenderedFirstFrame() {
+            // 有些直播流在持续出画时仍停留在 BUFFERING，首帧到达即认为可以收起加载层
+            bufferingStateImpl.value = false
+        }
+    }
     /** 直播画面比例：0 原始 / 1 16:9 / 2 4:3 / 3 填充 / 4 裁剪（与旧版播放器一致）。 */
     private val resizeModeState = mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)
 
@@ -43,6 +56,12 @@ class LiveUiSession(
     /** 播放服务连接 / 播放器重建时由宿主调用，驱动 Compose 重组。 */
     fun onPlayerChanged(player: Player?) {
         playerStateImpl.value = player
+        if (stateListenedPlayer !== player) {
+            runCatching { stateListenedPlayer?.removeListener(playbackStateListener) }
+            stateListenedPlayer = player
+            runCatching { player?.addListener(playbackStateListener) }
+        }
+        bufferingStateImpl.value = player?.playbackState == Player.STATE_BUFFERING
     }
 
     override val legacyPlayer: LegacyPlayer get() = legacy
@@ -63,7 +82,7 @@ class LiveUiSession(
         get() = channelProvider()?.let { !it.isOnly } ?: false
 
     override val isPlaying: Boolean get() = player?.isPlaying == true
-    override val isBuffering: Boolean get() = player?.playbackState == Player.STATE_BUFFERING
+    override val isBuffering: Boolean get() = bufferingStateImpl.value
     override val durationMs: Long get() = 0L
     override val speed: Float get() = 1f
     override val error: String? get() = null

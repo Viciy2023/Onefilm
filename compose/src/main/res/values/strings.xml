@@ -55,6 +55,8 @@
     <string name="live_start_fail_title">Cannot start Live</string>
     <string name="live_error_title">Live message</string>
     <string name="live_start_fail_no_config">No live source configured</string>
+    <string name="live_connect_timeout">Connection timed out</string>
+    <string name="live_channel_error_toast">Current channel: %1$s. Check the channel line or switch to another channel.</string>
     <string name="settings_screen">Screen</string>
     <string name="settings_playback">Playback</string>
     <string name="settings_audio">Audio</string>

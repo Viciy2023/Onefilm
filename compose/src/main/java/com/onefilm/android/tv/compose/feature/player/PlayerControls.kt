@@ -1343,7 +1343,7 @@ private fun PlayerClock() {
     Text(
         text = text,
         color = InkDim,
-        fontSize = 14.sp,
+        fontSize = 34.sp,
         maxLines = 1,
     )
 }

@@ -524,7 +524,13 @@ fun TvosUpdateDialog(
  */
 object TvosToast {
     @JvmStatic
-    fun show(context: Context, text: String) {
+    @JvmOverloads
+    fun show(
+        context: Context,
+        text: String,
+        duration: Int = Toast.LENGTH_LONG,
+        textSizeSp: Float = 22f,
+    ) {
         if (text.isBlank()) return
         val dark = when (ThemeController.mode) {
             0 -> false
@@ -539,7 +545,7 @@ object TvosToast {
         val view = TextView(context).apply {
             this.text = context.getString(R.string.app_tip_prefix) + text
             setTextColor(label)
-            textSize = 22f
+            textSize = textSizeSp
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(26, metrics), dp(16, metrics), dp(26, metrics), dp(16, metrics))
             maxLines = 3
@@ -551,7 +557,7 @@ object TvosToast {
             }
         }
         Toast(context.applicationContext).apply {
-            duration = Toast.LENGTH_LONG
+            this.duration = duration
             this.view = view
             setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, dp(120, metrics))
             show()
