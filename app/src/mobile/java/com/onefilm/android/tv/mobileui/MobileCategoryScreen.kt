@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -33,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -174,10 +178,47 @@ private fun MobileCategoryFilterDialog(
     onSelect: (Map<String, String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    val colors = com.onefilm.android.tv.mobileui.design.rememberMobileColors()
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        text = {
-            LazyColumn(
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.42f))
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                color = colors.card,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier
+                            .width(38.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(colors.line2)
+                            .align(Alignment.CenterHorizontally),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.mobile_filter_title),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.text,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    LazyColumn(
                 modifier = Modifier.heightIn(max = 430.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -210,7 +251,23 @@ private fun MobileCategoryFilterDialog(
                     }
                 }
             }
-        },
-        confirmButton = {},
-    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        com.onefilm.android.tv.mobileui.design.MobileButton(
+                            text = stringResource(R.string.mobile_filter_reset),
+                            modifier = Modifier.weight(1f),
+                            style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                            onClick = { onSelect(emptyMap()) },
+                        )
+                        com.onefilm.android.tv.mobileui.design.MobileButton(
+                            text = stringResource(R.string.mobile_filter_done),
+                            modifier = Modifier.weight(1f),
+                            style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Primary,
+                            onClick = onDismiss,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

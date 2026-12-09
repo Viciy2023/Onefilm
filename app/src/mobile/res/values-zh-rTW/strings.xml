@@ -83,6 +83,12 @@
     <string name="mobile_empty_favorites_desc">在詳情頁點「收藏」，之後就能在這裡快速找到</string>
     <string name="mobile_empty_history_title">還沒有觀看紀錄</string>
     <string name="mobile_empty_history_desc">看過的影片會自動出現在這裡，可左滑刪除</string>
+    <string name="mobile_filter_title">篩選</string>
+    <string name="mobile_filter_reset">重置</string>
+    <string name="mobile_filter_done">完成</string>
+    <string name="mobile_empty_netdisk_desc">支援 WebDAV / Alist，新增後可直接瀏覽並播放網盤裡的影片</string>
+    <string name="mobile_desc_expand">展開全部</string>
+    <string name="mobile_desc_collapse">收起</string>
     <string name="mobile_library_empty">這裡還沒有內容</string>
     <string name="mobile_library_swipe_hint">向左或向右滑動項目即可刪除</string>
     <string name="mobile_unnamed">未命名</string>

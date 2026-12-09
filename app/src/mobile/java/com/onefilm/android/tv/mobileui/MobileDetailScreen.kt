@@ -430,13 +430,27 @@ fun MobileDetailScreen(
                             }
                             if (!data.description.isNullOrBlank()) {
                                 Spacer(Modifier.height(8.dp))
+                                var descExpanded by remember { mutableStateOf(false) }
                                 Text(
                                     data.description.orEmpty(),
                                     fontSize = 13.sp,
                                     lineHeight = 19.sp,
-                                    maxLines = 5,
+                                    maxLines = if (descExpanded) Int.MAX_VALUE else 5,
                                     overflow = TextOverflow.Ellipsis,
                                     color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                // 只影响本页展示，不写入任何设置
+                                Text(
+                                    text = stringResource(
+                                        if (descExpanded) AppR.string.mobile_desc_collapse
+                                        else AppR.string.mobile_desc_expand,
+                                    ),
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .padding(top = 4.dp)
+                                        .clickable { descExpanded = !descExpanded },
                                 )
                             }
                             Spacer(Modifier.height(12.dp))

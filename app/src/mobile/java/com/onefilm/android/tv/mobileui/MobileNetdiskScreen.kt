@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -160,7 +161,14 @@ fun MobileNetdiskScreen(
         val activeDrive = drive
         when {
             activeDrive == null -> if (drives.isEmpty()) {
-                MobileCentered(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_no_config))
+                // 空状态统一模板：图标 + 标题 + 说明
+                Box(Modifier.fillMaxSize().padding(horizontal = 30.dp), contentAlignment = Alignment.Center) {
+                    com.onefilm.android.tv.mobileui.design.MobileEmptyState(
+                        icon = "☁",
+                        title = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_no_config),
+                        description = stringResource(com.onefilm.android.tv.R.string.mobile_empty_netdisk_desc),
+                    )
+                }
             } else {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(drives, key = { "drive-${it.id}" }) { item ->
@@ -586,9 +594,11 @@ private fun MobileDriveDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        // 底部弹层：手机里比居中弹窗更顺手，也方便后续加更多字段
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Surface(
-            Modifier.fillMaxWidth(0.92f),
-            shape = RoundedCornerShape(18.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding(),
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 6.dp,
@@ -601,19 +611,10 @@ private fun MobileDriveDialog(
                         2 to com.onefilm.android.tv.compose.R.string.netdisk_type_alist,
                     ).forEach { (value, labelRes) ->
                         val active = type == value
-                        Text(
+                        com.onefilm.android.tv.mobileui.design.MobileTag(
                             text = stringResource(labelRes),
-                            fontSize = 13.sp,
-                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                )
-                                .clickable { type = value; error = null }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            selected = active,
+                            onClick = { type = value; error = null },
                         )
                     }
                 }
@@ -693,10 +694,18 @@ private fun MobileDriveDialog(
                     Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(cancelText, fontSize = 14.sp) }
-                    Spacer(Modifier.width(6.dp))
-                    TextButton(onClick = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.onefilm.android.tv.mobileui.design.MobileButton(
+                        text = cancelText,
+                        modifier = Modifier.weight(1f),
+                        style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                        onClick = onDismiss,
+                    )
+                    com.onefilm.android.tv.mobileui.design.MobileButton(
+                        text = saveText,
+                        modifier = Modifier.weight(1f),
+                        style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Primary,
+                        onClick = {
                         when {
                             name.isBlank() -> error = nameRequired
                             type == 0 && localUri.isBlank() -> error = dirRequired
@@ -723,9 +732,10 @@ private fun MobileDriveDialog(
                                 )
                             }
                         }
-                    }) { Text(saveText, fontSize = 14.sp) }
+                    })
                 }
             }
+        }
         }
     }
 

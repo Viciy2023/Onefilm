@@ -962,30 +962,17 @@ private fun MobileHomeCategoryChips(
     ) {
         item {
             // 「主页」= 当前页；再点一次弹出「选择首页数据源」。
-            Text(
+            com.onefilm.android.tv.mobileui.design.MobileTag(
                 text = homeLabel,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimary,
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clickable { onHomeClick() }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                selected = true,
+                onClick = { onHomeClick() },
             )
         }
         items(categories) { category ->
-            Text(
+            com.onefilm.android.tv.mobileui.design.MobileTag(
                 text = category.name,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                    .clickable { onCategoryClick(category) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                selected = false,
+                onClick = { onCategoryClick(category) },
             )
         }
     }

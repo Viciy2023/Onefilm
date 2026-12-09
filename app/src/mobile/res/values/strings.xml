@@ -83,6 +83,12 @@
     <string name="mobile_empty_favorites_desc">Tap Favorite on a detail page and it will show up here</string>
     <string name="mobile_empty_history_title">No watch history yet</string>
     <string name="mobile_empty_history_desc">Titles you watch will appear here; swipe to delete</string>
+    <string name="mobile_filter_title">Filter</string>
+    <string name="mobile_filter_reset">Reset</string>
+    <string name="mobile_filter_done">Done</string>
+    <string name="mobile_empty_netdisk_desc">Supports WebDAV and Alist; add one to browse and play files directly</string>
+    <string name="mobile_desc_expand">Show more</string>
+    <string name="mobile_desc_collapse">Show less</string>
     <string name="mobile_library_empty">Nothing here yet</string>
     <string name="mobile_library_swipe_hint">Swipe left or right on an item to delete</string>
     <string name="mobile_unnamed">Untitled</string>
