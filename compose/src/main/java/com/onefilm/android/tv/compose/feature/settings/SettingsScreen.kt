@@ -105,6 +105,12 @@ import com.onefilm.android.tv.compose.design.tvos.TvosToast
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
+/**
+ * 设置页当前打开的分类：-1 = 总览（列表），其它 = 对应分类的子页。
+ * 只用于本页的界面切换，不参与任何设置项读写。
+ */
+private val settingsOpenCategory = androidx.compose.runtime.mutableStateOf(-1)
+
 @Composable
 fun SettingsScreen(
     dataSource: SettingsDataSource,
@@ -718,11 +724,11 @@ fun SettingsScreen(
             SettingsGroupTitle(
                 1,
                 stringResource(R.string.settings_network),
-                settingsExpanded[1] == true,
+                settingsOpenCategory.value == 1,
                 modifier = Modifier.focusRequester(firstSettingFocus),
-            ) { settingsExpanded[1] = !(settingsExpanded[1] == true) }
+            ) { settingsOpenCategory.value = if (settingsOpenCategory.value == 1) -1 else 1 }
             }
-            if (settingsExpanded[1] == true) {
+            if (settingsOpenCategory.value == 1) {
             item(span = { GridItemSpan(maxLineSpan) }) {
             ConfigBlock(
                 modifier = Modifier.fillMaxWidth().height(34.dp),
@@ -911,9 +917,9 @@ fun SettingsScreen(
 
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(2, stringResource(R.string.settings_appearance), settingsExpanded[2] == true) { settingsExpanded[2] = !(settingsExpanded[2] == true) }
+            SettingsGroupTitle(2, stringResource(R.string.settings_appearance), settingsOpenCategory.value == 2) { settingsOpenCategory.value = if (settingsOpenCategory.value == 2) -1 else 2 }
             }
-            if (settingsExpanded[2] == true) {
+            if (settingsOpenCategory.value == 2) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ActionRow(
@@ -1001,9 +1007,9 @@ fun SettingsScreen(
             // AI 实时影视字幕同步翻译：全部设置项直接内联在主面板（与其它设置一致，不再进二级页）
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(3, stringResource(R.string.settings_ai_subtitle), settingsExpanded[3] == true) { settingsExpanded[3] = !(settingsExpanded[3] == true) }
+            SettingsGroupTitle(3, stringResource(R.string.settings_ai_subtitle), settingsOpenCategory.value == 3) { settingsOpenCategory.value = if (settingsOpenCategory.value == 3) -1 else 3 }
             }
-            if (settingsExpanded[3] == true) {
+            if (settingsOpenCategory.value == 3) {
             item(key = "settings-ai-switch", span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 val aiReady = runCatching { dataSource.aiSubtitleAvailable() }.getOrDefault(false)
@@ -1344,9 +1350,9 @@ fun SettingsScreen(
 
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(4, stringResource(R.string.settings_subtitle), settingsExpanded[4] == true) { settingsExpanded[4] = !(settingsExpanded[4] == true) }
+            SettingsGroupTitle(4, stringResource(R.string.settings_subtitle), settingsOpenCategory.value == 4) { settingsOpenCategory.value = if (settingsOpenCategory.value == 4) -1 else 4 }
             }
-            if (settingsExpanded[4] == true) {
+            if (settingsOpenCategory.value == 4) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ExpandableChoiceRow(
@@ -1400,9 +1406,9 @@ fun SettingsScreen(
 
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(5, stringResource(R.string.settings_danmaku), settingsExpanded[5] == true) { settingsExpanded[5] = !(settingsExpanded[5] == true) }
+            SettingsGroupTitle(5, stringResource(R.string.settings_danmaku), settingsOpenCategory.value == 5) { settingsOpenCategory.value = if (settingsOpenCategory.value == 5) -1 else 5 }
             }
-            if (settingsExpanded[5] == true) {
+            if (settingsOpenCategory.value == 5) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_danmaku_show), stringResource(R.string.settings_load_danmaku), snapshot.danmakuShow) {
@@ -1554,9 +1560,9 @@ fun SettingsScreen(
 
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(6, stringResource(R.string.settings_playback), settingsExpanded[6] == true) { settingsExpanded[6] = !(settingsExpanded[6] == true) }
+            SettingsGroupTitle(6, stringResource(R.string.settings_playback), settingsOpenCategory.value == 6) { settingsOpenCategory.value = if (settingsOpenCategory.value == 6) -1 else 6 }
             }
-            if (settingsExpanded[6] == true) {
+            if (settingsOpenCategory.value == 6) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 SwitchRow(
@@ -1629,9 +1635,9 @@ fun SettingsScreen(
 
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(7, stringResource(R.string.settings_audio), settingsExpanded[7] == true) { settingsExpanded[7] = !(settingsExpanded[7] == true) }
+            SettingsGroupTitle(7, stringResource(R.string.settings_audio), settingsOpenCategory.value == 7) { settingsOpenCategory.value = if (settingsOpenCategory.value == 7) -1 else 7 }
             }
-            if (settingsExpanded[7] == true) {
+            if (settingsOpenCategory.value == 7) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_audio_passthrough), stringResource(R.string.settings_hdmi_passthrough), snapshot.audioPassThrough) {
@@ -1656,9 +1662,9 @@ fun SettingsScreen(
 
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(8, stringResource(R.string.settings_search), settingsExpanded[8] == true) { settingsExpanded[8] = !(settingsExpanded[8] == true) }
+            SettingsGroupTitle(8, stringResource(R.string.settings_search), settingsOpenCategory.value == 8) { settingsOpenCategory.value = if (settingsOpenCategory.value == 8) -1 else 8 }
             }
-            if (settingsExpanded[8] == true) {
+            if (settingsOpenCategory.value == 8) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ExpandableChoiceRow(
@@ -1709,9 +1715,9 @@ fun SettingsScreen(
 
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(9, stringResource(R.string.settings_storage), settingsExpanded[9] == true) { settingsExpanded[9] = !(settingsExpanded[9] == true) }
+            SettingsGroupTitle(9, stringResource(R.string.settings_storage), settingsOpenCategory.value == 9) { settingsOpenCategory.value = if (settingsOpenCategory.value == 9) -1 else 9 }
             }
-            if (settingsExpanded[9] == true) {
+            if (settingsOpenCategory.value == 9) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ExpandableChoiceRow(
@@ -1793,9 +1799,9 @@ fun SettingsScreen(
 
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(10, stringResource(R.string.settings_about), settingsExpanded[10] == true) { settingsExpanded[10] = !(settingsExpanded[10] == true) }
+            SettingsGroupTitle(10, stringResource(R.string.settings_about), settingsOpenCategory.value == 10) { settingsOpenCategory.value = if (settingsOpenCategory.value == 10) -1 else 10 }
             }
-            if (settingsExpanded[10] == true) {
+            if (settingsOpenCategory.value == 10) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 InfoRow(stringResource(R.string.settings_version_title), snapshot.version)
@@ -1806,6 +1812,15 @@ fun SettingsScreen(
                 InfoRow(
                     stringResource(R.string.settings_latest_version),
                     latestVersion?.takeIf { it.isNotBlank() } ?: "—",
+                )
+            }
+            }
+            item(span = { GridItemSpan(1) }) {
+            SettingsPanelRow {
+                // 渠道 / ABI：用户报问题时能一眼定位装的是哪个包
+                InfoRow(
+                    "渠道",
+                    "Mobile · " + (android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "—"),
                 )
             }
             }
@@ -1949,6 +1964,7 @@ fun SettingsScreen(
                 )
                 SettingsButton(
                     text = stringResource(R.string.settings_clear),
+                    danger = true,
                     onClick = {
                         dataSource.clearCache()
                         snapshot = dataSource.load().copy(cacheSizeLabel = resContext.getString(R.string.settings_calculating))
@@ -2133,11 +2149,6 @@ private fun ConfigEditPanel(
             horizontalArrangement = Arrangement.Center,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsButton(
-                    text = stringResource(R.string.settings_back),
-                    onClick = onBack,
-                    enabled = !loading,
-                )
                 SettingsButton(
                     text = if (loading) stringResource(R.string.settings_saving) else stringResource(R.string.settings_save),
                     onClick = onSave,
@@ -2612,9 +2623,16 @@ private fun SettingsButton(
     onClick: () -> Unit,
     primary: Boolean = false,
     enabled: Boolean = true,
+    danger: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    TvTagButton(text = text, modifier = modifier, enabled = enabled, onClick = onClick)
+    TvTagButton(
+        text = text,
+        modifier = modifier,
+        enabled = enabled,
+        danger = danger,
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -2672,6 +2690,9 @@ private fun SettingsGroupTitle(
     onToggle: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val open = settingsOpenCategory.value
+    // 总览：所有分类都显示为一行入口；子页：只显示当前分类的「‹ 返回」标题。
+    if (open != -1 && open != index) return
     Row(
         modifier
             .fillMaxWidth()
@@ -2687,13 +2708,27 @@ private fun SettingsGroupTitle(
                 indication = null,
                 onClick = onToggle,
             )
-            .padding(horizontal = 8.dp, vertical = 7.dp),
+            .padding(
+                start = if (open == index) 2.dp else 8.dp,
+                end = 8.dp,
+                top = if (open == index) 2.dp else 7.dp,
+                bottom = if (open == index) 8.dp else 7.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (open == index) {
+            Text(
+                text = "‹",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = 6.dp),
+            )
+        }
         Text(
             // 去掉序号前缀：分组标题只表达分类，不再「1、2、3…」重排。
             text = title,
-            fontSize = 17.sp,
+            fontSize = if (open == index) 19.sp else 17.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
@@ -2702,7 +2737,7 @@ private fun SettingsGroupTitle(
         )
         // 用 Canvas 画三角：某些 TV 固件字体没有 ▾/▸ 字形，文字箭头会显示成空白
         val arrowColor = MaterialTheme.colorScheme.onSurfaceVariant
-        androidx.compose.foundation.Canvas(Modifier.size(10.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(if (open == index) 0.dp else 10.dp)) {
             val p = androidx.compose.ui.graphics.Path()
             if (expanded) {
                 p.moveTo(0f, size.height * 0.30f)
