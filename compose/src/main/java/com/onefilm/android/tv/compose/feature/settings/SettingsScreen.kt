@@ -442,6 +442,34 @@ fun SettingsScreen(
         }
     }
 
+    /**
+     * 带 15 秒超时的接口加载：回调一直不回来时按失败处理，
+     * 避免按钮永远停在「加载中 / 保存中」，并弹出统一的失败弹窗。
+     */
+    fun loadConfigWithTimeout(
+        type: Int,
+        url: String,
+        name: String,
+        onResult: (Boolean, String) -> Unit,
+    ) {
+        val settled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val timeoutJob = scope.launch {
+            delay(15_000)
+            if (settled.compareAndSet(false, true)) {
+                configLoading = false
+                val message = resContext.getString(R.string.settings_load_timeout)
+                onResult(false, message)
+                reportConfig(type, name.ifBlank { url }, false, message)
+            }
+        }
+        dataSource.loadConfig(type, url, name) { ok, message ->
+            if (settled.compareAndSet(false, true)) {
+                timeoutJob.cancel()
+                onResult(ok, message)
+            }
+        }
+    }
+
     /** 行尾「加载」：用已保存的端点直接测连接（不改变当前选中的翻译服务）。 */
     fun testAiEndpoint(page: Int) {
         val bridge = aiBridge ?: return
@@ -497,7 +525,7 @@ fun SettingsScreen(
                 onLoadSaved = { line ->
                     configLoading = true
                     configError = null
-                    dataSource.loadConfig(type, line.url, line.name) { ok, message ->
+                    loadConfigWithTimeout(type, line.url, line.name) { ok, message ->
                         configLoading = false
                         if (ok) {
                             onConfigChanged()
@@ -521,7 +549,7 @@ fun SettingsScreen(
                         if (next != null) {
                             configLoading = true
                             configError = null
-                            dataSource.loadConfig(type, next.url, next.name) { ok, message ->
+                            loadConfigWithTimeout(type, next.url, next.name) { ok, message ->
                                 configLoading = false
                                 if (ok) {
                                     onConfigChanged()
@@ -570,7 +598,7 @@ fun SettingsScreen(
                         restoreConfigRowFocus(3)
                     } else {
                         configLoading = true
-                        dataSource.loadConfig(type, editUrl.trim(), editName.trim()) { ok, message ->
+                        loadConfigWithTimeout(type, editUrl.trim(), editName.trim()) { ok, message ->
                             configLoading = false
                             if (ok) {
                                 onConfigChanged()
@@ -613,7 +641,7 @@ fun SettingsScreen(
                     } else {
                         configLoading = true
                         configError = null
-                        dataSource.loadConfig(type, target, editName.trim()) { ok, message ->
+                        loadConfigWithTimeout(type, target, editName.trim()) { ok, message ->
                             configLoading = false
                             if (ok) {
                                 onConfigChanged()
@@ -2052,7 +2080,7 @@ fun SettingsScreen(
         SettingsDialog(
             onDismiss = { closeStartup() },
             width = 360.dp,
-            padding = 12.dp,
+            padding = 18.dp,
         ) {
             Text(
                 text = stringResource(R.string.settings_startup_title),
@@ -2065,34 +2093,35 @@ fun SettingsScreen(
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
-                TvTagButton(
+                MobileSettingsTag(
                     text = stringResource(R.string.settings_startup_vod),
                     selected = snapshot.startupTarget == 0,
-                    modifier = Modifier.weight(1f).then(
-                        if (snapshot.startupTarget == 0) Modifier.focusRequester(startupFirstFocus) else Modifier,
-                    ),
                     onClick = {
                         refresh { setStartupTarget(0) }
                         closeStartup()
                     },
                 )
-                TvTagButton(
+                MobileSettingsTag(
                     text = stringResource(R.string.settings_startup_live),
                     selected = snapshot.startupTarget == 1,
-                    modifier = Modifier.weight(1f).then(
-                        if (snapshot.startupTarget == 1) Modifier.focusRequester(startupFirstFocus) else Modifier,
-                    ),
                     onClick = {
                         refresh { setStartupTarget(1) }
                         closeStartup()
                     },
                 )
             }
+            Spacer(Modifier.height(18.dp))
+            SettingsButton(
+                text = stringResource(R.string.settings_got_it),
+                modifier = Modifier.fillMaxWidth(),
+                primary = true,
+                onClick = { closeStartup() },
+            )
         }
     }
 
@@ -2105,7 +2134,7 @@ fun SettingsScreen(
         SettingsDialog(
             onDismiss = { showClearCacheConfirm = false },
             width = 380.dp,
-            padding = 12.dp,
+            padding = 18.dp,
         ) {
             Text(stringResource(R.string.settings_clear_cache_confirm), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
@@ -2146,7 +2175,7 @@ fun SettingsScreen(
         SettingsDialog(
             onDismiss = { showPosterStyleHint = false },
             width = 420.dp,
-            padding = 16.dp,
+            padding = 18.dp,
         ) {
             Text(
                 text = stringResource(R.string.settings_poster_style_hint),
@@ -2169,7 +2198,7 @@ fun SettingsScreen(
                 restoreConfigRowFocus(messageType)
             },
             width = 360.dp,
-            padding = 12.dp,
+            padding = 18.dp,
         ) {
             Text(
                 text = configMessageTitle ?: if (configMessageSuccess) stringResource(R.string.settings_loaded) else stringResource(R.string.settings_load_failed),
@@ -2670,33 +2699,34 @@ private fun SavedLinesPicker(
 /** 二维码弹窗：从「…」打开，避免和表单抢高度。 */
 @Composable
 private fun QrDialog(bitmap: android.graphics.Bitmap, onDismiss: () -> Unit) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.padding(24.dp),
-        ) {
-            Column(
-                Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Image(
-                    bitmap = bitmap.asImageBitmap(),
-                    contentDescription = stringResource(R.string.settings_config_qr),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(220.dp),
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.settings_scan_hint),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+    SettingsDialog(onDismiss = onDismiss, width = 300.dp) {
+        Text(
+            text = stringResource(R.string.settings_config_qr),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(12.dp))
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = stringResource(R.string.settings_config_qr),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(220.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.settings_scan_hint),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        SettingsButton(
+            text = stringResource(R.string.settings_got_it),
+            modifier = Modifier.fillMaxWidth(),
+            primary = true,
+            onClick = onDismiss,
+        )
     }
 }
 
@@ -3450,28 +3480,33 @@ private fun CompactTextField(
 private fun SettingsDialog(
     onDismiss: () -> Unit,
     width: Dp,
-    padding: Dp = 12.dp,
+    padding: Dp = 18.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // 统一弹窗：卡片圆角 20 / 内距 18 / 描边 / 最大宽 340（与 MOBILE 其它弹窗一致）
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp,
-            border = BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-            ),
-            modifier = Modifier.width(width),
+        Box(
+            Modifier.fillMaxSize().padding(22.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(
-                Modifier.padding(padding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                content = content,
-            )
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                ),
+                modifier = Modifier.fillMaxWidth().widthIn(max = width.coerceAtMost(340.dp)),
+            ) {
+                Column(
+                    Modifier.padding(padding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = content,
+                )
+            }
         }
     }
 }

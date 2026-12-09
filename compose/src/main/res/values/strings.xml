@@ -793,4 +793,5 @@
     <string name="settings_saved_count">%1$d saved</string>
     <string name="settings_items_count">%1$d settings</string>
     <string name="settings_saved_lines_empty">No saved lines yet</string>
+    <string name="settings_load_timeout">Loading timed out. Check the network or the interface address.</string>
 </resources>

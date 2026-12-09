@@ -793,4 +793,5 @@
     <string name="settings_saved_count">บันทึกแล้ว %1$d</string>
     <string name="settings_items_count">%1$d การตั้งค่า</string>
     <string name="settings_saved_lines_empty">ยังไม่มีเส้นที่บันทึก</string>
+    <string name="settings_load_timeout">โหลดหมดเวลา ตรวจสอบเครือข่ายหรือที่อยู่</string>
 </resources>

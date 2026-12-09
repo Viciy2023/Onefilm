@@ -793,4 +793,5 @@
     <string name="settings_saved_count">Đã lưu %1$d</string>
     <string name="settings_items_count">%1$d cài đặt</string>
     <string name="settings_saved_lines_empty">Chưa có tuyến đã lưu</string>
+    <string name="settings_load_timeout">Tải quá thời gian. Kiểm tra mạng hoặc địa chỉ giao diện.</string>
 </resources>
