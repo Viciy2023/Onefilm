@@ -604,12 +604,14 @@ fun MobileApp() {
             .statusBarsPadding(),
     ) {
         MobileTopBar()
-        // 搜索栏长期固定在品牌行下方，占满整行。
-        MobileSearchBar(
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
-            onSubmit = { submitSearch() },
-        )
+        // 搜索栏固定在品牌行下方；设置流里不显示（设置项与影视搜索无关）。
+        if (tab != MobileTab.SETTINGS) {
+            MobileSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                onSubmit = { submitSearch() },
+            )
+        }
         Box(Modifier.weight(1f)) {
             val category = categoryTarget
             when {
@@ -745,17 +747,18 @@ private fun MobileSearchBar(
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-            modifier = Modifier.weight(1f).height(34.dp),
+            // 去掉右侧「搜索」按钮后输入框整行铺满；软键盘回车即搜（ImeAction.Search 已就绪）。
+            modifier = Modifier.fillMaxWidth().height(40.dp),
             decorationBox = { innerTextField ->
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                         .border(
                             1.dp,
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                            RoundedCornerShape(10.dp),
+                            RoundedCornerShape(12.dp),
                         )
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.CenterStart,
@@ -771,12 +774,6 @@ private fun MobileSearchBar(
                 }
             },
         )
-        Button(
-            onClick = onSubmit,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.height(34.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-        ) { Text(stringResource(R.string.menu_search), fontSize = 13.sp) }
     }
 }
 

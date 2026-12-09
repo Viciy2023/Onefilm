@@ -2691,16 +2691,17 @@ private fun SettingsGroupTitle(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "$index、$title",
-            fontSize = 25.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            // 去掉序号前缀：分组标题只表达分类，不再「1、2、3…」重排。
+            text = title,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         // 用 Canvas 画三角：某些 TV 固件字体没有 ▾/▸ 字形，文字箭头会显示成空白
-        val arrowColor = MaterialTheme.colorScheme.primary
+        val arrowColor = MaterialTheme.colorScheme.onSurfaceVariant
         androidx.compose.foundation.Canvas(Modifier.size(10.dp)) {
             val p = androidx.compose.ui.graphics.Path()
             if (expanded) {
@@ -2727,9 +2728,9 @@ private fun SettingsPanelRow(
     Box(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 34.dp)
+            .heightIn(min = 40.dp)
             .onFocusChanged { focused = it.hasFocus }
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(
                 // 统一用纯色：之前的左右渐变会让两列底色不一致（左暗右白）。
                 if (focused) {
@@ -2742,7 +2743,7 @@ private fun SettingsPanelRow(
                 if (focused) 2.dp else 1.dp,
                 if (focused) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                RoundedCornerShape(10.dp),
+                RoundedCornerShape(12.dp),
             ),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -2918,7 +2919,7 @@ private fun SettingsDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 2.dp,
             border = BorderStroke(
@@ -3341,7 +3342,7 @@ private fun SearchSitesDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 2.dp,
             border = BorderStroke(
