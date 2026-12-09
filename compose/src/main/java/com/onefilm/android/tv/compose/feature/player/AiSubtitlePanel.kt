@@ -51,7 +51,10 @@ internal fun buildAiSubtitleItems(
     val modeText = if (cfg.mode == 1) s(R.string.settings_ai_subtitle_mode_translated)
     else s(R.string.settings_ai_subtitle_mode_bilingual)
 
-    val positions = listOf(-40, -20, 0, 20, 40, 60)
+    val positions = listOf(
+        -40, -20, 0, 20, 40, 60, 80,
+        com.onefilm.android.tv.compose.bridge.AI_SUBTITLE_POSITION_CENTER,
+    )
     val colorIds = listOf(
         R.string.ai_color_white,
         R.string.ai_color_red,
@@ -105,7 +108,8 @@ internal fun buildAiSubtitleItems(
             },
         ),
         DanmakuItem(
-            label = "${s(R.string.settings_ai_style_position)} ${if (style.offsetDp > 0) "+${style.offsetDp}" else style.offsetDp}",
+            label = "${s(R.string.settings_ai_style_position)} " +
+                com.onefilm.android.tv.compose.bridge.aiSubtitlePositionLabel(style.offsetDp),
             onClick = cycle(positions, style.offsetDp) { onStyleChange(style.copy(offsetDp = it)) },
         ),
         DanmakuItem(

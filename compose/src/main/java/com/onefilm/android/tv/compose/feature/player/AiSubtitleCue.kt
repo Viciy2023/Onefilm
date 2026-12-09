@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.onefilm.android.tv.compose.R
+import com.onefilm.android.tv.compose.bridge.AI_SUBTITLE_POSITION_CENTER
 import com.onefilm.android.tv.compose.bridge.AiSubtitleStyle
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import kotlinx.coroutines.awaitCancellation
@@ -143,7 +144,11 @@ fun AiSubtitleOverlay(
     if (cue.isNullOrBlank()) return
     val style = ComposeDependencies.aiSubtitle?.subtitleStyleState?.value ?: AiSubtitleStyle()
     val bilingual = cue.contains('\n')
-    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.BottomCenter) {
+    val centered = style.offsetDp == AI_SUBTITLE_POSITION_CENTER
+    BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = if (centered) Alignment.Center else Alignment.BottomCenter,
+    ) {
         val compact = maxWidth < 700.dp
         val baseSize = when {
             compact -> 15f
@@ -168,8 +173,10 @@ fun AiSubtitleOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(
                 horizontal = if (compact) 10.dp else 80.dp,
-                // 正数 offsetDp = 往上移；底部安全距离与硬字幕错开
-                vertical = ((if (compact) compactBottomDp else 40) + style.offsetDp).coerceAtLeast(0).dp,
+                // 正数 offsetDp = 往上移；底部安全距离与硬字幕错开。
+                // 「居中」模式由父容器 Alignment.Center 定位，不再叠加底部留白。
+                vertical = if (centered) 0.dp
+                else ((if (compact) compactBottomDp else 40) + style.offsetDp).coerceAtLeast(0).dp,
             ),
         ) {
             if (caption != null) {

@@ -563,6 +563,7 @@ fun TvosAiSubtitlePreview(
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
     )
     TvosPreviewFrame(modifier = modifier) {
+        val centered = style.offsetDp == com.onefilm.android.tv.compose.bridge.AI_SUBTITLE_POSITION_CENTER
         Box(
             Modifier
                 .fillMaxSize()
@@ -580,9 +581,11 @@ fun TvosAiSubtitlePreview(
             )
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 28.dp)
-                    .offset(y = (-style.offsetDp).dp),
+                    .align(if (centered) Alignment.Center else Alignment.BottomCenter)
+                    .then(
+                        if (centered) Modifier
+                        else Modifier.padding(bottom = 28.dp).offset(y = (-style.offsetDp).dp),
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -594,7 +597,7 @@ fun TvosAiSubtitlePreview(
         }
     }
     TvosPreviewHint(
-        text = "位置 ${if (style.offsetDp > 0) "+${style.offsetDp}" else style.offsetDp} dp · " +
+        text = "位置 ${com.onefilm.android.tv.compose.bridge.aiSubtitlePositionLabel(style.offsetDp)} · " +
             "${if (mode == 0) "双语" else "仅译文"} · " +
             "${"%.1fx".format(style.sizeScale)} · ${listOf("阴影", "描边", "无").getOrElse(style.stroke) { "" }}" +
             (if (style.bold) " · 加粗" else ""),

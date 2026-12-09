@@ -1399,11 +1399,20 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
-                val positions = listOf(-40, -20, 0, 20, 40, 60)
+                val positions = listOf(
+                    -40, -20, 0, 20, 40, 60, 80,
+                    com.onefilm.android.tv.compose.bridge.AI_SUBTITLE_POSITION_CENTER,
+                )
+                val centered = aiStyle.offsetDp ==
+                    com.onefilm.android.tv.compose.bridge.AI_SUBTITLE_POSITION_CENTER
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_ai_style_position),
-                    subtitle = (if (aiStyle.offsetDp > 0) "+${aiStyle.offsetDp}" else aiStyle.offsetDp.toString()) + " dp",
-                    options = positions.map { (if (it > 0) "+$it" else it.toString()) to (aiStyle.offsetDp == it) },
+                    subtitle = com.onefilm.android.tv.compose.bridge.aiSubtitlePositionLabel(aiStyle.offsetDp) +
+                        (if (centered) "" else " dp"),
+                    options = positions.map {
+                        com.onefilm.android.tv.compose.bridge.aiSubtitlePositionLabel(it) to
+                            (aiStyle.offsetDp == it)
+                    },
                 ) { index -> applyAiStyle { it.copy(offsetDp = positions[index]) } }
             }
             }

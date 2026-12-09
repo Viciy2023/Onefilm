@@ -36,13 +36,24 @@ import com.onefilm.android.tv.compose.design.tvos.TvosType
 internal val TvosAiProviders = listOf("有道翻译", "MTranServer", "大模型", "腾讯翻译", "Bing翻译")
 internal val TvosAiColors = listOf("白", "红", "绿", "黄", "随机")
 internal val TvosAiSizes = listOf(0.8f, 1.0f, 1.2f, 1.4f, 1.6f)
-internal val TvosAiPositions = listOf(-40, -20, 0, 20, 40, 60)
+internal val TvosAiPositions = listOf(
+    -40, -20, 0, 20, 40, 60, 80, com.onefilm.android.tv.compose.bridge.AI_SUBTITLE_POSITION_CENTER,
+)
 internal val TvosAiStrokes = listOf("阴影", "描边", "无")
 internal val TvosAiFonts = listOf("默认", "圆体", "衬线")
 
 internal fun tvosAiProviderLabel(index: Int): String = TvosAiProviders.getOrElse(index) { "有道翻译" }
 
-internal fun tvosAiPositionLabel(dp: Int): String = if (dp > 0) "+$dp" else dp.toString()
+internal fun tvosAiPositionLabel(dp: Int): String =
+    com.onefilm.android.tv.compose.bridge.aiSubtitlePositionLabel(dp)
+
+/** 带单位的展示值：数字后面补 dp，「居中」不补。 */
+internal fun tvosAiPositionValue(dp: Int): String =
+    if (dp == com.onefilm.android.tv.compose.bridge.AI_SUBTITLE_POSITION_CENTER) {
+        tvosAiPositionLabel(dp)
+    } else {
+        tvosAiPositionLabel(dp) + " dp"
+    }
 
 /**
  * 模型库：11 个模型 + 当前语种模型的下载/删除。

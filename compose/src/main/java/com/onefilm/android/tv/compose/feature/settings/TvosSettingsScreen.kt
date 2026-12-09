@@ -147,7 +147,7 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
         TvosSettingItem("思考模式", TvosSettingType.Switch, "仅 DeepSeek 系模型生效", on = false),
         TvosSettingItem("上下文", TvosSettingType.Switch, "把前两句识别结果一起送给模型作参考", on = false),
         TvosSettingItem("测试翻译", TvosSettingType.Action, "测试连接与返回"),
-        TvosSettingItem("字幕位置", TvosSettingType.Choice, "0 dp", listOf("-40", "-20", "0", "+20", "+40", "+60")),
+        TvosSettingItem("字幕位置", TvosSettingType.Choice, "0 dp", listOf("-40", "-20", "0", "+20", "+40", "+60", "+80", "居中")),
         TvosSettingItem("字幕颜色", TvosSettingType.Choice, "白", listOf("白", "红", "绿", "黄", "随机")),
         TvosSettingItem("字幕大小", TvosSettingType.Choice, "1.0x", listOf("0.8x", "1.0x", "1.2x", "1.4x", "1.6x")),
         TvosSettingItem("描边样式", TvosSettingType.Choice, "阴影", listOf("阴影", "描边", "无")),
@@ -370,7 +370,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         "思考模式" -> item.copy(on = aiConfig?.thinking == true)
                         "上下文" -> item.copy(on = aiConfig?.context == true)
                         "字幕位置" -> item.copy(
-                            value = tvosAiPositionLabel(aiStyle.offsetDp) + " dp",
+                            value = tvosAiPositionValue(aiStyle.offsetDp),
                             options = TvosAiPositions.map { tvosAiPositionLabel(it) },
                         )
                         "字幕颜色" -> item.copy(
