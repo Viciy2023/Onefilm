@@ -90,7 +90,9 @@ fun TvDrawer(
             // 投影在裁剪外，让面板与内容分层，不再像一块实心板贴在画面上。
             .shadow(elevation = 20.dp, shape = shape, clip = false)
             .clip(shape)
-            .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
+            // 底色与页面底板一致（p.canvas），不再用 p.panel 亮一档；
+            // 透明度跟随「主题透明度」设置（默认 92%），代价是半透明时会被底下的内容轻微染色。
+            .background(p.canvas.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
             .border(1.dp, p.ring, shape)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
