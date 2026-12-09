@@ -781,6 +781,10 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         runCatching { OkHttp.dns().setDoh { Doh.objectFrom(Setting.getDoh()) } }
     }
 
+    override fun dohOptions(): List<Pair<String, String>> = runCatching {
+        VodConfig.get().doh.map { it.getName() to it.toString() }
+    }.getOrDefault(emptyList())
+
     override fun cycleDoh() {
         val items = VodConfig.get().doh
         val current = Setting.getDoh()

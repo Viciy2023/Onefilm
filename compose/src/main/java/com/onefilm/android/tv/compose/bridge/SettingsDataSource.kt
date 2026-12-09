@@ -229,7 +229,8 @@ interface SettingsDataSource {
     }
     /** UI 专用：直接设置 DoH（传 Doh 的 JSON 字符串；空串=跟随配置）。 */
     fun setDoh(value: String) {}
-
+    /** DoH 预设列表（显示名 -> 存储值），供弹窗选项使用。 */
+    fun dohOptions(): List<Pair<String, String>> = emptyList()
     fun cycleDoh()
     fun cyclePlayTimeout()
     fun setIncognito(enabled: Boolean)

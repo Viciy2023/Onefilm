@@ -1071,7 +1071,27 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
-                ActionRow("DoH", snapshot.dohLabel.ifBlank { stringResource(R.string.settings_follow_config) }) { refresh { cycleDoh() } }
+                // DoH：弹窗选择（与启动页同一套弹窗），第一项固定是「跟随配置」
+                val dohPresets = remember(snapshot.dohLabel) {
+                    runCatching { dataSource.dohOptions() }.getOrDefault(emptyList())
+                }
+                val followLabel = stringResource(R.string.settings_follow_config)
+                val dohLabels = listOf(followLabel) + dohPresets.map { it.first }
+                ChoiceRow(
+                    title = "DoH",
+                    subtitle = snapshot.dohLabel.ifBlank { followLabel },
+                    options = dohLabels.mapIndexed { index, label ->
+                        label to if (index == 0) snapshot.dohLabel.isBlank() else label == snapshot.dohLabel
+                    },
+                ) { index ->
+                    if (index == 0) {
+                        refresh { setDoh("") }
+                    } else {
+                        dohPresets.getOrNull(index - 1)?.let { preset ->
+                            refresh { setDoh(preset.second) }
+                        }
+                    }
+                }
             }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
