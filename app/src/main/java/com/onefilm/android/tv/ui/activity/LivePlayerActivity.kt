@@ -412,11 +412,12 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 startupError = startupErrorState.value,
                 onStartupErrorConfirm = {
                     startupErrorState.value = null
+                    stopPlayback()
                     if (startupLive) goToVod() else finish()
                 },
                 onStartupErrorDismiss = { startupErrorState.value = null },
-                onExitApp = { finishAffinity() },
-                onBackToVod = { if (startupLive) goToVod() else finish() },
+                onExitApp = { stopPlayback(); finishAffinity() },
+                onBackToVod = { stopPlayback(); if (startupLive) goToVod() else finish() },
                 groups = groupItems,
                 channels = channelItems,
                 groupIndex = groupIndexState.value,
@@ -477,7 +478,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                             }
                         }
                 },
-                onBack = { finish() },
+                onBack = { stopPlayback(); finish() },
                 onPreviousChannel = { controller.prevChannel() },
                 onNextChannel = { controller.nextChannel() },
                 isMobile = isMobile,
@@ -779,8 +780,14 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         super.onDestroy()
     }
 
+    /** 退出直播前显式停掉播放与前台服务，避免回到点播后声音还在后台。 */
+    private fun stopPlayback() {
+        if (this::legacy.isInitialized) runCatching { legacy.release() }
+    }
+
     /** 启动即直播失败或返回点播：清任务并进入点播主界面。 */
     private fun goToVod() {
+        stopPlayback()
         // 手机宿主是竖屏的 MobileComposeActivity；TV/LITE 仍是 ComposeMainActivity。
         val host = if (packageName.endsWith(".mobile")) {
             runCatching {
