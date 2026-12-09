@@ -748,11 +748,11 @@ fun PlayerControls(
 
             Row(
                 Modifier.align(Alignment.Center),
-                horizontalArrangement = Arrangement.spacedBy(if (inline) 40.dp else 110.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (inline) 40.dp else 88.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!inline) {
-                    IconAction(PlayerGlyph.Previous, 84.dp, enabled = onPrevious != null) {
+                    IconAction(PlayerGlyph.Previous, 116.dp, enabled = onPrevious != null) {
                         onPrevious?.invoke()
                     }
                 }
@@ -780,11 +780,11 @@ fun PlayerControls(
                     PlayerIcon(
                         glyph = if (session.isPlaying) PlayerGlyph.Pause else PlayerGlyph.Play,
                         tint = if (playButtonFocused) Color.Black else Ink,
-                        modifier = Modifier.size(if (inline) 20.dp else 30.dp),
+                        modifier = Modifier.size(if (inline) 36.dp else 84.dp),
                     )
                 }
                 if (!inline) {
-                    IconAction(PlayerGlyph.Next, 84.dp, enabled = onNext != null) {
+                    IconAction(PlayerGlyph.Next, 116.dp, enabled = onNext != null) {
                         onNext?.invoke()
                     }
                 }
