@@ -21,7 +21,9 @@ def appVersionName = project.findProperty('onefilm.versionName') ?: '0.1.7'
 def appVersionCode = (project.findProperty('onefilm.versionCode') ?: '8').toString().toInteger()
 def liteVersionName = "${appVersionName}-lite"
 def liteUpdateUrl = project.findProperty('onefilm.liteUpdateStableUrl')
-        ?: 'https://onefilmapk.alibabagroup.de5.net/onefilm-lite.json'
+        ?: ((project.findProperty('updateChannel') ?: 'stable').toString().toLowerCase() == 'next'
+                ? 'https://onefilmapk.alibabagroup.de5.net/onefilm-next-lite.json'
+                : 'https://onefilmapk.alibabagroup.de5.net/onefilm-lite.json')
 
 android {
     namespace = 'com.onefilm.android.tv'
