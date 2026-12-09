@@ -783,10 +783,17 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun cycleDoh() {
         val items = VodConfig.get().doh
-        if (items.isEmpty()) return
-        val current = items.indexOf(Doh.objectFrom(Setting.getDoh()))
-        val next = items[(current + 1).takeIf { it >= 0 }?.mod(items.size) ?: 0]
-        Setting.putDoh(next.toString())
+        val current = Setting.getDoh()
+        // 第一档固定是「跟随配置」（空值）：之前只在预设之间循环，一旦设成预设就回不到默认，
+        // 网络连不上该 DNS 时会导致所有域名解析失败（播放 0 KB/s）。
+        val currentIndex = if (current.isBlank()) {
+            0
+        } else {
+            (items.indexOf(Doh.objectFrom(current)) + 1).takeIf { it > 0 } ?: 0
+        }
+        val nextIndex = (currentIndex + 1) % (items.size + 1)
+        val next = if (nextIndex == 0) "" else items[nextIndex - 1].toString()
+        Setting.putDoh(next)
         // 立即重新初始化 OkHttp 的 DNS，无需重启 App。
         runCatching { OkHttp.dns().setDoh { Doh.objectFrom(Setting.getDoh()) } }
     }
