@@ -194,24 +194,16 @@ private fun MobileCategoryFilterDialog(
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(group.options, key = { it.value }) { option ->
                                 val checked = selected[group.key] == option.value
-                                Text(
+                                // 统一胶囊：选中=深色填充 + 白字（与首页分类、继续观看同一套）
+                                com.onefilm.android.tv.mobileui.design.MobileTag(
                                     text = option.name.ifBlank { option.value },
-                                    fontSize = 12.sp,
-                                    color = if (checked) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(
-                                            if (checked) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.surfaceVariant,
+                                    selected = checked,
+                                    onClick = {
+                                        onSelect(
+                                            if (checked) selected - group.key
+                                            else selected + (group.key to option.value),
                                         )
-                                        .clickable {
-                                            onSelect(
-                                                if (checked) selected - group.key
-                                                else selected + (group.key to option.value),
-                                            )
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    },
                                 )
                             }
                         }

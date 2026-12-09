@@ -441,25 +441,25 @@ fun MobileDetailScreen(
                             }
                             Spacer(Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(
-                                    onClick = { startPlay(openPlayer = false) },
+                                com.onefilm.android.tv.mobileui.design.MobileButton(
+                                    text = stringResource(AppR.string.play),
+                                    modifier = Modifier.weight(1f),
+                                    style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Primary,
                                     enabled = !starting && !siteLoading && !siteSearching && episodes.isNotEmpty(),
-                                ) {
-                                    Text(stringResource(AppR.string.play))
-                                }
-                                TextButton(
+                                    onClick = { startPlay(openPlayer = false) },
+                                )
+                                com.onefilm.android.tv.mobileui.design.MobileButton(
+                                    text = if (favorite) stringResource(AppR.string.keep_add)
+                                    else stringResource(AppR.string.keep),
+                                    modifier = Modifier.weight(1f),
+                                    style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
                                     onClick = {
                                         runCatching {
                                             ComposeDependencies.favoriteStore.toggle(playKey, playId, "", data.title, data.posterUrl)
                                             favorite = ComposeDependencies.favoriteStore.isFavorite(playKey, playId)
                                         }
                                     },
-                                ) {
-                                    Text(
-                                        if (favorite) stringResource(AppR.string.keep_add)
-                                        else stringResource(AppR.string.keep),
-                                    )
-                                }
+                                )
                             }
                             if (data.flags.size > 1) {
                                 Spacer(Modifier.height(12.dp))
@@ -520,7 +520,8 @@ fun MobileDetailScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(
-                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                    // 当前集：整格反色填充，远距离也能一眼看出
+                                    if (selected) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                 )
                                 .clickable {
@@ -535,7 +536,7 @@ fun MobileDetailScreen(
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                color = if (selected) MaterialTheme.colorScheme.primary
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary
                                 else MaterialTheme.colorScheme.onSurface,
                             )
                         }

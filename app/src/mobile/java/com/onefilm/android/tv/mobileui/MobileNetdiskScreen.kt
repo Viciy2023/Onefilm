@@ -504,45 +504,43 @@ private fun CompactField(
     keyboardType: KeyboardType = KeyboardType.Text,
 ) {
     var focused by remember { mutableStateOf(false) }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(34.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (focused) MaterialTheme.colorScheme.surfaceVariant
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-            )
-            .border(
-                if (focused) 2.dp else 1.dp,
-                if (focused) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                RoundedCornerShape(10.dp),
-            ),
-    ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = TextStyle(fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-            decorationBox = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isBlank()) {
-                        Text(
-                            hint,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    inner()
-                }
-            },
+    // 常显 label：输入后占位符会消失，用户就分不清是哪个字段了。
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = hint,
+            fontSize = 11.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
+        Spacer(Modifier.height(4.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (focused) MaterialTheme.colorScheme.surfaceVariant
+                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                )
+                .border(
+                    if (focused) 2.dp else 1.dp,
+                    if (focused) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    RoundedCornerShape(12.dp),
+                ),
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { inner() } },
+            )
+        }
     }
 }
 
@@ -641,7 +639,7 @@ private fun MobileDriveDialog(
                             Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_select_dir))
                         }
                     }
-                    1 -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    1 -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CompactField(
                             url,
                             stringResource(com.onefilm.android.tv.compose.R.string.netdisk_webdav_url),
@@ -665,7 +663,7 @@ private fun MobileDriveDialog(
                             KeyboardType.Password,
                         )
                     }
-                    else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CompactField(
                             url,
                             stringResource(com.onefilm.android.tv.compose.R.string.netdisk_alist_url),
