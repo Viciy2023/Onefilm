@@ -35,6 +35,8 @@ fun TvTagButton(
     enabled: Boolean = true,
     /** 只作状态展示（如「当前」）：保留按钮外观，但不抢占焦点、不响应点击。 */
     readOnly: Boolean = false,
+    /** 主按钮（保存 / 完成）：常驻填充态，不依赖焦点 */
+    primary: Boolean = false,
     /** 危险动作（清除 / 删除）：文字与描边使用错误色 */
     danger: Boolean = false,
     onClick: () -> Unit,
@@ -43,8 +45,9 @@ fun TvTagButton(
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(10.dp)
     val highlighted = selected || focused
+    val filled = highlighted || primary
     val contentColor = when {
-        highlighted -> MaterialTheme.colorScheme.background
+        filled -> MaterialTheme.colorScheme.background
         danger -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurface
     }
@@ -53,7 +56,7 @@ fun TvTagButton(
             .height(32.dp)
             .clip(shape)
             .background(
-                if (highlighted) {
+                if (filled) {
                     Brush.horizontalGradient(
                         listOf(
                             MaterialTheme.colorScheme.onSurface,

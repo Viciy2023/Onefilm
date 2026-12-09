@@ -2153,6 +2153,7 @@ private fun ConfigEditPanel(
                     text = if (loading) stringResource(R.string.settings_saving) else stringResource(R.string.settings_save),
                     onClick = onSave,
                     enabled = !loading && url.isNotBlank(),
+                    primary = true,
                 )
                 SettingsButton(
                     text = stringResource(R.string.settings_cancel),
@@ -2344,12 +2345,21 @@ private fun ConfigTextField(
     fieldModifier: Modifier = Modifier,
     password: Boolean = false,
 ) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = placeholder,
+            fontSize = 12.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+        )
     SettingsPanelRow(Modifier.fillMaxWidth()) {
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            textStyle = TextStyle(fontSize = 25.sp, color = MaterialTheme.colorScheme.onSurface),
+            textStyle = TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             visualTransformation = if (password) {
                 PasswordVisualTransformation()
@@ -2357,21 +2367,9 @@ private fun ConfigTextField(
                 VisualTransformation.None
             },
             modifier = fieldModifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-            decorationBox = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isBlank()) {
-                        Text(
-                            placeholder,
-                            fontSize = 20.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    inner()
-                }
-            },
+            decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { inner() } },
         )
+    }
     }
 }
 
@@ -2630,6 +2628,7 @@ private fun SettingsButton(
         text = text,
         modifier = modifier,
         enabled = enabled,
+        primary = primary,
         danger = danger,
         onClick = onClick,
     )
