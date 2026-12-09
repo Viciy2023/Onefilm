@@ -794,4 +794,5 @@
     <string name="settings_items_count">共 %1$d 項設定</string>
     <string name="settings_saved_lines_empty">還沒有已儲存線路</string>
     <string name="settings_load_timeout">載入逾時，請檢查網路或介面位址。</string>
+    <string name="settings_delete_line_confirm">刪除這條線路？</string>
 </resources>

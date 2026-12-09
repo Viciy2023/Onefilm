@@ -794,4 +794,5 @@
     <string name="settings_items_count">共 %1$d 项设置</string>
     <string name="settings_saved_lines_empty">还没有已保存线路</string>
     <string name="settings_load_timeout">加载超时，请检查网络或接口地址。</string>
+    <string name="settings_delete_line_confirm">删除这条线路？</string>
 </resources>

@@ -2137,25 +2137,19 @@ fun SettingsScreen(
             padding = 18.dp,
         ) {
             Text(stringResource(R.string.settings_clear_cache_confirm), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                stringResource(R.string.settings_clear_cache_hint),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            ) {
+            Spacer(Modifier.height(8.dp))
+            SettingsDialogMessage(stringResource(R.string.settings_clear_cache_hint))
+            Spacer(Modifier.height(18.dp))
+            SettingsDialogActions {
                 SettingsButton(
                     text = stringResource(R.string.settings_cancel),
                     onClick = { showClearCacheConfirm = false },
-                    modifier = Modifier.focusRequester(clearCancelFocus),
+                    modifier = Modifier.weight(1f).focusRequester(clearCancelFocus),
                 )
                 SettingsButton(
                     text = stringResource(R.string.settings_clear),
-                    danger = true,
+                    dangerSolid = true,
+                    modifier = Modifier.weight(1f),
                     onClick = {
                         dataSource.clearCache()
                         snapshot = dataSource.load().copy(cacheSizeLabel = resContext.getString(R.string.settings_calculating))
@@ -2165,7 +2159,6 @@ fun SettingsScreen(
                             if (label.isNotBlank()) snapshot = snapshot.copy(cacheSizeLabel = label)
                         }
                     },
-                    primary = true,
                 )
             }
         }
@@ -2181,7 +2174,18 @@ fun SettingsScreen(
                 text = stringResource(R.string.settings_poster_style_hint),
                 fontSize = 16.sp,
                 lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
             )
+            Spacer(Modifier.height(18.dp))
+            SettingsDialogActions {
+                SettingsButton(
+                    text = stringResource(R.string.settings_got_it),
+                    primary = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = { showPosterStyleHint = false },
+                )
+            }
         }
     }
 
@@ -2204,23 +2208,20 @@ fun SettingsScreen(
                 text = configMessageTitle ?: if (configMessageSuccess) stringResource(R.string.settings_loaded) else stringResource(R.string.settings_load_failed),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = message,
-                fontSize = 12.sp,
-                color = if (configMessageSuccess) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.error,
-            )
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            Spacer(Modifier.height(8.dp))
+            SettingsDialogMessage(message, error = !configMessageSuccess)
+            Spacer(Modifier.height(18.dp))
+            SettingsDialogActions {
                 SettingsButton(
                     text = stringResource(R.string.settings_got_it),
+                    primary = true,
+                    modifier = Modifier.weight(1f).focusRequester(messageFocus),
                     onClick = {
                         configMessage = null
                         restoreConfigRowFocus(messageType)
                     },
-                    modifier = Modifier.focusRequester(messageFocus),
                 )
             }
         }
@@ -2250,9 +2251,23 @@ private fun ConfigEditPanel(
 ) {
     // 触屏设备不自动聚焦输入框，避免进入编辑页就弹出软键盘遮挡内容。
     var showQr by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<PickerLine?>(null) }
     val pickerLines = remember(savedLines, depotLines) {
         depotLines.map { PickerLine(it.name, it.url, it.current, deletable = false) } +
             savedLines.map { PickerLine(it.name, it.url, it.current) }
+    }
+    // 删除线路必须先确认（不再点一下就删）
+    pendingDelete?.let { line ->
+        SettingsConfirmDialog(
+            title = stringResource(R.string.settings_delete_line_confirm),
+            message = line.name.ifBlank { line.url },
+            confirmText = stringResource(R.string.common_delete),
+            onConfirm = {
+                pendingDelete = null
+                savedLines.firstOrNull { it.url == line.url }?.let { onDeleteSaved(it) }
+            },
+            onDismiss = { pendingDelete = null },
+        )
     }
     Column(
         Modifier.fillMaxSize().padding(12.dp),
@@ -2275,9 +2290,7 @@ private fun ConfigEditPanel(
                     depot != null -> onLoadDepot(depot)
                 }
             },
-            onDelete = { line ->
-                savedLines.firstOrNull { it.url == line.url }?.let { onDeleteSaved(it) }
-            },
+            onDelete = { line -> pendingDelete = line },
         )
         ConfigTextField(
             value = name,
@@ -2355,8 +2368,21 @@ private fun AiEndpointPanel(
     val keyFieldFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     var showQr by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<PickerLine?>(null) }
     val pickerLines = remember(savedLines) {
         savedLines.map { PickerLine(it.name, it.url, it.current) }
+    }
+    pendingDelete?.let { line ->
+        SettingsConfirmDialog(
+            title = stringResource(R.string.settings_delete_line_confirm),
+            message = line.name.ifBlank { line.url },
+            confirmText = stringResource(R.string.common_delete),
+            onConfirm = {
+                pendingDelete = null
+                savedLines.firstOrNull { it.url == line.url }?.let { onDeleteSaved(it) }
+            },
+            onDismiss = { pendingDelete = null },
+        )
     }
     LaunchedEffect(Unit) {
         if (touch) return@LaunchedEffect
@@ -2379,9 +2405,7 @@ private fun AiEndpointPanel(
             onSelect = { line ->
                 savedLines.firstOrNull { it.url == line.url }?.let { onLoadSaved(it) }
             },
-            onDelete = { line ->
-                savedLines.firstOrNull { it.url == line.url }?.let { onDeleteSaved(it) }
-            },
+            onDelete = { line -> pendingDelete = line },
         )
         ConfigTextField(
             value = name,
@@ -2760,8 +2784,21 @@ private fun EpgEditPanel(
 ) {
     val fieldFocus = remember { FocusRequester() }
     var showQr by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<PickerLine?>(null) }
     val pickerLines = remember(saved) {
         saved.map { PickerLine(it.name, it.url, it.current) }
+    }
+    pendingDelete?.let { line ->
+        SettingsConfirmDialog(
+            title = stringResource(R.string.settings_delete_line_confirm),
+            message = line.name.ifBlank { line.url },
+            confirmText = stringResource(R.string.common_delete),
+            onConfirm = {
+                pendingDelete = null
+                saved.firstOrNull { it.url == line.url }?.let { onDeleteSaved(it) }
+            },
+            onDismiss = { pendingDelete = null },
+        )
     }
     Column(
         Modifier.fillMaxSize().padding(12.dp),
@@ -2779,9 +2816,7 @@ private fun EpgEditPanel(
             onSelect = { line ->
                 saved.firstOrNull { it.url == line.url }?.let { onSelectSaved(it) }
             },
-            onDelete = { line ->
-                saved.firstOrNull { it.url == line.url }?.let { onDeleteSaved(it) }
-            },
+            onDelete = { line -> pendingDelete = line },
         )
         ConfigTextField(
             value = name,
@@ -2891,18 +2926,22 @@ private fun SettingsButton(
     primary: Boolean = false,
     enabled: Boolean = true,
     danger: Boolean = false,
+    dangerSolid: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    // 统一 40dp / 圆角 12（预览 10.1 按钮规格）。
+    // 统一 40dp / 圆角 12：
+    // primary=反色底；danger=透明底+描边+红字（页面内危险动作）；dangerSolid=实色红（弹窗确认）
     val shape = RoundedCornerShape(12.dp)
     val bg = when {
         !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         primary -> MaterialTheme.colorScheme.onSurface
-        else -> Color.Transparent
+        dangerSolid -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.surface
     }
     val fg = when {
         !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
         primary -> MaterialTheme.colorScheme.background
+        dangerSolid -> Color.White
         danger -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurface
     }
@@ -2912,18 +2951,18 @@ private fun SettingsButton(
             .clip(shape)
             .background(bg)
             .then(
-                if (primary) {
+                if (primary || dangerSolid) {
                     Modifier
                 } else {
                     Modifier.border(
                         1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f),
                         shape,
                     )
                 },
             )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -2933,6 +2972,64 @@ private fun SettingsButton(
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
+    }
+}
+
+/** 弹窗说明文字：13sp / 行高 18 / 居中（与预览一致）。 */
+@Composable
+private fun SettingsDialogMessage(text: String, error: Boolean = false) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        color = if (error) MaterialTheme.colorScheme.error
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+}
+
+/** 弹窗按钮行：占满宽度、等分、8dp 间距。 */
+@Composable
+private fun SettingsDialogActions(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+/** 统一确认弹窗：取消在左、破坏性操作在右（实色红）。 */
+@Composable
+private fun SettingsConfirmDialog(
+    title: String,
+    message: String,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SettingsDialog(onDismiss = onDismiss, width = 340.dp) {
+        Text(
+            text = title,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        SettingsDialogMessage(message)
+        Spacer(Modifier.height(18.dp))
+        SettingsDialogActions {
+            SettingsButton(
+                text = stringResource(R.string.settings_cancel),
+                modifier = Modifier.weight(1f),
+                onClick = onDismiss,
+            )
+            SettingsButton(
+                text = confirmText,
+                modifier = Modifier.weight(1f),
+                dangerSolid = true,
+                onClick = onConfirm,
+            )
+        }
     }
 }
 
@@ -3616,29 +3713,20 @@ private fun ChoiceRow(
     if (dialogVisible) {
         SettingsDialog(
             onDismiss = { dialogVisible = false },
-            width = when {
-                options.size <= 2 -> 260.dp
-                options.size == 3 -> 300.dp
-                options.size == 4 -> 340.dp
-                else -> 380.dp
-            },
-            padding = 10.dp,
+            width = 340.dp,
         ) {
             Text(
-                title,
+                text = title,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
             )
             if (!subtitle.isNullOrBlank()) {
-                Text(
-                    subtitle,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 6.dp),
-                )
+                Spacer(Modifier.height(8.dp))
+                SettingsDialogMessage(subtitle)
             }
+            Spacer(Modifier.height(14.dp))
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -3646,7 +3734,6 @@ private fun ChoiceRow(
             ) {
                 options.forEachIndexed { index, (label, _) ->
                     val selected = draftIndex == index
-                    var optionFocused by remember { mutableStateOf(false) }
                     Box(
                         Modifier
                             .height(32.dp)
@@ -3660,10 +3747,8 @@ private fun ChoiceRow(
                                     Modifier.focusRequester(firstOptionFocus)
                                 } else Modifier,
                             )
-                            .clickable {
-                                onSelect(index)
-                                dialogVisible = false
-                            }
+                            // 只改草稿，点「完成」才真正写入设置
+                            .clickable { draftIndex = index }
                             .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -3676,6 +3761,23 @@ private fun ChoiceRow(
                         )
                     }
                 }
+            }
+            Spacer(Modifier.height(18.dp))
+            SettingsDialogActions {
+                SettingsButton(
+                    text = stringResource(R.string.settings_cancel),
+                    modifier = Modifier.weight(1f),
+                    onClick = { dialogVisible = false },
+                )
+                SettingsButton(
+                    text = stringResource(R.string.settings_done),
+                    primary = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        if (draftIndex >= 0) onSelect(draftIndex)
+                        dialogVisible = false
+                    },
+                )
             }
         }
     }
@@ -3837,11 +3939,11 @@ private fun SearchSitesDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 40.dp),
         ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = stringResource(R.string.settings_search_sites),
