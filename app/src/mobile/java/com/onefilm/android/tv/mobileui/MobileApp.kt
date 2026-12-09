@@ -1170,21 +1170,11 @@ private fun MobileLibraryScreen(
                 stringResource(R.string.mobile_library_history),
                 stringResource(R.string.mobile_library_netdisk),
             ).forEachIndexed { index, label ->
-                val active = initialTab == index
-                Text(
+                // 统一胶囊：选中=深色填充 + 白字（与首页分类、筛选面板同一套）
+                com.onefilm.android.tv.mobileui.design.MobileTag(
                     text = label,
-                    color = if (active) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                            else Color.Transparent,
-                        )
-                        .clickable { onTabChange(index) }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    selected = initialTab == index,
+                    onClick = { onTabChange(index) },
                 )
             }
         }
@@ -1196,7 +1186,20 @@ private fun MobileLibraryScreen(
         } else if (data == null) {
             MobileLoading()
         } else if (items.isEmpty()) {
-            MobileHint(stringResource(R.string.mobile_library_empty))
+            // 空状态统一模板：图标 + 标题 + 说明（收藏与历史各一套文案）
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                com.onefilm.android.tv.mobileui.design.MobileEmptyState(
+                    icon = if (initialTab == 1) "◷" else "☆",
+                    title = stringResource(
+                        if (initialTab == 1) R.string.mobile_empty_history_title
+                        else R.string.mobile_empty_favorites_title,
+                    ),
+                    description = stringResource(
+                        if (initialTab == 1) R.string.mobile_empty_history_desc
+                        else R.string.mobile_empty_favorites_desc,
+                    ),
+                )
+            }
         } else if (com.onefilm.android.tv.compose.design.PosterStyleController.horizontal) {
             // 横版海报：收藏/历史与首页统一为一行两列 16:9，长按删除。
             com.onefilm.android.tv.mobileui.component.MobileLandscapeGrid(

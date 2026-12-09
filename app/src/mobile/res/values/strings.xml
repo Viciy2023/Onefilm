@@ -79,6 +79,10 @@
     <string name="mobile_library_delete_confirm">Delete this record?</string>
     <string name="mobile_library_netdisk">Netdisk</string>
     <string name="mobile_library_history">History</string>
+    <string name="mobile_empty_favorites_title">No favorites yet</string>
+    <string name="mobile_empty_favorites_desc">Tap Favorite on a detail page and it will show up here</string>
+    <string name="mobile_empty_history_title">No watch history yet</string>
+    <string name="mobile_empty_history_desc">Titles you watch will appear here; swipe to delete</string>
     <string name="mobile_library_empty">Nothing here yet</string>
     <string name="mobile_library_swipe_hint">Swipe left or right on an item to delete</string>
     <string name="mobile_unnamed">Untitled</string>

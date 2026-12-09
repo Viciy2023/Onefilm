@@ -79,6 +79,10 @@
     <string name="mobile_library_delete_confirm">刪除這條記錄？</string>
     <string name="mobile_library_netdisk">網盤</string>
     <string name="mobile_library_history">歷史</string>
+    <string name="mobile_empty_favorites_title">還沒有收藏</string>
+    <string name="mobile_empty_favorites_desc">在詳情頁點「收藏」，之後就能在這裡快速找到</string>
+    <string name="mobile_empty_history_title">還沒有觀看紀錄</string>
+    <string name="mobile_empty_history_desc">看過的影片會自動出現在這裡，可左滑刪除</string>
     <string name="mobile_library_empty">這裡還沒有內容</string>
     <string name="mobile_library_swipe_hint">向左或向右滑動項目即可刪除</string>
     <string name="mobile_unnamed">未命名</string>
