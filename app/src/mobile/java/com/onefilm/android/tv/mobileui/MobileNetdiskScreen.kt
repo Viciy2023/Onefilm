@@ -263,22 +263,19 @@ fun MobileNetdiskScreen(
     }
 
     deleting?.let { item ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_edit)) },
-            text = { Text(item.name.ifBlank { stringResource(com.onefilm.android.tv.compose.R.string.netdisk_unnamed) }) },
-            confirmButton = {
-                TextButton(onClick = {
-                    dataSource.deleteDrive(item.id)
-                    drives = dataSource.listDrives()
-                    deleting = null
-                }) { Text(stringResource(com.onefilm.android.tv.compose.R.string.common_delete)) }
+        val name = item.name.ifBlank { stringResource(com.onefilm.android.tv.compose.R.string.netdisk_unnamed) }
+        com.onefilm.android.tv.mobileui.design.MobileConfirmDialog(
+            title = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_delete_title, name),
+            message = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_delete_message, name),
+            confirmText = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_delete_action),
+            cancelText = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
+            destructive = true,
+            onConfirm = {
+                dataSource.deleteDrive(item.id)
+                drives = dataSource.listDrives()
+                deleting = null
             },
-            dismissButton = {
-                TextButton(onClick = { deleting = null }) {
-                    Text(stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel))
-                }
-            },
+            onDismiss = { deleting = null },
         )
     }
 }
@@ -827,45 +824,72 @@ private fun MobileFolderPicker(
                 .orEmpty()
         }.getOrDefault(emptyList())
     }
-    AlertDialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_select_dir), fontSize = 16.sp) },
-        text = {
-            Column {
-                Text(
-                    dir.absolutePath,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { dir.parentFile?.let { parent -> dir = parent } }) {
-                        Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_parent_dir), fontSize = 13.sp)
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            Modifier.fillMaxSize().padding(22.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            com.onefilm.android.tv.mobileui.design.MobileDialogCard(
+                title = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_select_dir),
+                message = dir.absolutePath,
+                content = {
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MobileDialogTextAction(
+                                text = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_parent_dir),
+                                onClick = { dir.parentFile?.let { parent -> dir = parent } },
+                            )
+                            Spacer(Modifier.weight(1f))
+                        }
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                            items(children) { child ->
+                                Text(
+                                    text = child.name,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { dir = child }
+                                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                                )
+                            }
+                        }
                     }
-                    TextButton(onClick = { onPick(dir.absolutePath) }) {
-                        Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_use_dir), fontSize = 13.sp)
-                    }
-                }
-                LazyColumn(Modifier.height(300.dp)) {
-                    items(children) { child ->
-                        Text(
-                            text = child.name,
-                            fontSize = 14.sp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { dir = child }
-                                .padding(vertical = 10.dp, horizontal = 4.dp),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel))
-            }
-        },
+                },
+                actions = {
+                    com.onefilm.android.tv.mobileui.design.MobileDialogButton(
+                        text = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
+                        modifier = Modifier.weight(1f),
+                        onClick = onDismiss,
+                    )
+                    com.onefilm.android.tv.mobileui.design.MobileDialogButton(
+                        text = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_use_dir),
+                        modifier = Modifier.weight(1f),
+                        style = com.onefilm.android.tv.mobileui.design.MobileDialogButtonStyle.Primary,
+                        onClick = { onPick(dir.absolutePath) },
+                    )
+                },
+            )
+        }
+    }
+}
+
+/** 弹窗内的小号文字动作（如「上一级」）。 */
+@Composable
+private fun MobileDialogTextAction(text: String, onClick: () -> Unit) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
     )
 }

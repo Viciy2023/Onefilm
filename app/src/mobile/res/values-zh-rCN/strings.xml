@@ -225,4 +225,10 @@
     <string name="mobile_netdisk_empty_title">还没有网盘</string>
     <string name="mobile_update_latest">已是最新版本</string>
     <string name="mobile_update_checking">正在检查更新…</string>
+    <string name="mobile_library_long_press_hint">长按删除</string>
+    <string name="mobile_library_delete_desc">该记录会从本机移除，不影响接口里的内容。</string>
+    <string name="mobile_home_error_eyebrow">加载失败</string>
+    <string name="mobile_home_error_title">首页数据没有加载出来</string>
+    <string name="mobile_home_error_desc">接口地址可能失效，或当前网络不可用。可以先去配置接口，或直接重试。</string>
+    <string name="mobile_home_error_footer">已保存的接口不会因为这次失败被清除</string>
 </resources>

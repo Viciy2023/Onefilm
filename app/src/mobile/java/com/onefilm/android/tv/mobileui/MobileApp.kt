@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -471,11 +472,13 @@ fun MobileApp() {
         )
     }
     panLink?.let { url ->
-        com.onefilm.android.tv.compose.design.component.PanQrDialog(
+        com.onefilm.android.tv.mobileui.design.MobileQrDialog(
             title = "扫码打开网页版配置中心",
             message = "用手机扫码打开链接。",
             content = url,
-        ) { panLink = null }
+            closeText = stringResource(com.onefilm.android.tv.compose.R.string.pan_close),
+            onClose = { panLink = null },
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -650,6 +653,7 @@ fun MobileApp() {
                     MobileTab.HOME -> MobileHomeScreen(
                         state = homeState,
                         onRetry = { homeRefresh++ },
+                        onOpenConfig = { tab = MobileTab.SETTINGS },
                         onCardClick = ::openSearchFirst,
                         onCategoryClick = { categoryTarget = it },
                         onHomeClick = { showSitePicker = true },
@@ -784,70 +788,72 @@ private fun MobileSearchBar(
             // 去掉右侧「搜索」按钮后输入框整行铺满；软键盘回车即搜（ImeAction.Search 已就绪）。
             modifier = Modifier.fillMaxWidth().height(40.dp),
             decorationBox = { innerTextField ->
-                Box(
+                Row(
                     Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                        .border(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                            RoundedCornerShape(12.dp),
-                        )
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.CenterStart,
+                        // 预览里搜索框是无边框的纯填充块
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (query.isEmpty()) {
-                        Text(
-                            stringResource(R.string.mobile_search_hint),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
-                        )
+                    // 与预览一致：搜索框左侧一个放大镜图标
+                    androidx.compose.material3.Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                stringResource(R.string.mobile_search_hint),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 13.sp,
+                            )
+                        }
+                        innerTextField()
                     }
-                    innerTextField()
                 }
             },
         )
     }
 }
 
-/** 底部导航：无边框，选中项用主题色高亮；图标在左、文字在右。 */
+/** 底部导航：上图标下文字（预览 10.1），选中用主文字色 + SemiBold，不做胶囊底。 */
 @Composable
 private fun MobileNavBar(selected: MobileTab, onSelect: (MobileTab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MobileTab.entries.forEach { tab ->
             val active = tab == selected
-            val tint = if (active) MaterialTheme.colorScheme.primary
+            val tint = if (active) MaterialTheme.colorScheme.onBackground
             else MaterialTheme.colorScheme.onSurfaceVariant
-            Row(
+            Column(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                        else Color.Transparent,
-                    )
                     .clickable { onSelect(tab) }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 androidx.compose.material3.Icon(
                     imageVector = tab.icon,
                     contentDescription = stringResource(tab.labelRes),
                     tint = tint,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = stringResource(tab.labelRes),
                     color = tint,
-                    fontSize = 13.sp,
+                    fontSize = 10.5.sp,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 )
             }
@@ -859,25 +865,23 @@ private fun MobileNavBar(selected: MobileTab, onSelect: (MobileTab) -> Unit) {
 private fun MobileHomeScreen(
     state: HomeUiState,
     onRetry: () -> Unit,
+    onOpenConfig: () -> Unit,
     onCardClick: (MediaCard) -> Unit,
     onCategoryClick: (HomeCategory) -> Unit,
     onHomeClick: () -> Unit,
 ) {
-    // 「主页」chip 常驻：没有接口 / 加载失败时也要能点开首页数据源面板
-    val loadedCategories = (state as? HomeUiState.Content)?.feed?.categories.orEmpty()
     Column(Modifier.fillMaxSize()) {
-        if (state !is HomeUiState.Content) {
-            MobileHomeCategoryChips(
-                categories = emptyList(),
-                chipsHeight = 46.dp,
-                onCategoryClick = onCategoryClick,
-                onHomeClick = onHomeClick,
-            )
-        }
         when (state) {
             HomeUiState.Loading -> MobileLoading()
-            HomeUiState.Empty -> MobileStatus(stringResource(R.string.mobile_home_empty), onRetry)
-            is HomeUiState.Error -> MobileStatus(state.message, onRetry)
+            HomeUiState.Empty -> MobileWelcomeScreen(
+                onOpenConfig = onOpenConfig,
+                onRetry = onRetry,
+            )
+            is HomeUiState.Error -> MobileWelcomeScreen(
+                errorMessage = state.message,
+                onOpenConfig = onOpenConfig,
+                onRetry = onRetry,
+            )
             is HomeUiState.Content -> MobileHomeContent(state, onCardClick, onCategoryClick, onHomeClick)
         }
     }
@@ -1209,35 +1213,37 @@ private fun MobileLibraryScreen(
                     onAction = if (initialTab == 0) onGoHome else null,
                 )
             }
+        } else if (initialTab == 0) {
+            // 收藏：3 列海报墙（与首页一致），长按弹出删除确认。
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(items, key = { "${it.key}|${it.id}" }) { card ->
+                    com.onefilm.android.tv.mobileui.component.MobilePosterCardFill(
+                        card = card,
+                        onClick = { onCardClick(card) },
+                        onLongClick = { pendingDelete = card },
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.mobile_library_long_press_hint),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+            )
         } else if (com.onefilm.android.tv.compose.design.PosterStyleController.horizontal) {
-            // 横版海报：收藏/历史与首页统一为一行两列 16:9，长按删除。
+            // 横版海报：历史与首页统一为一行两列 16:9，长按删除。
             com.onefilm.android.tv.mobileui.component.MobileLandscapeGrid(
                 items = items,
                 modifier = Modifier.weight(1f),
                 onCardClick = onCardClick,
                 onCardLongClick = { pendingDelete = it },
             )
-            pendingDelete?.let { card ->
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { pendingDelete = null },
-                    text = { Text(stringResource(R.string.mobile_library_delete_confirm)) },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            pendingDelete = null
-                            scope.launch {
-                                if (initialTab == 1) dataSource.deleteHistory(card)
-                                else dataSource.deleteFavorite(card)
-                                data = runCatching { dataSource.load() }.getOrNull()
-                            }
-                        }) { Text(stringResource(R.string.menu_delete)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { pendingDelete = null }) {
-                            Text(stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel))
-                        }
-                    },
-                )
-            }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -1247,11 +1253,8 @@ private fun MobileLibraryScreen(
                     MobileSwipeDeleteRow(
                         card = card,
                         onClick = { onCardClick(card) },
-                        onDelete = {
-                            if (initialTab == 1) dataSource.deleteHistory(card)
-                            else dataSource.deleteFavorite(card)
-                            data = runCatching { dataSource.load() }.getOrNull()
-                        },
+                        // 左滑只是「请求删除」，真正删除走统一的确认弹窗。
+                        onDelete = { pendingDelete = card },
                     )
                 }
             }
@@ -1261,6 +1264,25 @@ private fun MobileLibraryScreen(
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+            )
+        }
+        // 长按删除确认（收藏海报墙 / 横版网格共用）
+        pendingDelete?.let { card ->
+            com.onefilm.android.tv.mobileui.design.MobileConfirmDialog(
+                title = stringResource(R.string.mobile_library_delete_confirm),
+                message = stringResource(R.string.mobile_library_delete_desc),
+                confirmText = stringResource(R.string.menu_delete),
+                cancelText = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
+                destructive = true,
+                onConfirm = {
+                    pendingDelete = null
+                    scope.launch {
+                        if (initialTab == 1) dataSource.deleteHistory(card)
+                        else dataSource.deleteFavorite(card)
+                        data = runCatching { dataSource.load() }.getOrNull()
+                    }
+                },
+                onDismiss = { pendingDelete = null },
             )
         }
     }
@@ -1313,6 +1335,8 @@ private fun MobileSwipeDeleteRow(
                                 scope.launch {
                                     offsetX = -maxSwipe
                                     onDelete()
+                                    // 确认弹窗出现后让行回位；真正删除由弹窗确认。
+                                    offsetX = 0f
                                 }
                             } else {
                                 offsetX = 0f

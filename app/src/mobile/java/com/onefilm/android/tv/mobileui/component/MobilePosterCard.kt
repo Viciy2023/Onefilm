@@ -2,6 +2,7 @@ package com.onefilm.android.tv.mobileui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ fun MobilePosterCardFill(
     card: MediaCard,
     showSite: Boolean = false,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     MobilePosterCardBase(
@@ -69,6 +71,7 @@ fun MobilePosterCardFill(
         showSite = showSite,
         modifier = modifier.fillMaxWidth().aspectRatio(2f / 3f),
         onClick = onClick,
+        onLongClick = onLongClick,
     )
 }
 
@@ -78,12 +81,19 @@ private fun MobilePosterCardBase(
     showSite: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Box(
         modifier
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    Modifier.clickable(onClick = onClick)
+                },
+            ),
     ) {
         MobileRemoteImage(
             rawUrl = card.posterUrl,
