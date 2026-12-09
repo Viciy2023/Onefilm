@@ -54,7 +54,7 @@ fun MobileUpdateDialog(
             Column {
                 Text(
                     text = stringResource(R.string.app_update_title, version),
-                    fontSize = 18.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 if (force) {

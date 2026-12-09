@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -99,6 +100,8 @@ fun MobileDetailScreen(
     }
     var selectedFlagName by remember(key, id) { mutableStateOf<String?>(null) }
     var selectedEpisodeUrl by remember(key, id) { mutableStateOf<String?>(null) }
+    /** 选集倒序：纯展示状态，只影响网格顺序（预览 16）。 */
+    var episodeReversed by remember(key, id) { mutableStateOf(false) }
     var starting by remember { mutableStateOf(false) }
     var autoStarted by remember(key, id) { mutableStateOf(false) }
     /** 榜单条目在详情页内切换到的可用站点详情（离开详情再回来时恢复，避免重复搜索/切站）。 */
@@ -259,13 +262,13 @@ fun MobileDetailScreen(
 
     BackHandler { onBack() }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         when (val current = state) {
             DetailUiState.Loading -> Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "‹",
-                        fontSize = 34.sp,
+                        fontSize = 20.sp,
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -348,7 +351,7 @@ fun MobileDetailScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     "‹",
-                                    fontSize = 34.sp,
+                                    fontSize = 20.sp,
                                     color = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
@@ -510,11 +513,28 @@ fun MobileDetailScreen(
                             }
                             if (!searchingSite) {
                                 Spacer(Modifier.height(12.dp))
-                                Text(
-                                    stringResource(ComposeR.string.player_select_episode),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        stringResource(ComposeR.string.player_select_episode),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Text(
+                                        text = stringResource(AppR.string.mobile_reverse_order),
+                                        fontSize = 13.sp,
+                                        fontWeight = if (episodeReversed) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (episodeReversed) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { episodeReversed = !episodeReversed }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
                                 if (episodes.isEmpty()) {
                                     Text(
                                         stringResource(AppR.string.mobile_no_source),
@@ -527,26 +547,33 @@ fun MobileDetailScreen(
                             }
                         }
                     }
-                    itemsIndexed(episodes) { index, episode ->
+                    val displayEpisodes = if (episodeReversed) {
+                        episodes.mapIndexed { index, episode -> index to episode }.reversed()
+                    } else {
+                        episodes.mapIndexed { index, episode -> index to episode }
+                    }
+                    itemsIndexed(displayEpisodes) { _, item ->
+                        val originalIndex = item.first
+                        val episode = item.second
                         val selected = episode.url == selectedEpisodeUrl
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(
                                     // 当前集：整格反色填充，远距离也能一眼看出
                                     if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    else MaterialTheme.colorScheme.surfaceVariant,
                                 )
                                 .clickable {
                                     selectedEpisodeUrl = episode.url
                                     startPlay(episode.url, openPlayer = false)
                                 }
-                                .padding(vertical = 10.dp),
+                                .height(40.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                episode.name.ifBlank { "${index + 1}" },
+                                episode.name.ifBlank { "${originalIndex + 1}" },
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

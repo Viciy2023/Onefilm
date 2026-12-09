@@ -90,7 +90,7 @@
     <string name="mobile_desc_expand">Show more</string>
     <string name="mobile_desc_collapse">Show less</string>
     <string name="mobile_library_empty">Nothing here yet</string>
-    <string name="mobile_library_swipe_hint">Swipe left or right on an item to delete</string>
+    <string name="mobile_library_swipe_hint">Swipe left to delete</string>
     <string name="mobile_unnamed">Untitled</string>
     <string name="mobile_live_desc">Open the channel list and pick a channel to watch</string>
     <string name="mobile_live_open">Open live</string>
@@ -216,4 +216,13 @@
     <string name="mobile_searching_source">Searching available sources…</string>
     <string name="mobile_no_source">No playable source found</string>
     <string name="mobile_other_sites">Other sources</string>
+    <string name="mobile_go_home">Go to home</string>
+    <string name="mobile_history_progress">Watched %1$s / %2$s</string>
+    <string name="mobile_netdisk_configured">Configured drives</string>
+    <string name="mobile_required">Required</string>
+    <string name="mobile_optional">Optional</string>
+    <string name="mobile_reverse_order">Reverse</string>
+    <string name="mobile_netdisk_empty_title">No drives yet</string>
+    <string name="mobile_update_latest">Already up to date</string>
+    <string name="mobile_update_checking">Checking for updates…</string>
 </resources>

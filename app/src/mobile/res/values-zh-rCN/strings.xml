@@ -74,7 +74,7 @@
     <string name="mobile_search_clear">清空</string>
     <string name="mobile_search_idle">输入关键词，开始聚合搜索</string>
     <string name="mobile_search_empty">没有找到「%1$s」</string>
-    <string name="mobile_search_result_count">找到 %1$d 个结果</string>
+    <string name="mobile_search_result_count">共 %1$d 个结果</string>
     <string name="mobile_search_searching">搜索中</string>
     <string name="mobile_library_delete_confirm">删除这条记录？</string>
     <string name="mobile_library_netdisk">网盘</string>
@@ -90,7 +90,7 @@
     <string name="mobile_desc_expand">展开全部</string>
     <string name="mobile_desc_collapse">收起</string>
     <string name="mobile_library_empty">这里还没有内容</string>
-    <string name="mobile_library_swipe_hint">向左或向右滑动条目可删除</string>
+    <string name="mobile_library_swipe_hint">左滑删除</string>
     <string name="mobile_unnamed">未命名</string>
     <string name="mobile_live_desc">打开直播频道列表，选择频道开始观看</string>
     <string name="mobile_live_open">打开直播</string>
@@ -216,4 +216,13 @@
     <string name="mobile_searching_source">正在搜索可用站点…</string>
     <string name="mobile_no_source">没有找到播放源</string>
     <string name="mobile_other_sites">其他可用站点</string>
+    <string name="mobile_go_home">去首页看看</string>
+    <string name="mobile_history_progress">看到 %1$s / %2$s</string>
+    <string name="mobile_netdisk_configured">已配置网盘</string>
+    <string name="mobile_required">必填</string>
+    <string name="mobile_optional">可选</string>
+    <string name="mobile_reverse_order">倒序</string>
+    <string name="mobile_netdisk_empty_title">还没有网盘</string>
+    <string name="mobile_update_latest">已是最新版本</string>
+    <string name="mobile_update_checking">正在检查更新…</string>
 </resources>

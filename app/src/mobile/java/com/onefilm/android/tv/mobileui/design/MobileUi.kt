@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -116,6 +118,7 @@ fun MobileButton(
     modifier: Modifier = Modifier,
     style: MobileButtonStyle = MobileButtonStyle.Primary,
     enabled: Boolean = true,
+    height: Dp = 40.dp,
     onClick: () -> Unit,
 ) {
     val c = rememberMobileColors()
@@ -134,7 +137,7 @@ fun MobileButton(
     }
     Box(
         modifier = modifier
-            .height(40.dp)
+            .height(height)
             .clip(shape)
             .background(bg)
             .then(
@@ -155,6 +158,47 @@ fun MobileButton(
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
+    }
+}
+
+/** 分段控件：容器圆角 14、内距 4；段高 32、圆角 10、选中段卡片底（预览 07/12/20）。 */
+@Composable
+fun MobileSegmented(
+    options: List<String>,
+    selectedIndex: Int,
+    modifier: Modifier = Modifier,
+    onSelect: (Int) -> Unit,
+) {
+    val c = rememberMobileColors()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.fill)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        options.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) c.card else Color.Transparent)
+                    .clickable(onClick = { onSelect(index) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) c.text else c.text2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -251,8 +295,44 @@ fun MobileFieldRow(
     }
 }
 
-/** 空状态：图标 + 标题 + 说明 + 主操作。 */
+/** 子页页头：‹ 返回 + 标题 + 右侧可选动作（预览 03/05–15 统一）。 */
 @Composable
+fun MobilePageHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val c = rememberMobileColors()
+    Row(
+        modifier = modifier.fillMaxWidth().padding(start = 6.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text(text = "‹", color = c.text, fontSize = 20.sp)
+            }
+            Spacer(Modifier.width(4.dp))
+        }
+        Text(
+            text = title,
+            color = c.text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        trailing?.invoke()
+    }
+}
+
+/** 空状态：图标 + 标题 + 说明 + 主操作。 */@Composable
 fun MobileEmptyState(
     icon: String,
     title: String,

@@ -80,7 +80,7 @@
     <string name="mobile_library_netdisk">Ổ mạng</string>
     <string name="mobile_library_history">Lịch sử</string>
     <string name="mobile_library_empty">Chưa có gì ở đây</string>
-    <string name="mobile_library_swipe_hint">Vuốt sang trái hoặc phải trên mục để xoá</string>
+    <string name="mobile_library_swipe_hint">Vuốt sang trái để xóa</string>
     <string name="mobile_unnamed">Chưa đặt tên</string>
     <string name="mobile_live_desc">Mở danh sách kênh và chọn kênh để xem</string>
     <string name="mobile_live_open">Mở trực tiếp</string>
@@ -206,4 +206,13 @@
     <string name="mobile_searching_source">Đang tìm nguồn phát…</string>
     <string name="mobile_no_source">Không tìm thấy nguồn phát</string>
     <string name="mobile_other_sites">Nguồn khác</string>
+    <string name="mobile_go_home">Về trang chủ</string>
+    <string name="mobile_history_progress">Đã xem %1$s / %2$s</string>
+    <string name="mobile_netdisk_configured">Ổ đĩa đã cấu hình</string>
+    <string name="mobile_required">Bắt buộc</string>
+    <string name="mobile_optional">Tùy chọn</string>
+    <string name="mobile_reverse_order">Đảo ngược</string>
+    <string name="mobile_netdisk_empty_title">Chưa có ổ đĩa</string>
+    <string name="mobile_update_latest">Đã là phiên bản mới nhất</string>
+    <string name="mobile_update_checking">Đang kiểm tra cập nhật…</string>
 </resources>

@@ -80,7 +80,7 @@
     <string name="mobile_library_netdisk">ดิสก์เครือข่าย</string>
     <string name="mobile_library_history">ประวัติ</string>
     <string name="mobile_library_empty">ยังไม่มีอะไรที่นี่</string>
-    <string name="mobile_library_swipe_hint">ปัดซ้ายหรือขวาบนรายการเพื่อลบ</string>
+    <string name="mobile_library_swipe_hint">ปัดซ้ายเพื่อลบ</string>
     <string name="mobile_unnamed">ไม่มีชื่อ</string>
     <string name="mobile_live_desc">เปิดรายการช่องและเลือกช่องเพื่อรับชม</string>
     <string name="mobile_live_open">เปิดถ่ายทอดสด</string>
@@ -206,4 +206,13 @@
     <string name="mobile_searching_source">กำลังค้นหาแหล่งที่เล่นได้…</string>
     <string name="mobile_no_source">ไม่พบแหล่งที่เล่นได้</string>
     <string name="mobile_other_sites">แหล่งอื่น</string>
+    <string name="mobile_go_home">ไปหน้าแรก</string>
+    <string name="mobile_history_progress">ดูแล้ว %1$s / %2$s</string>
+    <string name="mobile_netdisk_configured">ไดรฟ์ที่ตั้งค่าแล้ว</string>
+    <string name="mobile_required">จำเป็น</string>
+    <string name="mobile_optional">ไม่บังคับ</string>
+    <string name="mobile_reverse_order">ย้อนกลับ</string>
+    <string name="mobile_netdisk_empty_title">ยังไม่มีไดรฟ์</string>
+    <string name="mobile_update_latest">เป็นเวอร์ชันล่าสุดแล้ว</string>
+    <string name="mobile_update_checking">กำลังตรวจสอบอัปเดต…</string>
 </resources>
