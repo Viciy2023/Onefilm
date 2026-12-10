@@ -115,8 +115,8 @@ fun rememberAiSubtitleSourceCaption(cue: String?): String? {
             val provider = when (cfg.provider) {
                 1 -> stringResource(R.string.settings_ai_subtitle_provider_mtran)
                 2 -> stringResource(R.string.settings_ai_subtitle_provider_openai)
+                3 -> stringResource(R.string.settings_ai_subtitle_provider_tencent)
                 4 -> stringResource(R.string.settings_ai_subtitle_provider_bing)
-                // 3（腾讯）已下架，老设置会被 provider() 回退到 0。
                 else -> stringResource(R.string.settings_ai_subtitle_provider_default)
             }
             if (cfg.enabled) "AI 字幕 · $lang → $provider" else "AI 字幕 · $lang"

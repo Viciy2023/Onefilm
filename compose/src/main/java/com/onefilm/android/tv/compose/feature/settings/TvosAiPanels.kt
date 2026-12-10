@@ -33,16 +33,15 @@ import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
 import com.onefilm.android.tv.compose.design.tvos.TvosType
 
 /** AI 字幕设置项的可选值（与 SettingsScreen 的旧实现保持一致）。 */
-internal val TvosAiProviders = listOf("有道翻译", "MTranServer", "大模型", "Bing翻译")
+internal val TvosAiProviders = listOf("有道翻译", "MTranServer", "大模型", "腾讯翻译", "Bing翻译")
 
 /**
  * 选项下标 → provider 值。
  *
- * 腾讯翻译（provider=3）已下架：transmart.qq.com 在当前网络不可达，
- * fanyi.qq.com 的现行接口强制腾讯验证码，后台字幕翻译用不了。
- * 列表删掉腾讯后下标会前移，必须用这张表换算，不能拿下标直接当 provider。
+ * 目前与下标一一对应（0/1/2/3/4），保留这张表是为了以后增删通道时：
+ * 列表下标可以直接前移，而 provider 的持久化值不用变。
  */
-internal val TvosAiProviderValues = listOf(0, 1, 2, 4)
+internal val TvosAiProviderValues = listOf(0, 1, 2, 3, 4)
 internal val TvosAiColors = listOf("白", "红", "绿", "黄", "随机")
 internal val TvosAiSizes = listOf(0.8f, 1.0f, 1.2f, 1.4f, 1.6f)
 internal val TvosAiPositions = listOf(
