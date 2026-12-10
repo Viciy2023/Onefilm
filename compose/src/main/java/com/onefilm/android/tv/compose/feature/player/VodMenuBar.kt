@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -56,10 +55,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -320,10 +322,13 @@ private fun TransportButton(
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    // 注意：这里不能再用 Modifier.focusable()——它会和 clickable 各建一个焦点节点，
+    // 焦点落在外层节点上，内层 clickable 的 interaction 收不到 FocusInteraction，导致没有焦点态。
+    var focused by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
+    // 焦点态用「反转色 + 轻微放大」：primary 在暗色主题里接近白色，直接用 primary 会让白色播放键看不出变化。
     val bg = when {
-        focused -> scheme.primary
+        focused -> if (primary) Color.Black else Color.White
         primary -> Color.White
         else -> scheme.surfaceVariant.copy(alpha = 0.8f)
     }
@@ -331,16 +336,17 @@ private fun TransportButton(
         Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .size(size)
+            .scale(if (focused) 1.06f else 1f)
             .clip(CircleShape)
             .background(bg)
-            .focusable(enabled)
+            .onFocusChanged { focused = it.isFocused }
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         PlayerIcon(
             glyph = glyph,
             tint = when {
-                focused -> scheme.onPrimary
+                focused -> if (primary) Color.White else Color.Black
                 primary -> Color.Black
                 enabled -> scheme.onSurface
                 else -> scheme.onSurface.copy(alpha = 0.38f)
