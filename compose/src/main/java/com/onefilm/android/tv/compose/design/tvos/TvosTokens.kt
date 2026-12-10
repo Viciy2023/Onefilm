@@ -5,7 +5,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -106,7 +111,10 @@ fun TvosTheme(
     val palette = if (darkTheme) TvosDarkPalette else TvosLightPalette
     val base = androidx.compose.ui.platform.LocalDensity.current
     val applied = LocalTvosAppliedDensity.current
-    if (applied != null && base.density == applied.density) {
+    // 已有画布且密度相同就复用（正常页面嵌套用）。
+    // 例外：fitHeight = true 的全屏媒体页面必须自己按「高度对齐 1080」重算，
+    // 否则会沿用宿主按宽度算出的画布（TV 包在 20:9 手机上就是 1920dp 画布 → 项放大 25%）。
+    if (applied != null && base.density == applied.density && !fitHeight) {
         androidx.compose.runtime.CompositionLocalProvider(
             LocalTvosPalette provides palette,
             LocalTvosIsDark provides darkTheme,
@@ -118,13 +126,25 @@ fun TvosTheme(
     // 注意：WindowInfo.containerSize 是 Compose 1.7+ 的 API，LITE 用的 1.6.8 没有它。
     val hostView = androidx.compose.ui.platform.LocalView.current
     val config = androidx.compose.ui.platform.LocalConfiguration.current
-    val widthPx = if (hostView.width > 0) {
-        hostView.width
+    // 窗口尺寸用可观察状态：手机从竖屏切到横屏时 Compose 不一定重组，
+    // 只读 hostView.width 会沿用竖屏宽度（1080），画布被算成 0.22 倍，播放器 UI 整体变小。
+    var hostWidth by remember(hostView) { mutableIntStateOf(hostView.width) }
+    var hostHeight by remember(hostView) { mutableIntStateOf(hostView.height) }
+    DisposableEffect(hostView) {
+        val listener = android.view.View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            if (view.width != hostWidth) hostWidth = view.width
+            if (view.height != hostHeight) hostHeight = view.height
+        }
+        hostView.addOnLayoutChangeListener(listener)
+        onDispose { hostView.removeOnLayoutChangeListener(listener) }
+    }
+    val widthPx = if (hostWidth > 0) {
+        hostWidth
     } else {
         (config.screenWidthDp * base.density).toInt()
     }
-    val heightPx = if (hostView.height > 0) {
-        hostView.height
+    val heightPx = if (hostHeight > 0) {
+        hostHeight
     } else {
         (config.screenHeightDp * base.density).toInt()
     }

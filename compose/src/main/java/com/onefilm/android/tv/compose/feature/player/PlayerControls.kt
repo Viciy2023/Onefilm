@@ -678,13 +678,17 @@ fun PlayerControls(
         onDispose { session.saveHistory() }
     }
 
-    // 播放器 UI 也并入 1920 画布：与首页/分类/设置共用一套单位（用户 2026-12-08 指定）。
+    // 播放器是全屏媒体 UI：全屏时按「高度对齐 1080」建立画布（fitHeight = !inline）。
+    // 16:9 上与按宽度对齐完全等价（TV 真机两种算法都是 1.0，画面不变）；
+    // 超宽手机（20:9）上只有按高度对齐，1080p 内容的高度占比才与电视一致，
+    // 否则按宽度会把所有项放大 25%，底栏只能排到「倍速」就进「更多」。
+    // 详情页内嵌预览（inline）沿用外层画布，避免预览控制条与详情页其它元素不同尺度。
     val playerDark = when (com.onefilm.android.tv.compose.design.ThemeController.mode) {
         0 -> false
         1 -> true
         else -> androidx.compose.foundation.isSystemInDarkTheme()
     }
-    com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = playerDark, fitHeight = true) {
+    com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = playerDark, fitHeight = !inline) {
     Box(
         modifier
             .fillMaxSize()
