@@ -510,16 +510,20 @@ internal fun OverflowPopup(
                 .focusGroup()
                 .padding(horizontal = 28.dp, vertical = 30.dp),
         ) {
-            PlayerPanelTitle("更多")
+            PlayerPanelTitle(stringResource(R.string.common_more), dark = false)
             LazyVerticalGrid(
-                columns = GridCells.Fixed(5),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                columns = GridCells.Fixed(3),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp).focusGroup(),
             ) {
                 itemsIndexed(entries) { index, entry ->
-                    MenuChip(
+                    VodMenuItem(
                         entry = entry,
+                        iconSize = 32.dp,
+                        labelSize = 30.sp,
+                        onDark = false,
+                        showBackground = true,
                         modifier = Modifier.fillMaxWidth().then(
                             if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                         ),
@@ -579,18 +583,18 @@ internal fun MenuChip(entry: PlayerMenuEntry, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun PlayerPanelTitle(text: String, hint: String? = null) {
+internal fun PlayerPanelTitle(text: String, hint: String? = null, dark: Boolean = false) {
     Column(Modifier.padding(start = 4.dp, bottom = 12.dp)) {
         Text(
             text = text,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = if (dark) Ink else MaterialTheme.colorScheme.onSurface,
             fontSize = 32.sp,
             fontWeight = FontWeight.SemiBold,
         )
         if (hint != null) {
             Text(
                 text = hint,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (dark) InkDim else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 22.sp,
                 modifier = Modifier.padding(top = 4.dp),
             )

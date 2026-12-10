@@ -8,9 +8,17 @@ import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 /**
  * 播放器菜单项：纯数据 + 动作，不依赖 Compose，便于单独维护和后续补测试。
  */
+enum class MenuGlyph {
+    Opening, Ending, Danmaku, Ai, Speed, Resize, Favorite, Engine, Line, Refresh,
+    Episodes, Replay, Description, Parse, Loop, Edition, Chapter, Tracks, Pip, Cast,
+    Quality, Subtitle, Decode, Render, Audio, Video, Av, More, Fullscreen,
+}
+
 data class PlayerMenuEntry(
     val label: String,
     val enabled: Boolean = true,
+    /** 底栏图标（nil 时只显示文字）。 */
+    val glyph: MenuGlyph? = null,
     /** 遥控器长按（用于片头/片尾重置）。必须放在 onClick 前面，否则尾随 lambda 会绑到长按上。 */
     val onLongClick: (() -> Unit)? = null,
     val onClick: () -> Unit = {},
@@ -60,7 +68,7 @@ class PlayerMenuActions(
     val onOpenSubtitlePanel: (() -> Unit)? = null,
 )
 
-/** 构建全屏播放器的菜单行（顺序与 0.1.7 保持一致）。 */
+/** 构建全屏播放器的菜单行；点播使用新的图标底栏顺序。 */
 fun buildPlayerMenu(
     actions: PlayerMenuActions,
     context: Context,
@@ -69,106 +77,127 @@ fun buildPlayerMenu(
 ): List<PlayerMenuEntry> = buildList {
     fun s(id: Int, vararg args: Any): String = context.getString(id, *args)
     val defaultLabel = s(R.string.common_default)
-    // 第一排固定顺序：上集-下集-片头-片尾-倍速-弹幕设置-刷新-重播，其余按使用频率排列。
-    add(PlayerMenuEntry(if (isLive) "上一频道" else s(R.string.player_prev_ep), actions.onPrevious != null) { actions.onPrevious?.invoke() })
-    add(PlayerMenuEntry(if (isLive) "下一频道" else s(R.string.player_next_ep), actions.onNext != null) { actions.onNext?.invoke() })
-    if (!isLive) {
-        add(
-            PlayerMenuEntry(
-                s(R.string.player_opening, formatTime(session.openingMs)),
-                onClick = { PlaybackSession.markOpening() },
-                onLongClick = { PlaybackSession.clearOpening() },
-            ),
-        )
-        add(
-            PlayerMenuEntry(
-                s(R.string.player_ending, formatTime(session.endingMs)),
-                onClick = { PlaybackSession.markEnding() },
-                onLongClick = { PlaybackSession.clearEnding() },
-            ),
-        )
-        add(
-            PlayerMenuEntry(
-                session.speedText(session.speed),
-                onLongClick = { PlaybackSession.toggleBoost() },
-            ) { actions.onOpenSpeed() },
-        )
-        // 弹幕开关移入弹幕设置面板（面板第一项）；菜单行只保留面板入口。
-        add(PlayerMenuEntry(s(R.string.player_danmaku_settings), actions.onOpenDanmaku != null) { actions.onOpenDanmaku?.invoke() })
-    }
-    // AI 字幕：只保留一个入口，打开面板（开关/语种/翻译/显示样式都在面板内，与弹幕设置一致）
-    val aiBridge = ComposeDependencies.aiSubtitle
-    if (aiBridge != null) {
-        add(
-            PlayerMenuEntry(
-                s(R.string.player_ai_subtitle),
-                actions.onOpenAiPanel != null,
-            ) { actions.onOpenAiPanel?.invoke() },
-        )
-    }
-    add(PlayerMenuEntry(s(R.string.player_refresh)) { session.retry() })
-    add(PlayerMenuEntry(s(R.string.player_replay)) { session.replay() })
 
-    if (!isLive) {
-        add(PlayerMenuEntry(s(R.string.player_select_episode), session.queue.size > 1) { actions.onOpenEpisodes() })
+    if (isLive) {
+        // 直播保持原有文字菜单；新底栏只用于点播。
+        add(PlayerMenuEntry("上一频道", actions.onPrevious != null, MenuGlyph.Line) { actions.onPrevious?.invoke() })
+        add(PlayerMenuEntry("下一频道", actions.onNext != null) { actions.onNext?.invoke() })
+        val aiBridge = ComposeDependencies.aiSubtitle
+        if (aiBridge != null) {
+            add(PlayerMenuEntry(s(R.string.player_ai_subtitle), actions.onOpenAiPanel != null, MenuGlyph.Ai) { actions.onOpenAiPanel?.invoke() })
+        }
+        add(PlayerMenuEntry(s(R.string.player_refresh), glyph = MenuGlyph.Refresh) { session.retry() })
+        add(PlayerMenuEntry(s(R.string.player_replay), glyph = MenuGlyph.Replay) { session.replay() })
+        add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel), glyph = MenuGlyph.Resize) { session.cycleResizeMode() })
+        add(
+            PlayerMenuEntry(
+                if (session.favorite) s(R.string.player_favorited) else s(R.string.player_favorite),
+                session.vodId.isNotBlank(),
+                MenuGlyph.Favorite,
+            ) { actions.onToggleFavorite() },
+        )
+        add(
+            PlayerMenuEntry(
+                s(R.string.player_line, session.flagName.ifBlank { defaultLabel }),
+                actions.onOpenLinePanel != null || actions.onSwitchLine != null,
+                MenuGlyph.Line,
+            ) { actions.onOpenLinePanel?.invoke() ?: actions.onSwitchLine?.invoke() },
+        )
+        add(PlayerMenuEntry(s(R.string.player_cast), glyph = MenuGlyph.Cast) { actions.onDlna() })
+        add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null, MenuGlyph.Engine) {
+            actions.onOpenEngine?.invoke()
+        })
+        add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel), glyph = MenuGlyph.Decode) { session.toggleDecode() })
+        add(PlayerMenuEntry(s(R.string.player_render, session.renderLabel), glyph = MenuGlyph.Render) { session.toggleRenderMode() })
+        add(PlayerMenuEntry(s(R.string.player_audio_track, session.audioLabel.ifBlank { defaultLabel }), glyph = MenuGlyph.Audio) { session.cycleAudio() })
+        add(PlayerMenuEntry(s(R.string.player_video_track, session.videoLabel.ifBlank { defaultLabel }), glyph = MenuGlyph.Video) { session.cycleVideo() })
+        add(PlayerMenuEntry(s(R.string.player_av_offset, session.audioOffsetMs), glyph = MenuGlyph.Av) { session.shiftAudioOffset(100L) })
+        return@buildList
     }
-    // 画面比例：直播也必须保留（16:9 / 4:3 / 填充 / 裁剪），手机直播靠它消除黑边
-    add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel)) { session.cycleResizeMode() })
-    if (!isLive) {
-        // 用户 2026-12-08 指定：把「画面」「轨道」从更多面板换到底栏，
-        // 「章节」「版次」移入更多面板。
-        add(PlayerMenuEntry(s(R.string.player_track_panel), actions.onOpenTracks != null) { actions.onOpenTracks?.invoke() })
-        add(PlayerMenuEntry(s(R.string.player_description), actions.onOpenDescription != null) { actions.onOpenDescription?.invoke() })
-    }
+
+    // 点播底栏主菜单：前 6 项固定（片头/片尾/弹幕/AI字幕/倍速/画面），其余按宽度进入右侧或「更多」。
+    add(
+        PlayerMenuEntry(
+            s(R.string.player_opening, formatTime(session.openingMs)),
+            glyph = MenuGlyph.Opening,
+            onClick = { PlaybackSession.markOpening() },
+            onLongClick = { PlaybackSession.clearOpening() },
+        ),
+    )
+    add(
+        PlayerMenuEntry(
+            s(R.string.player_ending, formatTime(session.endingMs)),
+            glyph = MenuGlyph.Ending,
+            onClick = { PlaybackSession.markEnding() },
+            onLongClick = { PlaybackSession.clearEnding() },
+        ),
+    )
+    add(PlayerMenuEntry(s(R.string.player_danmaku_settings), actions.onOpenDanmaku != null, MenuGlyph.Danmaku) { actions.onOpenDanmaku?.invoke() })
+    val aiBridge = ComposeDependencies.aiSubtitle
+    add(
+        PlayerMenuEntry(
+            s(R.string.player_ai_subtitle),
+            aiBridge != null && actions.onOpenAiPanel != null,
+            MenuGlyph.Ai,
+        ) { actions.onOpenAiPanel?.invoke() },
+    )
+    add(
+        PlayerMenuEntry(
+            session.speedText(session.speed),
+            glyph = MenuGlyph.Speed,
+            onClick = { actions.onOpenSpeed() },
+            onLongClick = { PlaybackSession.toggleBoost() },
+        ),
+    )
+    add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel), glyph = MenuGlyph.Resize) { session.cycleResizeMode() })
+
+    // 右侧工具 / 「更多」：按宽度动态排，排不下的进入更多面板。
     add(
         PlayerMenuEntry(
             if (session.favorite) s(R.string.player_favorited) else s(R.string.player_favorite),
             session.vodId.isNotBlank(),
+            MenuGlyph.Favorite,
         ) { actions.onToggleFavorite() },
     )
-    if (!isLive) {
-        add(PlayerMenuEntry(s(R.string.player_parse), actions.onParse != null) { actions.onParse?.invoke() })
-        add(
-            PlayerMenuEntry(
-                s(R.string.player_subtitle, session.subtitleLabel.ifBlank { defaultLabel }),
-                actions.onOpenSubtitlePanel != null,
-            ) { actions.onOpenSubtitlePanel?.invoke() },
-        )
-    }
-    add(
-        PlayerMenuEntry(
-            s(R.string.player_line, session.flagName.ifBlank { defaultLabel }),
-            actions.onOpenLinePanel != null || actions.onSwitchLine != null,
-        ) { actions.onOpenLinePanel?.invoke() ?: actions.onSwitchLine?.invoke() },
-    )
-    if (!isLive) {
-        add(
-            PlayerMenuEntry(
-                if (session.repeatMode == Player.REPEAT_MODE_ONE) s(R.string.player_loop_on) else s(R.string.player_loop_off),
-            ) { session.toggleRepeat() },
-        )
-        add(PlayerMenuEntry(s(R.string.player_edition), actions.onOpenEditions != null) { actions.onOpenEditions?.invoke() })
-        add(PlayerMenuEntry(s(R.string.player_chapter), actions.onOpenChapters != null) { actions.onOpenChapters?.invoke() })
-        add(PlayerMenuEntry(s(R.string.player_pip)) { actions.onPip() })
-    }
-    add(PlayerMenuEntry(s(R.string.player_cast)) { actions.onDlna() })
-    if (!isLive) {
-        // 清晰度从菜单行移入「更多」：放在靠后位置，宽度不足时自然进入更多面板。
-        add(
-            PlayerMenuEntry(
-                s(R.string.player_quality, session.qualityLabel),
-                actions.onOpenQuality != null,
-            ) { actions.onOpenQuality?.invoke() },
-        )
-    }
-    add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null) {
+    add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null, MenuGlyph.Engine) {
         actions.onOpenEngine?.invoke()
     })
-    add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel)) { session.toggleDecode() })
-    add(PlayerMenuEntry(s(R.string.player_render, session.renderLabel)) { session.toggleRenderMode() })
-    add(PlayerMenuEntry(s(R.string.player_audio_track, session.audioLabel.ifBlank { defaultLabel })) { session.cycleAudio() })
-    add(PlayerMenuEntry(s(R.string.player_video_track, session.videoLabel.ifBlank { defaultLabel })) { session.cycleVideo() })
-    add(PlayerMenuEntry(s(R.string.player_av_offset, session.audioOffsetMs)) { session.shiftAudioOffset(100L) })
+    add(
+        PlayerMenuEntry(
+            s(R.string.player_line_short),
+            actions.onOpenLinePanel != null || actions.onSwitchLine != null,
+            MenuGlyph.Line,
+        ) { actions.onOpenLinePanel?.invoke() ?: actions.onSwitchLine?.invoke() },
+    )
+    add(PlayerMenuEntry(s(R.string.player_refresh), glyph = MenuGlyph.Refresh) { session.retry() })
+    add(PlayerMenuEntry(s(R.string.player_select_episode), session.queue.size > 1, MenuGlyph.Episodes) { actions.onOpenEpisodes() })
+    add(PlayerMenuEntry(s(R.string.player_replay), glyph = MenuGlyph.Replay) { session.replay() })
+    add(PlayerMenuEntry(s(R.string.player_description), actions.onOpenDescription != null, MenuGlyph.Description) { actions.onOpenDescription?.invoke() })
+    add(PlayerMenuEntry(s(R.string.player_parse), actions.onParse != null, MenuGlyph.Parse) { actions.onParse?.invoke() })
+    add(
+        PlayerMenuEntry(
+            if (session.repeatMode == Player.REPEAT_MODE_ONE) s(R.string.player_loop_on) else s(R.string.player_loop_off),
+            glyph = MenuGlyph.Loop,
+        ) { session.toggleRepeat() },
+    )
+    add(PlayerMenuEntry(s(R.string.player_edition), actions.onOpenEditions != null, MenuGlyph.Edition) { actions.onOpenEditions?.invoke() })
+    add(PlayerMenuEntry(s(R.string.player_chapter), actions.onOpenChapters != null, MenuGlyph.Chapter) { actions.onOpenChapters?.invoke() })
+    add(PlayerMenuEntry(s(R.string.player_track_panel), actions.onOpenTracks != null, MenuGlyph.Tracks) { actions.onOpenTracks?.invoke() })
+    add(PlayerMenuEntry(s(R.string.player_pip), glyph = MenuGlyph.Pip) { actions.onPip() })
+    add(PlayerMenuEntry(s(R.string.player_cast), glyph = MenuGlyph.Cast) { actions.onDlna() })
+    add(PlayerMenuEntry(s(R.string.player_quality, session.qualityLabel), actions.onOpenQuality != null, MenuGlyph.Quality) { actions.onOpenQuality?.invoke() })
+    add(
+        PlayerMenuEntry(
+            s(R.string.player_subtitle, session.subtitleLabel.ifBlank { defaultLabel }),
+            actions.onOpenSubtitlePanel != null,
+            MenuGlyph.Subtitle,
+        ) { actions.onOpenSubtitlePanel?.invoke() },
+    )
+    add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel), glyph = MenuGlyph.Decode) { session.toggleDecode() })
+    add(PlayerMenuEntry(s(R.string.player_render, session.renderLabel), glyph = MenuGlyph.Render) { session.toggleRenderMode() })
+    add(PlayerMenuEntry(s(R.string.player_audio_track, session.audioLabel.ifBlank { defaultLabel }), glyph = MenuGlyph.Audio) { session.cycleAudio() })
+    add(PlayerMenuEntry(s(R.string.player_video_track, session.videoLabel.ifBlank { defaultLabel }), glyph = MenuGlyph.Video) { session.cycleVideo() })
+    add(PlayerMenuEntry(s(R.string.player_av_offset, session.audioOffsetMs), glyph = MenuGlyph.Av) { session.shiftAudioOffset(100L) })
 }
 
 /** 时间格式化：菜单与进度标签共用。 */

@@ -731,42 +731,45 @@ fun PlayerControls(
                 ),
             )
             if (!inline) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 34.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (onBack != null) {
-                        IconAction(PlayerGlyph.Back, 52.dp) { onBack() }
-                        Spacer(Modifier.width(2.dp))
-                    }
-                    Text(
-                        text = buildString {
-                            append(session.title.ifBlank { stringResource(R.string.player_playing) })
-                            val episodeName = session.currentEpisode?.name.orEmpty()
-                            if (episodeName.isNotBlank()) {
-                                append("  ")
-                                append(episodeName)
-                            }
-                        },
-                        color = Ink,
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    // 右上角时钟：与旧播放器一致，仅在控制栏可见时刷新
-                    PlayerClock()
-                    Spacer(Modifier.width(8.dp))
-                    IconAction(PlayerGlyph.More, 52.dp) {
-                        overflowEntries = menuEntries
-                        moreParent = false
-                        showMore = true
+                if (session.isLive) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 34.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (onBack != null) {
+                            IconAction(PlayerGlyph.Back, 52.dp) { onBack() }
+                            Spacer(Modifier.width(2.dp))
+                        }
+                        Text(
+                            text = buildString {
+                                append(session.title.ifBlank { stringResource(R.string.player_playing) })
+                                val episodeName = session.currentEpisode?.name.orEmpty()
+                                if (episodeName.isNotBlank()) {
+                                    append("  ")
+                                    append(episodeName)
+                                }
+                            },
+                            color = Ink,
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        // 右上角时钟：与旧播放器一致，仅在控制栏可见时刷新
+                        PlayerClock()
+                        Spacer(Modifier.width(8.dp))
+                        IconAction(PlayerGlyph.More, 52.dp) {
+                            overflowEntries = menuEntries
+                            moreParent = false
+                            showMore = true
+                        }
                     }
                 }
             }
 
-            Row(
+            if (inline || session.isLive) {
+                Row(
                 Modifier.align(Alignment.Center),
                 horizontalArrangement = Arrangement.spacedBy(if (inline) 40.dp else 88.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -808,6 +811,7 @@ fun PlayerControls(
                         onNext?.invoke()
                     }
                 }
+            }
             }
 
             Column(
@@ -857,20 +861,50 @@ fun PlayerControls(
                 // 小屏不放菜单行：选集/线路等入口由详情页承担，面板也不该压在小画面上。
                 if (!inline) {
                     androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
-                    MenuRow(
-                        entries = menuEntries,
-                        inline = false,
-                        onMore = { hidden ->
-                            overflowEntries = hidden
-                            moreParent = false
-                            showMore = true
-                        },
-                        onFullscreen = onToggleFullscreen,
-                        fullscreenFocusRequester = null,
-                        firstItemFocusRequester = menuFirstFocus,
-                        itemFocusRequesters = menuItemFocus,
-                        onItemFocused = { lastMenuIndex = it },
-                    )
+                    if (session.isLive) {
+                        MenuRow(
+                            entries = menuEntries,
+                            inline = false,
+                            onMore = { hidden ->
+                                overflowEntries = hidden
+                                moreParent = false
+                                showMore = true
+                            },
+                            onFullscreen = onToggleFullscreen,
+                            fullscreenFocusRequester = null,
+                            firstItemFocusRequester = menuFirstFocus,
+                            itemFocusRequesters = menuItemFocus,
+                            onItemFocused = { lastMenuIndex = it },
+                        )
+                    } else {
+                        VodMenuRow(
+                            entries = menuEntries,
+                            title = buildString {
+                                append(session.title.ifBlank { stringResource(R.string.player_playing) })
+                                val episodeName = session.currentEpisode?.name.orEmpty()
+                                if (episodeName.isNotBlank()) {
+                                    append(" · ")
+                                    append(episodeName)
+                                }
+                            },
+                            time = "${formatTime(position)} / ${formatTime(session.durationMs)}",
+                            isPlaying = session.isPlaying,
+                            onPlayPause = { session.toggle() },
+                            onPrevious = onPrevious,
+                            onNext = onNext,
+                            onMore = { hidden ->
+                                overflowEntries = hidden
+                                moreParent = false
+                                showMore = true
+                            },
+                            onFullscreen = onToggleFullscreen,
+                            playFocusRequester = playFocus,
+                            fullscreenFocusRequester = null,
+                            firstItemFocusRequester = menuFirstFocus,
+                            itemFocusRequesters = menuItemFocus,
+                            onItemFocused = { lastMenuIndex = it },
+                        )
+                    }
                 }
             }
         }
