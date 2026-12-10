@@ -27,7 +27,6 @@ import com.onefilm.android.tv.bean.Channel
 import com.onefilm.android.tv.bean.Config
 import com.onefilm.android.tv.bean.EpgData
 import com.onefilm.android.tv.bean.Group
-import com.onefilm.android.tv.bean.Keep
 import com.onefilm.android.tv.bean.Live
 import com.onefilm.android.tv.bean.Result
 import com.onefilm.android.tv.compose.bridge.LegacyPlayerListener
@@ -41,6 +40,8 @@ import com.onefilm.android.tv.impl.Callback
 import com.onefilm.android.tv.model.LiveViewModel
 import com.onefilm.android.tv.playback.live.LivePlaybackController
 import com.onefilm.android.tv.playback.live.LivePlaybackHost
+import com.onefilm.android.tv.setting.Setting
+import com.onefilm.android.tv.utils.LiveFavoriteStore
 import java.time.ZoneId
 
 /**
@@ -102,6 +103,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     /** 线路面板数据与当前线路。 */
     private val linesState = mutableStateOf<List<com.onefilm.android.tv.compose.feature.live.LiveLineItem>>(emptyList())
     private val lineIndexState = mutableIntStateOf(0)
+    /** 长按已收藏频道时待确认移除的频道名；非空时弹出确认框。 */
+    private val favoriteRemoval = mutableStateOf<String?>(null)
 
     /** 每条线路 8 秒还没 READY 就当作失败，交给控制器换下一条线路（比 PlayerManager 的 15 秒更快）。 */
     private val playWatchdog = Runnable {
@@ -350,6 +353,21 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         viewModel = ViewModelProvider(this)[LiveViewModel::class.java]
         controller = viewModel.createPlaybackController(this)
         session = LiveUiSession(legacy, controller) { channel }
+        session.onFavoriteChanged = { _, favorited ->
+            // 收藏变化：重建面板里的收藏组，并同步当前组/频道索引
+            rebuildKeepGroup()
+            syncGroupIndices()
+            TvosToast.show(
+                this,
+                getString(
+                    if (favorited) {
+                        com.onefilm.android.tv.compose.R.string.live_favorite_added
+                    } else {
+                        com.onefilm.android.tv.compose.R.string.live_favorite_removed
+                    },
+                ),
+            )
+        }
 
         viewModel.live().observe(this) { onLiveParsed(it) }
         viewModel.playback().observe(this) { it?.let { result -> controller.onPlaybackResult(result) } }
@@ -468,24 +486,10 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                         viewModel.getEpg(target)
                     }
                 },
-                onLongPressChannel = { index ->
-                    groupsState.value.getOrNull(groupIndexState.value)
-                        ?.channel
-                        ?.filterNotNull()
-                        ?.getOrNull(index)
-                        ?.let { channel ->
-                            val name = channel.name
-                            if (Keep.exist(name)) {
-                                Keep.delete(name)
-                            } else {
-                                Keep().apply {
-                                    key = name
-                                    type = 1
-                                    save()
-                                }
-                            }
-                        }
-                },
+                onLongPressChannel = { index -> handleChannelLongPress(index) },
+                favoriteRemovalName = favoriteRemoval.value,
+                onConfirmFavoriteRemoval = { confirmFavoriteRemoval() },
+                onCancelFavoriteRemoval = { favoriteRemoval.value = null },
                 onBack = { stopPlayback(); finish() },
                 onPreviousChannel = { controller.prevChannel() },
                 onNextChannel = { controller.nextChannel() },
@@ -648,19 +652,99 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             hasEpgSource = epgOverride.isNotBlank() || live.epgXml.isNotEmpty()
             if (epgOverride.isNotBlank()) viewModel.parseXml(live, epgOverride) else viewModel.parseXml(live)
         }, 1500L)
+        // 先按当前直播源重建收藏组，再按「上次频道」起播
+        rebuildKeepGroup()
+        startFromKeepOrFirst()
+    }
+
+    /**
+     * 重建「收藏」频道组：只保留当前直播源收藏的频道。
+     *
+     * <p>空收藏组仍保留在 [Live] 模型里（保证索引稳定），但不会出现在面板列表 [groupsState]。
+     */
+    private fun rebuildKeepGroup() {
+        val groups = live?.groups ?: return
+        val alive = groups.filterNotNull()
+        var keep = alive.firstOrNull { it.isKeep }
+        if (keep == null) {
+            keep = Group.create(com.onefilm.android.tv.R.string.keep)
+            groups.add(0, keep)
+        }
+        keep.channel.clear()
+        if (Setting.isLiveFavorite()) {
+            val names = LiveFavoriteStore.names().toSet()
+            if (names.isNotEmpty()) {
+                alive.filter { !it.isKeep }
+                    .flatMap { it.channel?.filterNotNull().orEmpty() }
+                    .filter { names.contains(it.name) }
+                    .forEach { keep.add(it) }
+            }
+        }
         // Java 侧列表可能含 null（解析失败的频道组/频道），必须先滤掉再访问字段
-        val visibleGroups = live.groups
-            ?.filterNotNull()
-            ?.filter { !it.isHidden && !it.channel.isNullOrEmpty() }
-            .orEmpty()
-        groupsState.value = visibleGroups
-        val group = visibleGroups.firstOrNull() ?: return
-        val first = group.channel?.filterNotNull()?.firstOrNull() ?: return
-        groupIndexState.value = 0
-        channelIndexState.value = 0
+        groupsState.value = groups.filterNotNull().filter { !it.isHidden && it.channel?.isNotEmpty() == true }
+    }
+
+    /** 起播：优先「上次频道」，找不到时从第一个非收藏组的第一个频道开始。 */
+    private fun startFromKeepOrFirst() {
+        val visible = groupsState.value
+        if (visible.isEmpty()) return
+        val all = live?.groups.orEmpty()
+        val pos = runCatching { LiveConfig.get().findKeepPosition(all) }.getOrDefault(intArrayOf(1, 0))
+        var group = all.getOrNull(pos.getOrElse(0) { 1 })
+        var index = pos.getOrElse(1) { 0 }
+        // 上次停在收藏组：按频道名回到它原本的组，既保留「上次频道」又不把收藏组当选台组
+        if (group != null && group.isKeep) {
+            val name = group.channel?.getOrNull(index)?.name
+            val real = visible.firstOrNull { g ->
+                !g.isKeep && g.channel?.any { it != null && it.name == name } == true
+            }
+            if (real != null) {
+                group = real
+                index = real.channel?.indexOfFirst { it != null && it.name == name } ?: 0
+            }
+        }
+        if (group == null || group.isKeep || visible.indexOf(group) < 0) {
+            group = visible.firstOrNull { !it.isKeep } ?: visible.first()
+            index = 0
+        }
+        val channels = group.channel.orEmpty()
+        val target = channels.getOrNull(index) ?: channels.firstOrNull { it != null } ?: return
+        groupIndexState.value = visible.indexOf(group).coerceAtLeast(0)
+        channelIndexState.value = channels.indexOf(target)
         controller.selectGroup(group)
         // 必须把频道绑定回所属 Group：LiveConfig.setKeep() 会读 channel.getGroup().isHidden()
-        controller.selectChannel(first.group(group))
+        controller.selectChannel(target.group(group))
+    }
+
+    /** 重建收藏组后把当前组/频道索引对齐到新列表（插入或移除第 0 组会整体挪位）。 */
+    private fun syncGroupIndices() {
+        val visible = groupsState.value
+        val group = channel?.group
+        groupIndexState.value = group?.let { visible.indexOf(it) }?.takeIf { it >= 0 } ?: 0
+        channelIndexState.value = channel?.let { group?.channel?.indexOf(it) } ?: 0
+    }
+
+    /** 频道列表长按：未收藏直接收藏；已收藏弹确认框再移除。 */
+    private fun handleChannelLongPress(index: Int) {
+        if (!Setting.isLiveFavorite()) {
+            TvosToast.show(this, getString(com.onefilm.android.tv.compose.R.string.live_favorite_disabled))
+            return
+        }
+        val group = groupsState.value.getOrNull(groupIndexState.value) ?: return
+        // 面板里的频道列表是过滤掉 null 之后的顺序，这里必须用同一份列表取下标
+        val target = group.channel?.filterNotNull()?.getOrNull(index) ?: return
+        if (LiveFavoriteStore.isFavorite(target.name)) {
+            favoriteRemoval.value = target.name
+        } else {
+            session.toggleFavoriteByName(target.name)
+        }
+    }
+
+    /** 确认移除收藏（长按弹窗确认后调用）。 */
+    private fun confirmFavoriteRemoval() {
+        val name = favoriteRemoval.value ?: return
+        favoriteRemoval.value = null
+        session.toggleFavoriteByName(name)
     }
 
     // ---- LivePlaybackHost ----

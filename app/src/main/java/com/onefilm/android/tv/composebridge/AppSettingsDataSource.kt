@@ -267,6 +267,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         updateCheck = Setting.getUpdate(),
         searchThreads = SearchSettings.threads(),
         adblock = Setting.isAdblock(),
+        liveFavoriteEnabled = Setting.isLiveFavorite(),
         )
     }
 
@@ -282,6 +283,12 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun setAdblock(enabled: Boolean) {
         Setting.putAdblock(enabled)
+    }
+
+    override fun liveFavoriteEnabled(): Boolean = Setting.isLiveFavorite()
+
+    override fun setLiveFavorite(enabled: Boolean) {
+        Setting.putLiveFavorite(enabled)
     }
 
     override fun setEngine(mpv: Boolean) {

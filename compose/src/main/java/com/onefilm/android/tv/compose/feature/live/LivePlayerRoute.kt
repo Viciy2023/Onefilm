@@ -134,6 +134,10 @@ fun LivePlayerRoute(
     lines: List<LiveLineItem> = emptyList(),
     lineIndex: Int = 0,
     onSelectLine: (Int) -> Unit = {},
+    /** 长按已收藏频道时待确认移除的频道名；非空时弹出确认框。 */
+    favoriteRemovalName: String? = null,
+    onConfirmFavoriteRemoval: () -> Unit = {},
+    onCancelFavoriteRemoval: () -> Unit = {},
     brightnessHint: Float? = null,
     volumeHint: Int? = null,
     modifier: Modifier = Modifier,
@@ -452,6 +456,15 @@ fun LivePlayerRoute(
                 message = startupError,
                 onBackToVod = onStartupErrorConfirm,
                 onCancel = onStartupErrorDismiss,
+            )
+        }
+        if (favoriteRemovalName != null) {
+            com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
+                title = stringResource(R.string.live_favorite_remove_title),
+                message = stringResource(R.string.live_favorite_remove_message, favoriteRemovalName),
+                confirmLabel = stringResource(R.string.live_favorite_remove_confirm),
+                onConfirm = onConfirmFavoriteRemoval,
+                onDismiss = onCancelFavoriteRemoval,
             )
         }
     }

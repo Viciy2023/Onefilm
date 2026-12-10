@@ -57,6 +57,8 @@ data class SettingsSnapshot(
     val updateCheck: Boolean = true,
     val searchThreads: Int = 16,
     val adblock: Boolean = true,
+    /** 直播频道收藏总开关：关闭后底栏不显示收藏、频道面板不显示收藏组（数据保留）。 */
+    val liveFavoriteEnabled: Boolean = true,
     val danmakuStyle: Int = 1,
     val danmakuColorMode: Int = 0,
     val danmakuBold: Boolean = true,
@@ -194,6 +196,11 @@ interface SettingsDataSource {
 
     /** 播放时的 m3u8 广告过滤开关。 */
     fun setAdblock(enabled: Boolean) {}
+
+    /** 直播频道收藏总开关（同步读取，供菜单构建使用）。 */
+    fun liveFavoriteEnabled(): Boolean = true
+
+    fun setLiveFavorite(enabled: Boolean) {}
 
     fun loadConfig(
         type: Int,

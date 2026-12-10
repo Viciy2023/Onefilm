@@ -16,6 +16,7 @@ import com.onefilm.android.tv.bean.Live;
 import com.onefilm.android.tv.bean.Result;
 import com.onefilm.android.tv.player.extractor.Source;
 import com.onefilm.android.tv.utils.Formatters;
+import com.onefilm.android.tv.utils.LiveFavoriteStore;
 import com.github.catvod.net.OkHttp;
 
 import java.time.LocalDate;
@@ -26,9 +27,10 @@ public class LiveApi {
     public static void parse(@NonNull Live item) throws Exception {
         LiveParser.start(item.recent());
         item.getGroups().removeIf(Group::isEmpty);
-        if (item.getGroups().isEmpty() || item.getGroups().get(0).isKeep()) return;
-        item.getGroups().add(0, Group.create(R.string.keep));
-        LiveConfig.get().applyKeepsToGroups(item.getGroups());
+        if (item.getGroups().isEmpty()) return;
+        if (!item.getGroups().get(0).isKeep()) item.getGroups().add(0, Group.create(R.string.keep));
+        LiveFavoriteStore.migrateLegacy(item);
+        LiveConfig.get().applyKeepsToGroups(item.getGroups(), LiveFavoriteStore.sourceKeyOf(item));
     }
 
     public static boolean parseXml(@NonNull Live item) {

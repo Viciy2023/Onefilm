@@ -547,6 +547,12 @@
     <string name="live_epg_replay">回放</string>
     <string name="live_epg_replay_unavailable">该频道不支持回放</string>
     <string name="live_replay_now">正在回放：%1$s</string>
+    <string name="live_favorite_added">已加入收藏</string>
+    <string name="live_favorite_removed">已取消收藏</string>
+    <string name="live_favorite_disabled">直播收藏已在「设置 → 播放」中关闭</string>
+    <string name="live_favorite_remove_title">取消收藏</string>
+    <string name="live_favorite_remove_message">确定把「%1$s」移出收藏？</string>
+    <string name="live_favorite_remove_confirm">移除</string>
     <string name="netdisk_title">网盘</string>
     <string name="netdisk_space_count">%1$d 个空间</string>
     <string name="netdisk_path_count">%1$s · %2$d 项</string>

@@ -186,6 +186,7 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
     )),
     TvosSettingCategory("播放", Icons.Outlined.PlayCircleOutline, listOf(
         TvosSettingItem("广告过滤", TvosSettingType.Switch, "播放时自动跳过 m3u8 贴片广告", on = true),
+        TvosSettingItem("直播频道收藏", TvosSettingType.Switch, "关闭后直播底栏不显示收藏、频道列表不显示收藏组", on = true),
         TvosSettingItem("播放引擎", TvosSettingType.Choice, "Exo", listOf("Exo", "MPV")),
         TvosSettingItem("后台播放", TvosSettingType.Choice, "后台", listOf("关闭", "后台", "PiP")),
         TvosSettingItem("缓冲区", TvosSettingType.Choice, "5 秒", listOf("1 秒", "2 秒", "5 秒", "10 秒")),
@@ -468,6 +469,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     }
                     categoryIndex == 6 -> when (item.label) {
                         "广告过滤" -> item.copy(on = snapshot?.adblock ?: true)
+                        "直播频道收藏" -> item.copy(on = snapshot?.liveFavoriteEnabled ?: true)
                         "播放引擎" -> item.copy(value = if (snapshot?.engineMpv == true) "MPV" else "Exo")
                         "后台播放" -> item.copy(
                             value = listOf("关闭", "后台", "PiP")[(snapshot?.background ?: 2).coerceIn(0, 2)],
@@ -1293,6 +1295,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                         }
                                                         6 -> when (current.label) {
                                                             "广告过滤" -> ds.setAdblock(next)
+                                                            "直播频道收藏" -> ds.setLiveFavorite(next)
                                                             "隧道解码" -> ds.setTunnel(next)
                                                         }
                                                         7 -> when (current.label) {

@@ -97,13 +97,15 @@ fun buildPlayerMenu(
         add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null, MenuGlyph.Engine) {
             actions.onOpenEngine?.invoke()
         })
-        add(
-            PlayerMenuEntry(
-                if (session.favorite) s(R.string.player_favorited) else s(R.string.player_favorite),
-                session.vodId.isNotBlank(),
-                MenuGlyph.Favorite,
-            ) { actions.onToggleFavorite() },
-        )
+        if (ComposeDependencies.settingsDataSource.liveFavoriteEnabled()) {
+            add(
+                PlayerMenuEntry(
+                    if (session.favorite) s(R.string.player_favorited) else s(R.string.player_favorite),
+                    session.vodId.isNotBlank(),
+                    MenuGlyph.Favorite,
+                ) { actions.onToggleFavorite() },
+            )
+        }
         add(PlayerMenuEntry(s(R.string.player_refresh), glyph = MenuGlyph.Refresh) { session.retry() })
         add(PlayerMenuEntry(s(R.string.player_replay), glyph = MenuGlyph.Replay) { session.replay() })
         add(PlayerMenuEntry(s(R.string.player_cast), glyph = MenuGlyph.Cast) { actions.onDlna() })
