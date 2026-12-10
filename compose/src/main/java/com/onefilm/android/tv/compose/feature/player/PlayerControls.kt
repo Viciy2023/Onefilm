@@ -279,6 +279,7 @@ fun PlayerControls(
     var showParse by remember { mutableStateOf(false) }
     var showQuality by remember { mutableStateOf(false) }
     var showTracks by remember { mutableStateOf(false) }
+    var showAudio by remember { mutableStateOf(false) }
     var showDanmakuPanel by remember { mutableStateOf(false) }
     var danmakuSnapshot by remember { mutableStateOf<SettingsSnapshot?>(null) }
     /** -1=根页，-2=屏蔽词编辑，>=0=选项页。 */
@@ -295,6 +296,7 @@ fun PlayerControls(
         mutableStateOf<List<com.onefilm.android.tv.compose.bridge.SubtitleCandidate>>(emptyList())
     }
     var trackList by remember { mutableStateOf<List<com.onefilm.android.tv.compose.bridge.LegacyTrack>>(emptyList()) }
+    var audioList by remember { mutableStateOf<List<com.onefilm.android.tv.compose.bridge.LegacyTrack>>(emptyList()) }
     var parseHint by remember { mutableStateOf<String?>(null) }
     // 解析引擎列表来自配置，配置变更后重新进入播放页即可刷新。
     val parseEngines = remember {
@@ -320,6 +322,7 @@ fun PlayerControls(
     val parseFirstFocus = remember { FocusRequester() }
     val qualityFirstFocus = remember { FocusRequester() }
     val tracksFirstFocus = remember { FocusRequester() }
+    val audioFirstFocus = remember { FocusRequester() }
     val danmakuFirstFocus = remember { FocusRequester() }
     val subtitleSearchFirstFocus = remember { FocusRequester() }
     val subtitleSettingsFirstFocus = remember { FocusRequester() }
@@ -337,7 +340,7 @@ fun PlayerControls(
     var revealToMenu by remember { mutableStateOf(false) }
     // 任一弹层打开时，底层播放器控件不再参与焦点遍历（避免焦点跑到左上/中间/右上）。
     val internalOverlayOpen = showEpisodes || showMore || showDlna || showParse || showQuality ||
-        showTracks || showDanmakuPanel || showSubtitleSearch || showSubtitleSettings || showEngine ||
+        showTracks || showAudio || showDanmakuPanel || showSubtitleSearch || showSubtitleSettings || showEngine ||
         showChapters || showEditions || showDescription || showSpeed || showAiPanel
     val overlayOpen = internalOverlayOpen || extraOverlayOpen
 
@@ -379,6 +382,7 @@ fun PlayerControls(
             showParse -> { showParse = false; restoreMore(); true }
             showQuality -> { showQuality = false; restoreMore(); true }
             showTracks -> { showTracks = false; restoreMore(); true }
+            showAudio -> { showAudio = false; restoreMore(); true }
             showDanmakuPanel -> {
                 if (danmakuPage != -1) {
                     danmakuPage = -1
@@ -515,6 +519,11 @@ fun PlayerControls(
                 trackList = session.tracks()
                 showTracks = true
             }),
+            onOpenAudio = ({
+                openFromMore()
+                audioList = session.tracks().filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
+                showAudio = true
+            }),
             onOpenDanmaku = ({
                 openFromMore()
                 danmakuPage = -1
@@ -591,6 +600,7 @@ fun PlayerControls(
                 showSubtitleSettings -> subtitleSettingsFirstFocus
                 showEngine -> engineFirstFocus
                 showTracks -> tracksFirstFocus
+                showAudio -> audioFirstFocus
                 showDanmakuPanel -> danmakuFirstFocus
                 showQuality -> qualityFirstFocus
                 showParse -> parseFirstFocus
@@ -1067,8 +1077,41 @@ fun PlayerControls(
                                 .fillMaxWidth()
                                 .then(if (index == 0) Modifier.focusRequester(tracksFirstFocus) else Modifier),
                         ) {
-                            session.selectTrack(track)
+                            // 必须标记 selected=true：TrackUtil 对 isSelected=false 的轨道只做 putIfAbsent，点了不会切换
+                            session.selectTrack(track.copy(selected = true))
                             trackList = session.tracks()
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showAudio) {
+            val audioColumns = panelColumns(audioList.size)
+            PanelScrim(onDismiss = { showAudio = false }, width = panelWidth(audioColumns)) {
+                PlayerPanelTitle(
+                    text = "音轨",
+                    hint = if (audioList.isEmpty()) "当前影片只有一条音轨" else "选择对白语言",
+                )
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(audioColumns),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
+                ) {
+                    itemsIndexed(audioList) { index, track ->
+                        FlatTile(
+                            text = audioTrackDisplayName(track),
+                            emphasis = track.selected,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (index == 0) Modifier.focusRequester(audioFirstFocus) else Modifier),
+                        ) {
+                            session.selectTrack(track.copy(selected = true))
+                            audioList = session.tracks().filter {
+                                it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO
+                            }
+                            showAudio = false
                         }
                     }
                 }
@@ -1377,7 +1420,8 @@ private fun trackLabel(track: com.onefilm.android.tv.compose.bridge.LegacyTrack)
     val name = track.name.ifBlank { track.format }
     return when (track.type) {
         C.TRACK_TYPE_VIDEO -> stringResource(R.string.player_video_track, name)
-        C.TRACK_TYPE_AUDIO -> stringResource(R.string.player_audio_track, name)
+        // 音轨用人类可读名称（国语/粤语/英语），避免显示 und
+        C.TRACK_TYPE_AUDIO -> stringResource(R.string.player_audio_track, audioTrackDisplayName(track))
         C.TRACK_TYPE_TEXT -> stringResource(R.string.player_subtitle, name)
         else -> name
     }

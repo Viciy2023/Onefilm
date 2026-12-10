@@ -198,6 +198,9 @@ class AppLegacyPlayer : LegacyPlayer {
                         name = format.label ?: format.language ?: format.id ?: context.getString(R.string.player_track_name, i + 1),
                         format = TrackUtil.describeFormat(format),
                         selected = group.isTrackSelected(i),
+                        language = format.language.orEmpty(),
+                        codec = format.codecs.orEmpty(),
+                        channels = if (format.channelCount == androidx.media3.common.C.LENGTH_UNSET) 0 else format.channelCount,
                     ),
                 )
             }

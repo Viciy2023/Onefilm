@@ -66,6 +66,8 @@ class PlayerMenuActions(
     val onOpenEngine: (() -> Unit)? = null,
     /** 打开「字幕」设置面板（开关/大小/位置/颜色/偏移/搜索/导入）。 */
     val onOpenSubtitlePanel: (() -> Unit)? = null,
+    /** 打开「音轨」面板（多音轨影片选国语/粤语/英语）；没有音轨时为 null。 */
+    val onOpenAudio: (() -> Unit)? = null,
 )
 
 /** 构建全屏播放器的菜单行；点播使用新的图标底栏顺序。 */
@@ -192,7 +194,13 @@ fun buildPlayerMenu(
     )
     add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel), glyph = MenuGlyph.Decode) { session.toggleDecode() })
     add(PlayerMenuEntry(s(R.string.player_render, session.renderLabel), glyph = MenuGlyph.Render) { session.toggleRenderMode() })
-    add(PlayerMenuEntry(s(R.string.player_audio_track, session.audioLabel.ifBlank { defaultLabel }), glyph = MenuGlyph.Audio) { session.cycleAudio() })
+    add(
+        PlayerMenuEntry(
+            s(R.string.player_audio_track, session.audioLabel.ifBlank { defaultLabel }),
+            actions.onOpenAudio != null,
+            MenuGlyph.Audio,
+        ) { actions.onOpenAudio?.invoke() },
+    )
     add(PlayerMenuEntry(s(R.string.player_video_track, session.videoLabel.ifBlank { defaultLabel }), glyph = MenuGlyph.Video) { session.cycleVideo() })
     add(PlayerMenuEntry(s(R.string.player_av_offset, session.audioOffsetMs), glyph = MenuGlyph.Av) { session.shiftAudioOffset(100L) })
 }

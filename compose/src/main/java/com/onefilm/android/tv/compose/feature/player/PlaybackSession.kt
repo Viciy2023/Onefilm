@@ -348,7 +348,7 @@ object PlaybackSession {
         audioIndex = (audioIndex + 1) % tracks.size
         val next = tracks[audioIndex]
         legacy?.selectTrack(next.copy(selected = true))
-        audioLabel = next.name
+        audioLabel = audioTrackDisplayName(next)
     }
 
     fun cycleVideo() {
@@ -378,7 +378,7 @@ object PlaybackSession {
         val selectedText = tracks.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.selected }
         subtitleLabel = selectedText?.name ?: str(R.string.common_off)
         val selectedAudio = tracks.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.selected }
-        audioLabel = selectedAudio?.name ?: str(R.string.common_default)
+        audioLabel = selectedAudio?.let { audioTrackDisplayName(it) } ?: str(R.string.common_default)
         val selectedVideo = tracks.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.selected }
         videoLabel = selectedVideo?.name ?: str(R.string.common_default)
     }
@@ -695,6 +695,8 @@ object PlaybackSession {
     /** 选择指定轨道。 */
     fun selectTrack(track: LegacyTrack) {
         legacy?.selectTrack(track)
+        // 立即回写标签，避免面板选完底栏还显示旧轨道名
+        refreshTrackLabels()
     }
 
     /** 挂载外挂字幕（本地文件路径或 http 地址）。 */
