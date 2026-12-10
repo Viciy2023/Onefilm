@@ -102,6 +102,8 @@
     <string name="settings_incognito">隐身模式</string>
     <string name="settings_adblock">广告过滤</string>
     <string name="settings_adblock_desc">播放时自动跳过 m3u8 贴片广告</string>
+    <string name="settings_live_favorite">直播频道收藏</string>
+    <string name="settings_live_favorite_desc">关闭后直播底栏不显示收藏、频道列表不显示收藏组</string>
     <string name="ad_filter_success_tip">ONEFILM提示您：本片广告过滤成功，祝您观影愉快！</string>
     <string name="app_tip_prefix">ONEFILM 提示您：</string>
     <string name="settings_player_engine">播放引擎</string>

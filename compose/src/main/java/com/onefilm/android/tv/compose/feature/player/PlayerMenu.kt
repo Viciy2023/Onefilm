@@ -81,7 +81,7 @@ fun buildPlayerMenu(
     if (isLive) {
         // 直播与点播共用方案 A 底栏：上/下一频道由左侧 transport 承载，这里只放菜单项。
         // 顺序按用户指定：AI字幕 → 线路 → 画面 → 引擎 → 收藏 → 其它。
-        // 直播不支持的项（音画偏移 / 音轨 / 视频轨 / 视频输出）不放入菜单。
+        // 直播不支持的项（音画偏移 / 音轨 / 视频轨 / 视频输出 / 重播）不放入菜单。
         val aiBridge = ComposeDependencies.aiSubtitle
         if (aiBridge != null) {
             add(PlayerMenuEntry(s(R.string.player_ai_subtitle), actions.onOpenAiPanel != null, MenuGlyph.Ai) { actions.onOpenAiPanel?.invoke() })
@@ -107,7 +107,6 @@ fun buildPlayerMenu(
             )
         }
         add(PlayerMenuEntry(s(R.string.player_refresh), glyph = MenuGlyph.Refresh) { session.retry() })
-        add(PlayerMenuEntry(s(R.string.player_replay), glyph = MenuGlyph.Replay) { session.replay() })
         add(PlayerMenuEntry(s(R.string.player_cast), glyph = MenuGlyph.Cast) { actions.onDlna() })
         add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel), glyph = MenuGlyph.Decode) { session.toggleDecode() })
         return@buildList

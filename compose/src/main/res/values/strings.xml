@@ -102,6 +102,8 @@
     <string name="settings_incognito">Incognito</string>
     <string name="settings_adblock">Ad blocking</string>
     <string name="settings_adblock_desc">Remove pre-roll ads from HLS streams</string>
+    <string name="settings_live_favorite">Live channel favorites</string>
+    <string name="settings_live_favorite_desc">Hide the favorite entry in the live bar and the favorites group in the channel list</string>
     <string name="ad_filter_success_tip">ONEFILM: Ads were skipped for this video. Enjoy!</string>
     <string name="app_tip_prefix">ONEFILM: </string>
     <string name="settings_player_engine">Player engine</string>

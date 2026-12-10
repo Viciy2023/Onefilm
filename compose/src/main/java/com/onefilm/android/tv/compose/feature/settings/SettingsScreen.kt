@@ -1746,6 +1746,15 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
+                SwitchRow(
+                    stringResource(R.string.settings_live_favorite),
+                    stringResource(R.string.settings_live_favorite_desc),
+                    snapshot.liveFavoriteEnabled,
+                ) { enabled -> refresh { setLiveFavorite(enabled) } }
+            }
+            }
+            item(span = { GridItemSpan(1) }) {
+            SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_player_engine),
                     subtitle = stringResource(R.string.settings_mpv_legacy),
@@ -3397,7 +3406,7 @@ private fun settingsItemCount(index: Int): Int = when (index) {
     3 -> 4   // 实时识别/识别语言/识别模型/字幕翻译
     4 -> 5   // 位置/颜色/描边/大小/样式
     5 -> 15  // 显示 3 + 外观 5 + 行为 7
-    6 -> 8   // 广告过滤/播放引擎/后台播放/缓冲区/渲染方式/隧道解码/Dolby Vision/播放超时
+    6 -> 9   // 广告过滤/直播频道收藏/播放引擎/后台播放/缓冲区/渲染方式/隧道解码/Dolby Vision/播放超时
     7 -> 2   // 输出方式 + 视频偏软解
     8 -> 5   // 搜索线程/参与站点 + 预加载 3
     9 -> 8   // 缓存大小/历史保留/清除缓存/导出诊断/自定义 UA/重置 UA/检查更新/强制升级
