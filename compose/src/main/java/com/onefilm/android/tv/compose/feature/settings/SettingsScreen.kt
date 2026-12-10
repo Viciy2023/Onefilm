@@ -1283,11 +1283,11 @@ fun SettingsScreen(
                         stringResource(R.string.settings_ai_subtitle_provider_default) to (aiTr.provider == 0),
                         stringResource(R.string.settings_ai_subtitle_provider_mtran) to (aiTr.provider == 1),
                         stringResource(R.string.settings_ai_subtitle_provider_openai) to (aiTr.provider == 2),
-                        stringResource(R.string.settings_ai_subtitle_provider_tencent) to (aiTr.provider == 3),
                         stringResource(R.string.settings_ai_subtitle_provider_bing) to (aiTr.provider == 4),
                     ),
                 ) { index ->
-                    aiBridge.setTranslationProvider(index)
+                    // 下标不等于 provider 值：腾讯（3）已下架，Bing 仍是 4。
+                    aiBridge.setTranslationProvider(listOf(0, 1, 2, 4).getOrElse(index) { 0 })
                     aiTestResult = null
                     aiTranslation = aiBridge.translationConfig()
                 }
@@ -2952,8 +2952,8 @@ private fun UaEditPanel(
 private fun aiProviderLabel(provider: Int): String = when (provider) {
     1 -> stringResource(R.string.settings_ai_subtitle_provider_mtran)
     2 -> stringResource(R.string.settings_ai_subtitle_provider_openai)
-    3 -> stringResource(R.string.settings_ai_subtitle_provider_tencent)
     4 -> stringResource(R.string.settings_ai_subtitle_provider_bing)
+    // 3（腾讯）已下架，老设置会被 provider() 回退到 0。
     else -> stringResource(R.string.settings_ai_subtitle_provider_default)
 }
 

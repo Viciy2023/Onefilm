@@ -569,7 +569,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         aiDownloadError = null
                     }
                     "翻译服务" -> {
-                        runCatching { bridge?.setTranslationProvider(optionIndex) }
+                        // 选项下标不等于 provider 值（腾讯已下架，Bing 仍是 4）。
+                        runCatching { bridge?.setTranslationProvider(TvosAiProviderValues.getOrElse(optionIndex) { 0 }) }
                         aiConfig = bridge?.translationConfig()
                         aiTestResult = null
                     }

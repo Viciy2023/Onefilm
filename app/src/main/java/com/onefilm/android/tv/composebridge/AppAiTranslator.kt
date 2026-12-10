@@ -69,7 +69,10 @@ object AppAiTranslator {
 
     private const val TARGET = "zh-CHS"
     private const val MAX_PENDING = 3
-    private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    // Bing 翻译的 abuse 检测要求完整浏览器 UA：只写 "…AppleWebKit/537.36" 会被判成机器人，
+    // /ttranslatev3 直接返回 401 {"ShowCaptcha":false}（2026-12 实测）。
+    private const val USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
     private const val OPENAI_SYSTEM_PROMPT =
         "你是实时字幕翻译器。把输入的字幕翻译成自然、简洁的简体中文。只输出译文，不解释，不添加引号。"
 
@@ -139,7 +142,11 @@ object AppAiTranslator {
     fun enabled(): Boolean = Prefers.getBoolean(KEY_ENABLED, false)
     fun setEnabled(value: Boolean) = Prefers.put(KEY_ENABLED, value)
 
-    fun provider(): Int = Prefers.getInt(KEY_PROVIDER, PROVIDER_DEFAULT).coerceIn(0, 4)
+    fun provider(): Int {
+        val value = Prefers.getInt(KEY_PROVIDER, PROVIDER_DEFAULT)
+        // 腾讯通道已下架（接口不可用）：老设置里存的 3 回退到默认（有道）。
+        return if (value == PROVIDER_TENCENT) PROVIDER_DEFAULT else value.coerceIn(0, PROVIDER_BING)
+    }
     fun setProvider(value: Int) = Prefers.put(KEY_PROVIDER, value.coerceIn(0, 4))
 
     fun mode(): Int = Prefers.getInt(KEY_MODE, MODE_BILINGUAL).coerceIn(0, 1)
@@ -634,7 +641,15 @@ object AppAiTranslator {
     @Volatile
     private var bingSession: BingSession? = null
 
+    /** 连续失败后的冷却截止时间：Bing 被反爬拒绝时不要每条字幕都重新引导一次。 */
+    @Volatile
+    private var bingCooldownUntil: Long = 0L
+
     private fun translateBing(source: String, done: (String?) -> Unit) {
+        if (System.currentTimeMillis() < bingCooldownUntil) {
+            done(null)
+            return
+        }
         val session = bingSession
         if (session != null && System.currentTimeMillis() - session.createdAt < 8 * 60_000L) {
             bingTranslate(session, source, done, retry = true)
@@ -658,6 +673,7 @@ object AppAiTranslator {
             override fun onFailure(call: Call, e: java.io.IOException) {
                 if (call.isCanceled()) return
                 Log.w(TAG, "bing bootstrap failed: ${e.javaClass.simpleName}")
+                bingCooldownUntil = System.currentTimeMillis() + 30_000L
                 done(null)
             }
 
@@ -667,10 +683,12 @@ object AppAiTranslator {
                     val parsed = runCatching { parseBingSession(html) }.getOrNull()
                     if (parsed == null) {
                         Log.w(TAG, "bing bootstrap parse failed")
+                        bingCooldownUntil = System.currentTimeMillis() + 30_000L
                         done(null)
                     } else {
                         bingSession = parsed
-                        bingTranslate(parsed, source, done, retry = true)
+                        // 引导后只重试一次：再失败就进冷却，避免 401 时 0.3 秒一轮的请求风暴。
+                        bingTranslate(parsed, source, done, retry = false)
                     }
                 }
             }
@@ -730,6 +748,7 @@ object AppAiTranslator {
                 if (call.isCanceled()) return
                 Log.w(TAG, "bing failed: ${e.javaClass.simpleName}")
                 bingSession = null
+                bingCooldownUntil = System.currentTimeMillis() + 30_000L
                 done(null)
             }
 
@@ -753,6 +772,11 @@ object AppAiTranslator {
                         bingSession = null
                         bingBootstrap(source, done)
                     } else {
+                        if (text.isNullOrBlank()) {
+                            // 引导后的第二次失败：从 401/解析失败恢复不了，冷却一段时间。
+                            bingSession = null
+                            bingCooldownUntil = System.currentTimeMillis() + 30_000L
+                        }
                         done(text?.ifBlank { null })
                     }
                 }

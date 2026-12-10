@@ -44,7 +44,6 @@ internal fun buildAiSubtitleItems(
         0 to s(R.string.settings_ai_subtitle_provider_default),
         1 to s(R.string.settings_ai_subtitle_provider_mtran),
         2 to s(R.string.settings_ai_subtitle_provider_openai),
-        3 to s(R.string.settings_ai_subtitle_provider_tencent),
         4 to s(R.string.settings_ai_subtitle_provider_bing),
     )
     val providerText = providerLabels.firstOrNull { it.first == cfg.provider }?.second ?: ""
@@ -95,7 +94,7 @@ internal fun buildAiSubtitleItems(
         ),
         DanmakuItem(
             label = "${s(R.string.settings_ai_subtitle_provider)} $providerText",
-            onClick = cycle(listOf(0, 1, 2, 3, 4), cfg.provider) {
+            onClick = cycle(listOf(0, 1, 2, 4), cfg.provider) {
                 bridge.setTranslationProvider(it)
                 onChanged()
             },
