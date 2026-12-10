@@ -276,7 +276,9 @@ fun PlayerControls(
     var danmakuSnapshot by remember { mutableStateOf<SettingsSnapshot?>(null) }
     /** -1=根页，-2=屏蔽词编辑，>=0=选项页。 */
     var danmakuPage by remember { mutableIntStateOf(-1) }
-    var showSubtitlePanel by remember { mutableStateOf(false) }
+    var showSubtitleSearch by remember { mutableStateOf(false) }
+    var showSubtitleSettings by remember { mutableStateOf(false) }
+    var showEngine by remember { mutableStateOf(false) }
     var showChapters by remember { mutableStateOf(false) }
     var showEditions by remember { mutableStateOf(false) }
     var showDescription by remember { mutableStateOf(false) }
@@ -312,7 +314,9 @@ fun PlayerControls(
     val qualityFirstFocus = remember { FocusRequester() }
     val tracksFirstFocus = remember { FocusRequester() }
     val danmakuFirstFocus = remember { FocusRequester() }
-    val subtitleFirstFocus = remember { FocusRequester() }
+    val subtitleSearchFirstFocus = remember { FocusRequester() }
+    val subtitleSettingsFirstFocus = remember { FocusRequester() }
+    val engineFirstFocus = remember { FocusRequester() }
     val chaptersFirstFocus = remember { FocusRequester() }
     val editionsFirstFocus = remember { FocusRequester() }
     val descriptionFirstFocus = remember { FocusRequester() }
@@ -326,8 +330,8 @@ fun PlayerControls(
     var revealToMenu by remember { mutableStateOf(false) }
     // 任一弹层打开时，底层播放器控件不再参与焦点遍历（避免焦点跑到左上/中间/右上）。
     val internalOverlayOpen = showEpisodes || showMore || showDlna || showParse || showQuality ||
-        showTracks || showDanmakuPanel || showSubtitlePanel || showChapters ||
-        showEditions || showDescription || showSpeed || showAiPanel
+        showTracks || showDanmakuPanel || showSubtitleSearch || showSubtitleSettings || showEngine ||
+        showChapters || showEditions || showDescription || showSpeed || showAiPanel
     val overlayOpen = internalOverlayOpen || extraOverlayOpen
 
     val resContext = LocalContext.current
@@ -378,7 +382,9 @@ fun PlayerControls(
                 true
             }
             showAiPanel -> { showAiPanel = false; restoreMore(); true }
-            showSubtitlePanel -> { showSubtitlePanel = false; restoreMore(); true }
+            showSubtitleSearch -> { showSubtitleSearch = false; restoreMore(); true }
+            showSubtitleSettings -> { showSubtitleSettings = false; restoreMore(); true }
+            showEngine -> { showEngine = false; restoreMore(); true }
             showChapters -> { showChapters = false; restoreMore(); true }
             showEditions -> { showEditions = false; restoreMore(); true }
             showDescription -> { showDescription = false; restoreMore(); true }
@@ -460,6 +466,29 @@ fun PlayerControls(
         }
     }
 
+    /** 在线搜索字幕：关闭字幕设置面板，打开搜索结果面板。 */
+    fun openSubtitleSearch() {
+        showSubtitleSettings = false
+        openFromMore()
+        subtitleLoading = true
+        showSubtitleSearch = true
+        subtitleList = emptyList()
+        scope.launch {
+            val repo = ComposeDependencies.subtitleRepository
+            val keyword = com.onefilm.android.tv.core.danmaku.DanmakuQuery.bestName(session.title)
+            subtitleList = runCatching { repo.search(keyword) }.getOrDefault(emptyList())
+            subtitleLoading = false
+        }
+    }
+
+    /** 导入本地字幕文件。 */
+    fun importSubtitle() {
+        showSubtitleSettings = false
+        openFromMore()
+        val intent = runCatching { ComposeDependencies.fileLauncher?.intent(context) }.getOrNull()
+        if (intent != null) runCatching { subtitlePicker.launch(intent) }
+    }
+
     val menuEntries = buildPlayerMenu(
         PlayerMenuActions(
             onPrevious = onPrevious,
@@ -486,23 +515,12 @@ fun PlayerControls(
                 showDanmakuPanel = true
             }),
             onOpenSpeed = ({ openFromMore(); showSpeed = true }),
+            onOpenEngine = ({ openFromMore(); showEngine = true }),
+            onOpenSubtitlePanel = ({ openFromMore(); showSubtitleSettings = true }),
             onSearchSubtitle = if (runCatching { ComposeDependencies.subtitleRepository.available }.getOrDefault(false)) ({
-                openFromMore()
-                subtitleLoading = true
-                showSubtitlePanel = true
-                subtitleList = emptyList()
-                scope.launch {
-                    val repo = ComposeDependencies.subtitleRepository
-                    val keyword = com.onefilm.android.tv.core.danmaku.DanmakuQuery.bestName(session.title)
-                    subtitleList = runCatching { repo.search(keyword) }.getOrDefault(emptyList())
-                    subtitleLoading = false
-                }
+                openSubtitleSearch()
             }) else null,
-            onImportSubtitle = ({
-                openFromMore()
-                val intent = runCatching { ComposeDependencies.fileLauncher?.intent(context) }.getOrNull()
-                if (intent != null) runCatching { subtitlePicker.launch(intent) }
-            }),
+            onImportSubtitle = ({ importSubtitle() }),
             onPip = {
                 val activity = context.findActivity()
                 if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -562,7 +580,9 @@ fun PlayerControls(
                 showDescription -> descriptionFirstFocus
                 showChapters -> chaptersFirstFocus
                 showEditions -> editionsFirstFocus
-                showSubtitlePanel -> subtitleFirstFocus
+                showSubtitleSearch -> subtitleSearchFirstFocus
+                showSubtitleSettings -> subtitleSettingsFirstFocus
+                showEngine -> engineFirstFocus
                 showTracks -> tracksFirstFocus
                 showDanmakuPanel -> danmakuFirstFocus
                 showQuality -> qualityFirstFocus
@@ -883,6 +903,42 @@ fun PlayerControls(
                 }
             }
         }
+        if (showEngine) {
+            PanelScrim(onDismiss = { showEngine = false }) {
+                PlayerPanelTitle("播放引擎")
+                val engineItems = listOf(
+                    DanmakuItem(label = "MPV" + if (session.engineMpv) "  ✓" else "") {
+                        session.setEngine(true)
+                        showEngine = false
+                    },
+                    DanmakuItem(label = "Exo" + if (!session.engineMpv) "  ✓" else "") {
+                        session.setEngine(false)
+                        showEngine = false
+                    },
+                )
+                DanmakuItemGrid(items = engineItems, firstFocus = engineFirstFocus) { index ->
+                    engineItems.getOrNull(index)?.onClick?.invoke()
+                }
+            }
+        }
+        if (showSubtitleSettings) {
+            PanelScrim(onDismiss = { showSubtitleSettings = false }) {
+                PlayerPanelTitle("字幕")
+                var subtitleVersion by remember { mutableIntStateOf(0) }
+                LaunchedEffect(subtitleVersion) { }
+                val items = buildSubtitleItems(
+                    session = session,
+                    onSearch = if (runCatching { ComposeDependencies.subtitleRepository.available }.getOrDefault(false)) {
+                        ({ openSubtitleSearch() })
+                    } else null,
+                    onImport = ({ importSubtitle() }),
+                    onChanged = { subtitleVersion++ },
+                )
+                DanmakuItemGrid(items = items, firstFocus = subtitleSettingsFirstFocus) { index ->
+                    items.getOrNull(index)?.onClick?.invoke()
+                }
+            }
+        }
         if (showEpisodes) {
             PanelScrim(onDismiss = { showEpisodes = false }) {
                 PlayerPanelTitle("选集", session.title.ifBlank { "" })
@@ -1045,8 +1101,8 @@ fun PlayerControls(
             }
         }
 
-        if (showSubtitlePanel) {
-            PanelScrim(onDismiss = { showSubtitlePanel = false }) {
+        if (showSubtitleSearch) {
+            PanelScrim(onDismiss = { showSubtitleSearch = false }) {
                 when {
                     subtitleLoading -> Text(
                         text = stringResource(R.string.player_subtitle_searching),
@@ -1071,7 +1127,7 @@ fun PlayerControls(
                                 text = item.name.ifBlank { item.lang.ifBlank { "Subtitle" } },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(if (index == 0) Modifier.focusRequester(subtitleFirstFocus) else Modifier),
+                                    .then(if (index == 0) Modifier.focusRequester(subtitleSearchFirstFocus) else Modifier),
                             ) {
                                 scope.launch {
                                     subtitleLoading = true
@@ -1086,7 +1142,7 @@ fun PlayerControls(
                                     subtitleLoading = false
                                     if (!path.isNullOrBlank() && target != null) {
                                         session.addSubtitle(target.name, path, target.lang)
-                                        showSubtitlePanel = false
+                                        showSubtitleSearch = false
                                     }
                                 }
                             }

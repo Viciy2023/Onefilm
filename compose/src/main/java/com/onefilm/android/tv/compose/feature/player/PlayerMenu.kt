@@ -54,6 +54,10 @@ class PlayerMenuActions(
     val onDlna: () -> Unit,
     /** 打开播放器内的「AI字幕」面板（开关/语种/翻译/显示样式）；AI 字幕不可用时为 null。 */
     val onOpenAiPanel: (() -> Unit)? = null,
+    /** 打开「播放引擎」面板（MPV / Exo 二选一）。 */
+    val onOpenEngine: (() -> Unit)? = null,
+    /** 打开「字幕」设置面板（开关/大小/位置/颜色/偏移/搜索/导入）。 */
+    val onOpenSubtitlePanel: (() -> Unit)? = null,
 )
 
 /** 构建全屏播放器的菜单行（顺序与 0.1.7 保持一致）。 */
@@ -126,9 +130,9 @@ fun buildPlayerMenu(
         add(PlayerMenuEntry(s(R.string.player_parse), actions.onParse != null) { actions.onParse?.invoke() })
         add(
             PlayerMenuEntry(
-                s(R.string.player_quality, session.qualityLabel),
-                actions.onOpenQuality != null,
-            ) { actions.onOpenQuality?.invoke() },
+                s(R.string.player_subtitle, session.subtitleLabel.ifBlank { defaultLabel }),
+                actions.onOpenSubtitlePanel != null,
+            ) { actions.onOpenSubtitlePanel?.invoke() },
         )
     }
     add(
@@ -147,33 +151,23 @@ fun buildPlayerMenu(
         add(PlayerMenuEntry(s(R.string.player_chapter), actions.onOpenChapters != null) { actions.onOpenChapters?.invoke() })
         add(PlayerMenuEntry(s(R.string.player_pip)) { actions.onPip() })
     }
-    if (!isLive) {
-        add(PlayerMenuEntry(s(R.string.player_subtitle_search), actions.onSearchSubtitle != null) { actions.onSearchSubtitle?.invoke() })
-        add(PlayerMenuEntry(s(R.string.player_subtitle_import), actions.onImportSubtitle != null) { actions.onImportSubtitle?.invoke() })
-    }
     add(PlayerMenuEntry(s(R.string.player_cast)) { actions.onDlna() })
-    add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo")) {
-        session.setEngine(!session.engineMpv)
+    if (!isLive) {
+        // 清晰度从菜单行移入「更多」：放在靠后位置，宽度不足时自然进入更多面板。
+        add(
+            PlayerMenuEntry(
+                s(R.string.player_quality, session.qualityLabel),
+                actions.onOpenQuality != null,
+            ) { actions.onOpenQuality?.invoke() },
+        )
+    }
+    add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null) {
+        actions.onOpenEngine?.invoke()
     })
     add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel)) { session.toggleDecode() })
     add(PlayerMenuEntry(s(R.string.player_render, session.renderLabel)) { session.toggleRenderMode() })
-    if (!isLive) {
-        add(PlayerMenuEntry(s(R.string.player_subtitle, session.subtitleLabel.ifBlank { defaultLabel })) { session.cycleSubtitle() })
-        add(PlayerMenuEntry(s(R.string.player_subtitle_size, session.subtitleScale)) {
-            session.cycleSubtitleScale()
-        })
-        add(PlayerMenuEntry(s(R.string.player_subtitle_pos, session.subtitlePosition.toInt())) {
-            session.cycleSubtitlePosition()
-        })
-        add(PlayerMenuEntry(s(R.string.player_subtitle_color, session.subtitleColor)) {
-            session.cycleSubtitleColor()
-        })
-    }
     add(PlayerMenuEntry(s(R.string.player_audio_track, session.audioLabel.ifBlank { defaultLabel })) { session.cycleAudio() })
     add(PlayerMenuEntry(s(R.string.player_video_track, session.videoLabel.ifBlank { defaultLabel })) { session.cycleVideo() })
-    if (!isLive) {
-        add(PlayerMenuEntry(s(R.string.player_subtitle_offset, session.textOffsetMs)) { session.shiftTextOffset(100L) })
-    }
     add(PlayerMenuEntry(s(R.string.player_av_offset, session.audioOffsetMs)) { session.shiftAudioOffset(100L) })
 }
 
