@@ -40,7 +40,12 @@ import androidx.compose.ui.res.stringResource
 import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.design.KeepScreenOn
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -367,9 +372,11 @@ fun LivePlayerRoute(
                 verticalArrangement = Arrangement.spacedBy(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FuncButton(if (isLocked) "解锁" else "锁屏") { onToggleLock() }
-                FuncButton("旋转") { onRotate() }
-                FuncButton("投屏") { onCast() }
+                FuncButton(
+                    icon = if (isLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
+                    contentDescription = if (isLocked) "解锁" else "锁屏",
+                ) { onToggleLock() }
+                FuncButton(icon = Icons.Outlined.ScreenRotation, contentDescription = "旋转屏幕") { onRotate() }
             }
         }
         brightnessHint?.let { HintOsd("亮度", "${(it * 100).toInt()}%") }
@@ -471,9 +478,13 @@ fun LivePlayerRoute(
     }
 }
 
-/** 手机侧边功能按钮（锁屏 / 旋转）。 */
+/** 手机侧边功能按钮（锁屏 / 旋转）：图标样式，与底栏一致。 */
 @Composable
-private fun FuncButton(label: String, onClick: () -> Unit) {
+private fun FuncButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
     Box(
         modifier = Modifier
             .size(96.dp)
@@ -482,7 +493,12 @@ private fun FuncButton(label: String, onClick: () -> Unit) {
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = label, color = Color.White, fontSize = 22.sp)
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier.size(46.dp),
+        )
     }
 }
 
