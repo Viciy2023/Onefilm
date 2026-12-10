@@ -1,11 +1,19 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.onefilm.android.tv.compose.feature.search
 
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.KeyEvent
+import android.widget.EditText
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -45,17 +53,29 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -69,11 +89,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import com.onefilm.android.tv.compose.design.ThemeController
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
@@ -86,6 +101,7 @@ import com.onefilm.android.tv.compose.design.component.PosterCard
 import com.onefilm.android.tv.compose.design.component.TvTagButton
 import com.onefilm.android.tv.compose.navigation.TvBrandRow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 
 private object SearchFocusState {
@@ -121,6 +137,12 @@ fun SearchScreen(
     if (landing) {
         TvosTheme(darkTheme = dark) {
             val p = LocalTvosPalette.current
+            val keyboardFocus = remember { FocusRequester() }
+            // 进入页面焦点直接落在面板的 A 键（原 TvKeyboard 内行为）。
+            LaunchedEffect(Unit) {
+                delay(80)
+                runCatching { keyboardFocus.requestFocus() }
+            }
             Row(
                 Modifier.fillMaxSize()
                     .padding(start = 80.dp, end = 80.dp, top = 8.dp, bottom = 56.dp),
@@ -133,7 +155,11 @@ fun SearchScreen(
                         .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
                         .padding(24.dp),
                 ) {
-                    SearchField(query)
+                    // 输入框本身是原生 EditText（不弹输入法），面板键盘与它写同一个 query。
+                    SearchField(query, onQueryChange = {
+                        query = it
+                        onQueryChange(it)
+                    })
                     Spacer(Modifier.height(12.dp))
                     ActionRow(
                         onSearch = { if (query.isNotBlank()) onSearch(query) },
@@ -152,6 +178,7 @@ fun SearchScreen(
                     Spacer(Modifier.height(16.dp))
                     TvKeyboard(
                         modifier = Modifier.fillMaxWidth().weight(1f),
+                        firstKeyFocus = keyboardFocus,
                         onKey = {
                             query += it
                             onQueryChange(query)
@@ -202,40 +229,99 @@ fun SearchScreen(
     }
 }
 
+/**
+ * 搜索框：原生 EditText + `setShowSoftInputOnFocus(false)`。
+ *
+ * 这正是上游 TVBox（FongMi/TV）的做法——输入行是一个 EditText，由自绘面板通过
+ * `getSelectionStart()` 在光标处插入字符。这里额外关掉软键盘：
+ * 获得焦点不会弹出任何输入法，但光标、长按粘贴菜单、外接键盘 Ctrl+V 都仍然可用。
+ * 面板每个键 → [query] 变化 → update 里 setText 并把光标放到末尾。
+ */
 @Composable
-private fun SearchField(query: String) {
+private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
     val p = LocalTvosPalette.current
-    TvosFocusable(
-        modifier = Modifier.fillMaxWidth().height(64.dp),
-        shape = RoundedCornerShape(15.dp),
-        baseColor = p.sel,
-        focusScale = 1.0f,
+    val density = LocalDensity.current
+    val focusManager = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    val latestQuery = rememberUpdatedState(query)
+    val latestOnChange = rememberUpdatedState(onQueryChange)
+    var focused by remember { mutableStateOf(false) }
+    val fg = if (focused) p.focusFg else p.label
+    // 聚焦时整块背景反色（白底），文字必须跟着变成反色前景，否则白底白字看不见。
+    val textColor = fg
+    val hintColor = if (focused) p.focusFg.copy(alpha = 0.55f) else p.label3
+    val hint = stringResource(R.string.search_hint)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(if (focused) p.focus else p.sel),
         contentAlignment = Alignment.CenterStart,
-        onClick = {},
     ) {
-        val fg = LocalContentColor.current
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            Modifier.fillMaxSize().padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Outlined.Search,
                 contentDescription = null,
-                tint = if (query.isBlank()) p.label3 else fg,
+                tint = if (query.isBlank() && !focused) p.label3 else fg,
                 modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.width(12.dp))
-            Text(
-                text = query.ifBlank { stringResource(R.string.search_hint) },
-                fontSize = 30.sp,
-                color = if (query.isBlank()) p.label3 else fg,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+            AndroidView(
+                factory = { ctx ->
+                    EditText(ctx).apply {
+                        // 关键：获得焦点也不弹系统输入法（Android 官方 API，21+）。
+                        setShowSoftInputOnFocus(false)
+                        isSingleLine = true
+                        background = null
+                        inputType = InputType.TYPE_CLASS_TEXT
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, 0, 0, 0)
+                        includeFontPadding = false
+                        // 按 Compose 画布密度换算成像素：画布 density=1.0 时 30sp=30px。
+                        setTextSize(TypedValue.COMPLEX_UNIT_PX, 30f * density.density)
+                        setHint(hint)
+                        setOnFocusChangeListener { _, hasFocus -> focused = hasFocus }
+                        addTextChangedListener(object : TextWatcher {
+                            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                            override fun afterTextChanged(s: Editable?) {
+                                val text = s?.toString().orEmpty()
+                                // 程序调用 setText 同步面板输入时不回环。
+                                if (text != latestQuery.value) latestOnChange.value(text)
+                            }
+                        })
+                        // 上下键交还焦点系统，左右键留给光标（与行内输入框一致）。
+                        setOnKeyListener { _, keyCode, event ->
+                            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                            when (keyCode) {
+                                KeyEvent.KEYCODE_DPAD_UP -> {
+                                    scope.launch { focusManager.moveFocus(FocusDirection.Up) }
+                                    true
+                                }
+                                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                    scope.launch { focusManager.moveFocus(FocusDirection.Down) }
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                    }
+                },
+                update = { view ->
+                    view.setTextColor(textColor.toArgb())
+                    view.setHintTextColor(hintColor.toArgb())
+                    val text = query
+                    if (view.text.toString() != text) {
+                        view.setText(text)
+                        view.setSelection(text.length)
+                    }
+                },
+                modifier = Modifier.weight(1f).fillMaxHeight().focusable(),
             )
-            if (query.isNotBlank()) {
-                Box(Modifier.width(3.dp).height(28.dp).background(fg))
-            }
         }
     }
 }
@@ -285,15 +371,10 @@ private fun TvActionButton(
 @Composable
 private fun TvKeyboard(
     modifier: Modifier = Modifier,
+    firstKeyFocus: FocusRequester,
     onKey: (String) -> Unit,
 ) {
     val keys = ('A'..'Z').map { it.toString() } + (0..9).map { it.toString() }
-    val firstKeyFocus = remember { FocusRequester() }
-    // 键盘常驻；进入页面焦点直接落在 A。
-    LaunchedEffect(Unit) {
-        delay(80)
-        runCatching { firstKeyFocus.requestFocus() }
-    }
     // 正方形按键：按可用宽/高取最小值，整块键盘居中，不再拉成一条条长条。
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxHeight()) {
         val gap = 12.dp
