@@ -157,10 +157,11 @@ internal fun buildDanmakuItems(
 internal fun DanmakuItemGrid(
     items: List<DanmakuItem>,
     firstFocus: FocusRequester,
+    columns: Int = 5,
     onActivate: (Int) -> Unit,
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(5),
+        columns = GridCells.Fixed(columns),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),

@@ -440,6 +440,7 @@
     <string name="player_line">Line: %1$s</string>
     <string name="player_line_short">Line</string>
     <string name="player_fullscreen">Full screen</string>
+    <string name="player_beijing_time">Beijing time %1$s</string>
     <string name="player_track_panel">Tracks</string>
     <string name="player_danmaku_settings">Danmaku settings</string>
     <string name="player_subtitle_search">Search subtitles</string>

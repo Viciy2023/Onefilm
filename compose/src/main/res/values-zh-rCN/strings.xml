@@ -440,6 +440,7 @@
     <string name="player_line">线路：%1$s</string>
     <string name="player_line_short">线路</string>
     <string name="player_fullscreen">全屏</string>
+    <string name="player_beijing_time">北京时间 %1$s</string>
     <string name="player_track_panel">轨道</string>
     <string name="player_danmaku_settings">弹幕设置</string>
     <string name="player_subtitle_search">搜索字幕</string>

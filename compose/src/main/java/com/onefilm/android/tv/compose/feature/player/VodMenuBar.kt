@@ -118,6 +118,8 @@ internal fun VodMenuRow(
     entries: List<PlayerMenuEntry>,
     title: String,
     time: String,
+    /** 非空时在第二行下方显示节目进度（0..1），用于直播节目单。 */
+    progress: Float? = null,
     isPlaying: Boolean,
     onPlayPause: () -> Unit,
     onPrevious: (() -> Unit)?,
@@ -253,6 +255,23 @@ internal fun VodMenuRow(
                     overflow = TextOverflow.Ellipsis,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
+                if (progress != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier
+                            .width(200.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Ink.copy(alpha = 0.24f)),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                                .height(4.dp)
+                                .background(Ink),
+                        )
+                    }
+                }
             }
             rightEntries.forEachIndexed { offset, entry ->
                 val index = leftCount + offset

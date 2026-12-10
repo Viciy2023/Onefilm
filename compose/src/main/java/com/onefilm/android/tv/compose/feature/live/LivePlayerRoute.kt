@@ -73,6 +73,7 @@ import com.onefilm.android.tv.compose.feature.player.FlatTile
 import com.onefilm.android.tv.compose.design.tvos.TvosLiveBackDialog
 import com.onefilm.android.tv.compose.design.tvos.TvosLiveErrorDialog
 import com.onefilm.android.tv.compose.feature.player.PanelScrim
+import com.onefilm.android.tv.compose.feature.player.panelWidth
 import com.onefilm.android.tv.compose.feature.player.PlayerChromeHost
 import com.onefilm.android.tv.compose.feature.player.PlayerControls
 import com.onefilm.android.tv.compose.feature.player.PlayerUiSession
@@ -154,6 +155,18 @@ fun LivePlayerRoute(
         onBrowseVisibleChange(browseVisible)
     }
     var epgVisible by remember { mutableStateOf(false) }
+    // 底栏第二行：当前频道正在播的节目单；没有节目单时由 PlayerControls 显示北京时间
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(30_000)
+        }
+    }
+    val currentEpg = remember(epg, nowMs) {
+        epg.firstOrNull { it.startMs > 0L && nowMs in it.startMs until it.endMs }
+    }
+    val currentProgram = currentEpg?.title.orEmpty()
     var linePanelVisible by remember { mutableStateOf(false) }
     val lineFirstFocus = remember { FocusRequester() }
     LaunchedEffect(linePanelVisible) {
@@ -295,6 +308,10 @@ fun LivePlayerRoute(
             initiallyShowControls = false,
             hideControls = browseVisible,
             extraOverlayOpen = linePanelVisible,
+            liveProgram = currentProgram,
+            liveChannelName = channels.getOrNull(channelIndex)?.name,
+            liveProgramStartMs = currentEpg?.startMs ?: 0L,
+            liveProgramEndMs = currentEpg?.endMs ?: 0L,
             modifier = Modifier.fillMaxSize(),
         )
         if (browseVisible) {
@@ -392,6 +409,7 @@ fun LivePlayerRoute(
             PanelScrim(
                 onDismiss = { linePanelVisible = false },
                 maxWidth = 1220.dp,
+                width = panelWidth(3),
                 corner = 26.dp,
                 contentPadding = PaddingValues(horizontal = 28.dp, vertical = 30.dp),
             ) {

@@ -491,6 +491,8 @@ internal fun OverflowPopup(
     firstFocus: FocusRequester,
     onDismiss: () -> Unit,
 ) {
+    // 面板宽度按「更多」里的项目数自适应（最多 3 列），避免只剩一两项时留一大片空白
+    val columns = entries.size.coerceIn(1, 3)
     Box(
         Modifier
             .fillMaxSize()
@@ -499,7 +501,7 @@ internal fun OverflowPopup(
     ) {
         Column(
             Modifier
-                .widthIn(max = 1220.dp)
+                .width(panelWidth(columns, 10.dp))
                 .clip(RoundedCornerShape(26.dp))
                 .background(
                     MaterialTheme.colorScheme.surface.copy(
@@ -512,7 +514,7 @@ internal fun OverflowPopup(
         ) {
             PlayerPanelTitle(stringResource(R.string.common_more), dark = false)
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+                columns = GridCells.Fixed(columns),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp).focusGroup(),
@@ -607,11 +609,14 @@ internal fun PlayerPanelTitle(text: String, hint: String? = null, dark: Boolean 
  *
  * 默认尺寸是播放器 1920 画布下的值；直播播放器（[com.onefilm.android.tv.compose.feature.live.LivePlayerRoute]）
  * 不在画布里，会传入原生 dp，避免在手机上被放大到铺满全屏。
+ *
+ * [width] 为内容自适应宽度（由 [panelWidth] 按列数算出）；为空时按 [maxWidth] 撑满。
  */
 @Composable
 internal fun PanelScrim(
     onDismiss: () -> Unit,
     maxWidth: androidx.compose.ui.unit.Dp = 1220.dp,
+    width: androidx.compose.ui.unit.Dp? = null,
     corner: androidx.compose.ui.unit.Dp = 26.dp,
     contentPadding: androidx.compose.foundation.layout.PaddingValues =
         androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp, vertical = 30.dp),
@@ -628,7 +633,7 @@ internal fun PanelScrim(
     ) {
         Column(
             Modifier
-                .widthIn(max = maxWidth)
+                .then(if (width != null) Modifier.width(width) else Modifier.widthIn(max = maxWidth))
                 .clip(RoundedCornerShape(corner))
                 .background(
                     MaterialTheme.colorScheme.surface.copy(
@@ -644,6 +649,16 @@ internal fun PanelScrim(
         }
     }
 }
+
+/** 面板列宽上限：5 列时总宽 1212dp，仍在 1220dp 画布内。 */
+internal val PanelColumnWidth = 220.dp
+
+/** 面板列数：按内容项数决定，最少 2 列，最多 5 列。 */
+internal fun panelColumns(count: Int): Int = count.coerceIn(2, 5)
+
+/** 按列数算面板宽度：列宽 + 间距 + 左右内容内边距（28dp × 2）。 */
+internal fun panelWidth(columns: Int, gap: androidx.compose.ui.unit.Dp = 14.dp): androidx.compose.ui.unit.Dp =
+    PanelColumnWidth * columns + gap * (columns - 1).coerceAtLeast(0) + 56.dp
 
 @Composable
 internal fun IconAction(

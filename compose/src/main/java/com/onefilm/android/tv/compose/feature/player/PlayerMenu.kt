@@ -79,16 +79,24 @@ fun buildPlayerMenu(
     val defaultLabel = s(R.string.common_default)
 
     if (isLive) {
-        // 直播保持原有文字菜单；新底栏只用于点播。
-        add(PlayerMenuEntry("上一频道", actions.onPrevious != null, MenuGlyph.Line) { actions.onPrevious?.invoke() })
-        add(PlayerMenuEntry("下一频道", actions.onNext != null) { actions.onNext?.invoke() })
+        // 直播与点播共用方案 A 底栏：上/下一频道由左侧 transport 承载，这里只放菜单项。
+        // 顺序按用户指定：AI字幕 → 线路 → 画面 → 引擎 → 收藏 → 其它。
+        // 直播不支持的项（音画偏移 / 音轨 / 视频轨 / 视频输出）不放入菜单。
         val aiBridge = ComposeDependencies.aiSubtitle
         if (aiBridge != null) {
             add(PlayerMenuEntry(s(R.string.player_ai_subtitle), actions.onOpenAiPanel != null, MenuGlyph.Ai) { actions.onOpenAiPanel?.invoke() })
         }
-        add(PlayerMenuEntry(s(R.string.player_refresh), glyph = MenuGlyph.Refresh) { session.retry() })
-        add(PlayerMenuEntry(s(R.string.player_replay), glyph = MenuGlyph.Replay) { session.replay() })
+        add(
+            PlayerMenuEntry(
+                s(R.string.player_line_short),
+                actions.onOpenLinePanel != null || actions.onSwitchLine != null,
+                MenuGlyph.Line,
+            ) { actions.onOpenLinePanel?.invoke() ?: actions.onSwitchLine?.invoke() },
+        )
         add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel), glyph = MenuGlyph.Resize) { session.cycleResizeMode() })
+        add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null, MenuGlyph.Engine) {
+            actions.onOpenEngine?.invoke()
+        })
         add(
             PlayerMenuEntry(
                 if (session.favorite) s(R.string.player_favorited) else s(R.string.player_favorite),
@@ -96,22 +104,10 @@ fun buildPlayerMenu(
                 MenuGlyph.Favorite,
             ) { actions.onToggleFavorite() },
         )
-        add(
-            PlayerMenuEntry(
-                s(R.string.player_line, session.flagName.ifBlank { defaultLabel }),
-                actions.onOpenLinePanel != null || actions.onSwitchLine != null,
-                MenuGlyph.Line,
-            ) { actions.onOpenLinePanel?.invoke() ?: actions.onSwitchLine?.invoke() },
-        )
+        add(PlayerMenuEntry(s(R.string.player_refresh), glyph = MenuGlyph.Refresh) { session.retry() })
+        add(PlayerMenuEntry(s(R.string.player_replay), glyph = MenuGlyph.Replay) { session.replay() })
         add(PlayerMenuEntry(s(R.string.player_cast), glyph = MenuGlyph.Cast) { actions.onDlna() })
-        add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null, MenuGlyph.Engine) {
-            actions.onOpenEngine?.invoke()
-        })
         add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel), glyph = MenuGlyph.Decode) { session.toggleDecode() })
-        add(PlayerMenuEntry(s(R.string.player_render, session.renderLabel), glyph = MenuGlyph.Render) { session.toggleRenderMode() })
-        add(PlayerMenuEntry(s(R.string.player_audio_track, session.audioLabel.ifBlank { defaultLabel }), glyph = MenuGlyph.Audio) { session.cycleAudio() })
-        add(PlayerMenuEntry(s(R.string.player_video_track, session.videoLabel.ifBlank { defaultLabel }), glyph = MenuGlyph.Video) { session.cycleVideo() })
-        add(PlayerMenuEntry(s(R.string.player_av_offset, session.audioOffsetMs), glyph = MenuGlyph.Av) { session.shiftAudioOffset(100L) })
         return@buildList
     }
 
