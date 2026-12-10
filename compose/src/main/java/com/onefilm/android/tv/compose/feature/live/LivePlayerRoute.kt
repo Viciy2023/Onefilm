@@ -363,7 +363,9 @@ fun LivePlayerRoute(
                 )
             }
         }
-        if (isMobile && controlsVisible) {
+        // 锁屏后控制条会超时隐藏，但解锁按钮必须常驻（否则锁死后无法解锁）。
+        // 规则与点播 MobilePlayerLockLayer 一致：锁屏时只留右侧半透明解锁键。
+        if (isMobile && (controlsVisible || isLocked)) {
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -375,8 +377,11 @@ fun LivePlayerRoute(
                 FuncButton(
                     icon = if (isLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
                     contentDescription = if (isLocked) "解锁" else "锁屏",
+                    alpha = if (isLocked) 0.55f else 1f,
                 ) { onToggleLock() }
-                FuncButton(icon = Icons.Outlined.ScreenRotation, contentDescription = "旋转屏幕") { onRotate() }
+                if (!isLocked) {
+                    FuncButton(icon = Icons.Outlined.ScreenRotation, contentDescription = "旋转屏幕") { onRotate() }
+                }
             }
         }
         brightnessHint?.let { HintOsd("亮度", "${(it * 100).toInt()}%") }
@@ -483,20 +488,21 @@ fun LivePlayerRoute(
 private fun FuncButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
+    alpha: Float = 1f,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
             .size(96.dp)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.5f))
+            .background(Color.Black.copy(alpha = 0.5f * alpha))
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White,
+            tint = Color.White.copy(alpha = alpha),
             modifier = Modifier.size(46.dp),
         )
     }
