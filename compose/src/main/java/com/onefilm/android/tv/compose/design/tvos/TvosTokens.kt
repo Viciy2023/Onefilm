@@ -122,6 +122,33 @@ fun TvosTheme(
         )
         return
     }
+    val canvasDensity = rememberTvosCanvasDensity(fitHeight)
+    // 首帧还拿不到窗口像素宽：先不组合内容，等宽度确定后一次性按 1920 画布布局。
+    // 否则会先按另一套密度排一帧再纠正，详情页看起来就是「从顶部滑下来」。
+    if (canvasDensity == null) {
+        Box(Modifier.fillMaxSize())
+        return
+    }
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalTvosPalette provides palette,
+        LocalTvosIsDark provides darkTheme,
+        LocalTvosCanvas provides true,
+        LocalTvosAppliedDensity provides canvasDensity,
+        androidx.compose.ui.platform.LocalDensity provides canvasDensity,
+        content = content,
+    )
+}
+
+/**
+ * 计算 tvOS 画布密度：默认按宽度对齐 1920；[fitHeight] 为 true 时取宽/高两者的小值
+ * （全屏媒体 UI 用，保证 1080p 内容的高度占比与电视一致）。
+ *
+ * 返回 null 表示窗口尺寸还没准备好（首帧），调用方应先不组合内容。
+ * 手机端叠在播放器之外的专属控件（侧边功能键）也用它，尺寸才与控制层一致。
+ */
+@Composable
+fun rememberTvosCanvasDensity(fitHeight: Boolean = true): androidx.compose.ui.unit.Density? {
+    val base = androidx.compose.ui.platform.LocalDensity.current
     // 取窗口像素尺寸：优先 View 实际尺寸（Dialog 里也准），拿不到再退回 Configuration。
     // 注意：WindowInfo.containerSize 是 Compose 1.7+ 的 API，LITE 用的 1.6.8 没有它。
     val hostView = androidx.compose.ui.platform.LocalView.current
@@ -148,12 +175,7 @@ fun TvosTheme(
     } else {
         (config.screenHeightDp * base.density).toInt()
     }
-    // 首帧还拿不到窗口像素宽：先不组合内容，等宽度确定后一次性按 1920 画布布局。
-    // 否则会先按另一套密度排一帧再纠正，详情页看起来就是「从顶部滑下来」。
-    if (widthPx <= 0) {
-        Box(Modifier.fillMaxSize())
-        return
-    }
+    if (widthPx <= 0) return null
     val widthDp = widthPx.toFloat() / base.density
     val heightDp = heightPx.toFloat() / base.density
     val byWidth = widthDp / 1920f
@@ -163,15 +185,7 @@ fun TvosTheme(
     // 下限放到 0.22：覆盖 720p 电视却报 320dpi 的盒子（宽 640dp）这类窄画布；
     // 上限放到 2.0：覆盖 4K 电视（宽 1920dp）。
     val scale = (if (fitHeight) minOf(byWidth, byHeight) else byWidth).coerceIn(0.22f, 2.0f)
-    val canvasDensity = androidx.compose.ui.unit.Density(base.density * scale, base.fontScale)
-    androidx.compose.runtime.CompositionLocalProvider(
-        LocalTvosPalette provides palette,
-        LocalTvosIsDark provides darkTheme,
-        LocalTvosCanvas provides true,
-        LocalTvosAppliedDensity provides canvasDensity,
-        androidx.compose.ui.platform.LocalDensity provides canvasDensity,
-        content = content,
-    )
+    return androidx.compose.ui.unit.Density(base.density * scale, base.fontScale)
 }
 
 /** 字号层级：按 1080p 电视 2.5–3 m 观看距离放大。 */
