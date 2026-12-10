@@ -155,25 +155,31 @@ fun rememberTvosCanvasDensity(fitHeight: Boolean = true): androidx.compose.ui.un
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     // 窗口尺寸用可观察状态：手机从竖屏切到横屏时 Compose 不一定重组，
     // 只读 hostView.width 会沿用竖屏宽度（1080），画布被算成 0.22 倍，播放器 UI 整体变小。
-    var hostWidth by remember(hostView) { mutableIntStateOf(hostView.width) }
-    var hostHeight by remember(hostView) { mutableIntStateOf(hostView.height) }
+    //
+    // 取 rootView（窗口 DecorView）而不是 hostView 本身：
+    // Dialog 里的 hostView 是弹层内容 View，宽度可能是 0 或内容宽，
+    // 回退到 Configuration 时 Dialog 的 screenWidthDp 又是竖屏 411，
+    // 画布被钳到 0.577，配置/线路弹层只剩 46%（2026-12-10 实测 624/744px）。
+    val rootView = hostView.rootView
+    var hostWidth by remember(hostView) { mutableIntStateOf(rootView.width) }
+    var hostHeight by remember(hostView) { mutableIntStateOf(rootView.height) }
     DisposableEffect(hostView) {
-        val listener = android.view.View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-            if (view.width != hostWidth) hostWidth = view.width
-            if (view.height != hostHeight) hostHeight = view.height
+        val listener = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (rootView.width != hostWidth) hostWidth = rootView.width
+            if (rootView.height != hostHeight) hostHeight = rootView.height
         }
-        hostView.addOnLayoutChangeListener(listener)
-        onDispose { hostView.removeOnLayoutChangeListener(listener) }
+        rootView.addOnLayoutChangeListener(listener)
+        onDispose { rootView.removeOnLayoutChangeListener(listener) }
     }
-    val widthPx = if (hostWidth > 0) {
-        hostWidth
-    } else {
-        (config.screenWidthDp * base.density).toInt()
+    val widthPx = when {
+        hostWidth > 0 -> hostWidth
+        rootView.width > 0 -> rootView.width
+        else -> (config.screenWidthDp * base.density).toInt()
     }
-    val heightPx = if (hostHeight > 0) {
-        hostHeight
-    } else {
-        (config.screenHeightDp * base.density).toInt()
+    val heightPx = when {
+        hostHeight > 0 -> hostHeight
+        rootView.height > 0 -> rootView.height
+        else -> (config.screenHeightDp * base.density).toInt()
     }
     if (widthPx <= 0) return null
     val widthDp = widthPx.toFloat() / base.density

@@ -150,7 +150,9 @@ fun LinesScreen(
                         )
                     } else {
                         LazyColumn(
-                            modifier = Modifier.fillMaxWidth().height(600.dp),
+                            // 列表高度比面板其它页矮一档：线路弹层在电视/手机上都不该顶满屏幕
+                            // （原来 600dp，加头尾约 760dp，手机上占屏高 88%；改 480dp 后约 74%）。
+                            modifier = Modifier.fillMaxWidth().height(480.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {

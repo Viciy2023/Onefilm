@@ -63,6 +63,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -245,7 +246,13 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val latestQuery = rememberUpdatedState(query)
     val latestOnChange = rememberUpdatedState(onQueryChange)
-    var focused by remember { mutableStateOf(false) }
+    // 遥控器焦点（Compose 焦点）和 EditText 焦点是两套：只用 EditText 的 onFocusChange
+    // 会出现「焦点移上去不高亮，按确认才亮」。两者任一成立就算聚焦。
+    var composeFocused by remember { mutableStateOf(false) }
+    var viewFocused by remember { mutableStateOf(false) }
+    // 用普通 holder 存 EditText 引用：factory 在组合期间执行，不能在里面写 Snapshot 状态。
+    val editTextHolder = remember { arrayOfNulls<EditText>(1) }
+    val focused = composeFocused || viewFocused
     val fg = if (focused) p.focusFg else p.label
     // 聚焦时整块背景反色（白底），文字必须跟着变成反色前景，否则白底白字看不见。
     val textColor = fg
@@ -284,7 +291,9 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
                         // 按 Compose 画布密度换算成像素：画布 density=1.0 时 30sp=30px。
                         setTextSize(TypedValue.COMPLEX_UNIT_PX, 30f * density.density)
                         setHint(hint)
-                        setOnFocusChangeListener { _, hasFocus -> focused = hasFocus }
+                        // 保存引用：Compose 焦点进来时要把它转成 View 焦点，否则只有按确认才高亮。
+                        editTextHolder[0] = this
+                        setOnFocusChangeListener { _, hasFocus -> viewFocused = hasFocus }
                         addTextChangedListener(object : TextWatcher {
                             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -320,7 +329,15 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
                         view.setSelection(text.length)
                     }
                 },
-                modifier = Modifier.weight(1f).fillMaxHeight().focusable(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    // 焦点必须由 Compose 节点承载，遥控器才走得到这一格；
+                    // EditText 的焦点只在按确认键时再转入（拿光标/粘贴菜单）。
+                    // 之前焦点一进来就 requestFocus，导致方向遍历把这一格跳过了。
+                    .onFocusChanged { state -> composeFocused = state.isFocused }
+                    .clickable { editTextHolder[0]?.requestFocus() }
+                    .focusable(),
             )
         }
     }
