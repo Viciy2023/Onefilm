@@ -149,35 +149,56 @@ fun TvosTheme(
 @Composable
 fun rememberTvosCanvasDensity(fitHeight: Boolean = true): androidx.compose.ui.unit.Density? {
     val base = androidx.compose.ui.platform.LocalDensity.current
-    // 取窗口像素尺寸：优先 View 实际尺寸（Dialog 里也准），拿不到再退回 Configuration。
+    // 取窗口像素尺寸：优先 Activity 的 window.decorView，其次 hostView.rootView，
+    // 都拿不到再退回 Configuration。
     // 注意：WindowInfo.containerSize 是 Compose 1.7+ 的 API，LITE 用的 1.6.8 没有它。
     val hostView = androidx.compose.ui.platform.LocalView.current
     val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     // 窗口尺寸用可观察状态：手机从竖屏切到横屏时 Compose 不一定重组，
     // 只读 hostView.width 会沿用竖屏宽度（1080），画布被算成 0.22 倍，播放器 UI 整体变小。
     //
-    // 取 rootView（窗口 DecorView）而不是 hostView 本身：
-    // Dialog 里的 hostView 是弹层内容 View，宽度可能是 0 或内容宽，
-    // 回退到 Configuration 时 Dialog 的 screenWidthDp 又是竖屏 411，
-    // 画布被钳到 0.577，配置/线路弹层只剩 46%（2026-12-10 实测 624/744px）。
+    // Dialog 场景必须优先取 Activity 的 DecorView：
+    // Compose 1.6.8（LITE）不会把 usePlatformDefaultWidth=false 的 Dialog 窗口设成
+    // MATCH_PARENT，窗口只有内容宽（2026-12-10 实测 635px），hostView.rootView 就是那个
+    // 小窗口，回退到 Configuration 又是 Dialog 的竖屏 411dp，画布被钳到 0.22，弹层只剩 46%。
+    // Activity 的 DecorView 始终是整屏尺寸；TV 上与原 rootView 尺寸相同，画布不变。
+    val activityDecor = remember(context) {
+        runCatching { context.findActivityOrNull()?.window?.decorView }.getOrNull()
+    }
     val rootView = hostView.rootView
-    var hostWidth by remember(hostView) { mutableIntStateOf(rootView.width) }
-    var hostHeight by remember(hostView) { mutableIntStateOf(rootView.height) }
-    DisposableEffect(hostView) {
+    // 两者取大：Activity DecorView 是全屏，rootView 可能是 Dialog 的小窗口。
+    fun windowWidthPx(): Int = maxOf(activityDecor?.width ?: 0, rootView.width)
+    fun windowHeightPx(): Int = maxOf(activityDecor?.height ?: 0, rootView.height)
+    var hostWidth by remember(activityDecor, rootView) { mutableIntStateOf(windowWidthPx()) }
+    var hostHeight by remember(activityDecor, rootView) { mutableIntStateOf(windowHeightPx()) }
+    DisposableEffect(activityDecor, rootView) {
         val listener = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            if (rootView.width != hostWidth) hostWidth = rootView.width
-            if (rootView.height != hostHeight) hostHeight = rootView.height
+            val w = windowWidthPx()
+            val h = windowHeightPx()
+            if (w != hostWidth) hostWidth = w
+            if (h != hostHeight) hostHeight = h
         }
         rootView.addOnLayoutChangeListener(listener)
-        onDispose { rootView.removeOnLayoutChangeListener(listener) }
+        if (activityDecor != null && activityDecor !== rootView) {
+            activityDecor.addOnLayoutChangeListener(listener)
+        }
+        onDispose {
+            rootView.removeOnLayoutChangeListener(listener)
+            if (activityDecor != null && activityDecor !== rootView) {
+                activityDecor.removeOnLayoutChangeListener(listener)
+            }
+        }
     }
     val widthPx = when {
         hostWidth > 0 -> hostWidth
+        activityDecor != null && activityDecor.width > 0 -> activityDecor.width
         rootView.width > 0 -> rootView.width
         else -> (config.screenWidthDp * base.density).toInt()
     }
     val heightPx = when {
         hostHeight > 0 -> hostHeight
+        activityDecor != null && activityDecor.height > 0 -> activityDecor.height
         rootView.height > 0 -> rootView.height
         else -> (config.screenHeightDp * base.density).toInt()
     }
@@ -227,4 +248,14 @@ object TvosDimens {
     val gapM = 20.dp
     val gapL = 26.dp
     val padPanel = 36.dp
+}
+
+/**
+ * 从 Compose Dialog/主题包装的 Context 逐层取出宿主 Activity。
+ * 弹层是独立 Window，只有 Activity 的 DecorView 才是整屏尺寸。
+ */
+private tailrec fun android.content.Context.findActivityOrNull(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivityOrNull()
+    else -> null
 }
