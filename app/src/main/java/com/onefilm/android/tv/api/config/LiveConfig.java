@@ -10,13 +10,14 @@ import com.onefilm.android.tv.bean.Channel;
 import com.onefilm.android.tv.bean.Config;
 import com.onefilm.android.tv.bean.Depot;
 import com.onefilm.android.tv.bean.Group;
-import com.onefilm.android.tv.bean.Keep;
 import com.onefilm.android.tv.bean.Live;
 import com.onefilm.android.tv.bean.Rule;
 import com.onefilm.android.tv.db.AppDatabase;
 import com.onefilm.android.tv.event.ConfigEvent;
 import com.onefilm.android.tv.impl.Callback;
 import com.onefilm.android.tv.setting.LiveSetting;
+import com.onefilm.android.tv.setting.Setting;
+import com.onefilm.android.tv.utils.LiveFavoriteStore;
 import com.onefilm.android.tv.utils.UrlUtil;
 import com.github.catvod.bean.Header;
 import com.github.catvod.bean.Proxy;
@@ -25,6 +26,7 @@ import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -211,11 +213,22 @@ public class LiveConfig extends BaseConfig {
     }
 
     public void applyKeepsToGroups(List<Group> items) {
-        Set<String> key = Keep.getLive().stream().map(Keep::getKey).collect(Collectors.toSet());
+        applyKeepsToGroups(items, LiveFavoriteStore.sourceKey());
+    }
+
+    public void applyKeepsToGroups(List<Group> items, String source) {
+        if (items == null || items.isEmpty()) return;
+        Group keep = items.get(0);
+        if (!keep.isKeep()) return;
+        // 收藏组每次重建：只保留「当前直播源」的收藏，取消收藏后重新解析也能正确消失
+        keep.getChannel().clear();
+        if (!Setting.isLiveFavorite()) return;
+        Set<String> names = new HashSet<>(LiveFavoriteStore.names(source));
+        if (names.isEmpty()) return;
         items.stream().filter(group -> !group.isKeep())
                 .flatMap(group -> group.getChannel().stream())
-                .filter(channel -> key.contains(channel.getName()))
-                .forEach(channel -> items.get(0).add(channel));
+                .filter(channel -> names.contains(channel.getName()))
+                .forEach(channel -> keep.add(channel));
     }
 
     public int[] findKeepPosition(List<Group> items) {

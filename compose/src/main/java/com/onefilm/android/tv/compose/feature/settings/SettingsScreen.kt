@@ -13,6 +13,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -52,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -101,8 +103,15 @@ import com.onefilm.android.tv.compose.design.ThemeController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.onefilm.android.tv.compose.R
+import com.onefilm.android.tv.compose.design.tvos.TvosToast
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+
+/**
+ * 设置页当前打开的分类：-1 = 总览（列表），其它 = 对应分类的子页。
+ * 只用于本页的界面切换，不参与任何设置项读写。
+ */
+private val settingsOpenCategory = androidx.compose.runtime.mutableStateOf(-1)
 
 @Composable
 fun SettingsScreen(
@@ -110,8 +119,21 @@ fun SettingsScreen(
     onConfigChanged: () -> Unit = {},
     panelMode: Boolean = false,
     onRequestClose: () -> Unit = {},
+    onCheckUpdate: () -> Unit = {},
+    onSubpageChanged: (Boolean) -> Unit = {},
 ) {
     var snapshot by remember { mutableStateOf(dataSource.load()) }
+    // 总览「网络接口」行显示已保存的地址总数（点播/直播 + 壁纸 + 弹幕 + MTran + 大模型 + EPG）。
+    val savedAddressCount = remember(snapshot) {
+        runCatching {
+            dataSource.allConfigLines().size +
+                dataSource.configLines(2).size +
+                dataSource.configLines(3).size +
+                dataSource.configLines(4).size +
+                dataSource.configLines(5).size +
+                snapshot.epgSaved.size
+        }.getOrDefault(0)
+    }
     var editType by remember { mutableStateOf<Int?>(null) }
     var editUrl by remember { mutableStateOf("") }
     var editName by remember { mutableStateOf("") }
@@ -260,6 +282,8 @@ fun SettingsScreen(
                 restoreConfigRowFocus(8)
             }
             panelPage != 0 -> panelPage = 0
+            // 子页（网络接口/系统与外观…）用系统返回先回总览，而不是直接退出设置。
+            settingsOpenCategory.value != -1 -> settingsOpenCategory.value = -1
             else -> onRequestClose()
         }
     }
@@ -267,6 +291,14 @@ fun SettingsScreen(
         // 只请求一次初始焦点：反复请求会在用户已经向下移动后把焦点拽回第一项。
         delay(200)
         runCatching { configRowFocus[0].requestFocus() }
+    }
+    // 离开设置页时回到总览，避免下次进入停在上一次打开的子页。
+    DisposableEffect(Unit) {
+        onDispose { settingsOpenCategory.value = -1 }
+    }
+    // 子页不显示顶部品牌行（预览 05–15 都是「‹ 标题」直接起页）。
+    LaunchedEffect(settingsOpenCategory.value) {
+        onSubpageChanged(settingsOpenCategory.value >= 0)
     }
     LaunchedEffect(panelPage) {
         // 系统返回从二级编辑页回到列表时，把焦点还给原来的接口行。
@@ -349,11 +381,7 @@ fun SettingsScreen(
                 }
             }
             // TV 端也给出收到推送的反馈
-            android.widget.Toast.makeText(
-                resContext,
-                resContext.getString(R.string.settings_push_received, pushed.name),
-                android.widget.Toast.LENGTH_SHORT,
-            ).show()
+            TvosToast.show(resContext, resContext.getString(R.string.settings_push_received, pushed.name))
         }
     }
 
@@ -414,6 +442,34 @@ fun SettingsScreen(
         }
     }
 
+    /**
+     * 带 15 秒超时的接口加载：回调一直不回来时按失败处理，
+     * 避免按钮永远停在「加载中 / 保存中」，并弹出统一的失败弹窗。
+     */
+    fun loadConfigWithTimeout(
+        type: Int,
+        url: String,
+        name: String,
+        onResult: (Boolean, String) -> Unit,
+    ) {
+        val settled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val timeoutJob = scope.launch {
+            delay(15_000)
+            if (settled.compareAndSet(false, true)) {
+                configLoading = false
+                val message = resContext.getString(R.string.settings_load_timeout)
+                onResult(false, message)
+                reportConfig(type, name.ifBlank { url }, false, message)
+            }
+        }
+        dataSource.loadConfig(type, url, name) { ok, message ->
+            if (settled.compareAndSet(false, true)) {
+                timeoutJob.cancel()
+                onResult(ok, message)
+            }
+        }
+    }
+
     /** 行尾「加载」：用已保存的端点直接测连接（不改变当前选中的翻译服务）。 */
     fun testAiEndpoint(page: Int) {
         val bridge = aiBridge ?: return
@@ -449,7 +505,7 @@ fun SettingsScreen(
                     )
                 },
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 0.dp, vertical = 8.dp),
     ) {
         val type = editType
         when {
@@ -469,7 +525,7 @@ fun SettingsScreen(
                 onLoadSaved = { line ->
                     configLoading = true
                     configError = null
-                    dataSource.loadConfig(type, line.url, line.name) { ok, message ->
+                    loadConfigWithTimeout(type, line.url, line.name) { ok, message ->
                         configLoading = false
                         if (ok) {
                             onConfigChanged()
@@ -493,7 +549,7 @@ fun SettingsScreen(
                         if (next != null) {
                             configLoading = true
                             configError = null
-                            dataSource.loadConfig(type, next.url, next.name) { ok, message ->
+                            loadConfigWithTimeout(type, next.url, next.name) { ok, message ->
                                 configLoading = false
                                 if (ok) {
                                     onConfigChanged()
@@ -542,7 +598,7 @@ fun SettingsScreen(
                         restoreConfigRowFocus(3)
                     } else {
                         configLoading = true
-                        dataSource.loadConfig(type, editUrl.trim(), editName.trim()) { ok, message ->
+                        loadConfigWithTimeout(type, editUrl.trim(), editName.trim()) { ok, message ->
                             configLoading = false
                             if (ok) {
                                 onConfigChanged()
@@ -563,6 +619,38 @@ fun SettingsScreen(
                         restoreConfigRowFocus(type)
                     }
                 },
+                onReload = {
+                    // 行内「加载」收进二屏（预览 05）：弹幕 API 走探活，其余类型直接加载该地址。
+                    val target = editUrl.trim()
+                    if (target.isBlank()) {
+                        TvosToast.show(resContext, resContext.getString(R.string.settings_no_config_url))
+                    } else if (type == 3) {
+                        scope.launch {
+                            val result = runCatching { dataSource.probeDanmakuApi(target) }
+                                .getOrElse {
+                                    com.onefilm.android.tv.compose.bridge.DanmakuProbeResult(false, it.message.orEmpty())
+                                }
+                            TvosToast.show(
+                                resContext,
+                                resContext.getString(
+                                    if (result.ok) R.string.settings_danmaku_probe_ok else R.string.settings_danmaku_probe_fail,
+                                    result.detail,
+                                ),
+                            )
+                        }
+                    } else {
+                        configLoading = true
+                        configError = null
+                        loadConfigWithTimeout(type, target, editName.trim()) { ok, message ->
+                            configLoading = false
+                            if (ok) {
+                                onConfigChanged()
+                                snapshot = dataSource.load()
+                            }
+                            reportConfig(type, editName.ifBlank { target }, ok, message)
+                        }
+                    }
+                },
             )
             panelPage == 4 -> UaEditPanel(
                 value = uaDraft,
@@ -571,11 +659,7 @@ fun SettingsScreen(
                     dataSource.setUa(uaDraft)
                     snapshot = dataSource.load()
                     panelPage = 0
-                    android.widget.Toast.makeText(
-                        resContext,
-                        resContext.getString(R.string.settings_saved),
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
+                    TvosToast.show(resContext, resContext.getString(R.string.settings_saved))
                     restoreRowFocus(uaRowIndex, uaRowFocus)
                 },
                 onBack = {
@@ -607,11 +691,7 @@ fun SettingsScreen(
                     dataSource.saveEpg(epgNameDraft.trim(), epgDraft.trim())
                     snapshot = dataSource.load()
                     panelPage = 0
-                    android.widget.Toast.makeText(
-                        resContext,
-                        resContext.getString(R.string.settings_saved),
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
+                    TvosToast.show(resContext, resContext.getString(R.string.settings_saved))
                     restoreConfigRowFocus(8)
                 },
                 onBack = {
@@ -717,26 +797,32 @@ fun SettingsScreen(
                 )
             }
             else -> {
+                if (settingsOpenCategory.value < 0) {
+                    // 总览：网络 / 系统 / 媒体 三个分组，每行带当前值摘要（预览 04）。
+                    MobileSettingsOverview(
+                        snapshot = snapshot,
+                        aiEnabled = aiBridge?.isEnabled() ?: false,
+                        savedAddressCount = savedAddressCount,
+                        onOpen = { settingsOpenCategory.value = it },
+                    )
+                } else Column(Modifier.fillMaxSize()) {
+                MobileSettingsHeader(
+                    title = settingsCategoryTitle(settingsOpenCategory.value),
+                    onBack = { settingsOpenCategory.value = -1 },
+                )
                 // 与 TV 同一套 2 列设置布局。
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.fillMaxSize(),
                     state = listState,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(
-                1,
-                stringResource(R.string.settings_network),
-                settingsExpanded[1] == true,
-                modifier = Modifier.focusRequester(firstSettingFocus),
-            ) { settingsExpanded[1] = !(settingsExpanded[1] == true) }
-            }
-            if (settingsExpanded[1] == true) {
+            if (settingsOpenCategory.value == 1) {
             item(span = { GridItemSpan(maxLineSpan) }) {
             ConfigBlock(
-                modifier = Modifier.fillMaxWidth().height(34.dp),
+                modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_vod_url),
                 value = snapshot.configUrl,
                 loading = reloadingType == 0,
@@ -761,7 +847,7 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
             ConfigBlock(
-                modifier = Modifier.fillMaxWidth().height(34.dp),
+                modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_live_url),
                 value = snapshot.liveConfigUrl,
                 loading = reloadingType == 1,
@@ -786,7 +872,7 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
             ConfigBlock(
-                modifier = Modifier.fillMaxWidth().height(34.dp),
+                modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_epg_url),
                 value = snapshot.epgUrl.ifBlank { stringResource(R.string.settings_epg_follow) },
                 loading = reloadingEpg,
@@ -801,11 +887,7 @@ fun SettingsScreen(
                     if (!reloadingEpg) {
                         val target = snapshot.epgUrl.trim().ifEmpty { snapshot.liveConfigUrl.trim() }
                         if (target.isEmpty()) {
-                            android.widget.Toast.makeText(
-                                resContext,
-                                resContext.getString(R.string.settings_epg_probe_fail),
-                                android.widget.Toast.LENGTH_SHORT,
-                            ).show()
+                            TvosToast.show(resContext, resContext.getString(R.string.settings_epg_probe_fail))
                             restoreConfigRowFocus(8)
                         } else {
                             reloadingEpg = true
@@ -819,7 +901,7 @@ fun SettingsScreen(
                                     if (result.ok) R.string.settings_epg_probe_ok else R.string.settings_epg_probe_fail,
                                 )
                                 val text = if (result.detail.isBlank()) base else "$base · ${result.detail}"
-                                android.widget.Toast.makeText(resContext, text, android.widget.Toast.LENGTH_SHORT).show()
+                                TvosToast.show(resContext, text)
                                 // Toast 之后焦点不会自动回来，显式还给 EPG 行
                                 restoreConfigRowFocus(8)
                             }
@@ -830,7 +912,7 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
             ConfigBlock(
-                modifier = Modifier.fillMaxWidth().height(34.dp),
+                modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_wall_url),
                 value = snapshot.wallConfigUrl,
                 loading = reloadingType == 2,
@@ -855,7 +937,7 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
             ConfigBlock(
-                modifier = Modifier.fillMaxWidth().height(34.dp),
+                modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_danmaku_api),
                 value = snapshot.danmakuApi.ifBlank { stringResource(R.string.settings_danmaku_api_default) },
                 loading = reloadingDanmaku,
@@ -903,7 +985,7 @@ fun SettingsScreen(
             // AI 翻译服务端点：与「点播接口」同一套（输入框 + 加载；点行进入第二屏）
             item(key = "settings-ai-mtran", span = { GridItemSpan(maxLineSpan) }) {
             ConfigBlock(
-                modifier = Modifier.fillMaxWidth().height(34.dp),
+                modifier = Modifier.fillMaxWidth(),
                 title = aiMtranTitle,
                 value = aiTranslation?.mtranUrl.orEmpty(),
                 loading = reloadingType == 4,
@@ -914,7 +996,7 @@ fun SettingsScreen(
             }
             item(key = "settings-ai-llm", span = { GridItemSpan(maxLineSpan) }) {
             ConfigBlock(
-                modifier = Modifier.fillMaxWidth().height(34.dp),
+                modifier = Modifier.fillMaxWidth(),
                 title = aiLlmTitle,
                 value = aiTranslation?.baseUrl.orEmpty(),
                 loading = reloadingType == 5,
@@ -925,10 +1007,7 @@ fun SettingsScreen(
             }
 
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(2, stringResource(R.string.settings_appearance), settingsExpanded[2] == true) { settingsExpanded[2] = !(settingsExpanded[2] == true) }
-            }
-            if (settingsExpanded[2] == true) {
+            if (settingsOpenCategory.value == 2) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ActionRow(
@@ -940,23 +1019,6 @@ fun SettingsScreen(
                     },
                     modifier = Modifier.focusRequester(startupRowFocus),
                 ) { showStartupDialog = true }
-            }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
-                val languageTags = com.onefilm.android.tv.compose.bridge.LanguageBridge.tags()
-                val languageCurrent = com.onefilm.android.tv.compose.bridge.LanguageBridge.current()
-                ExpandableChoiceRow(
-                    title = stringResource(R.string.settings_language_title),
-                    subtitle = com.onefilm.android.tv.compose.bridge.LanguageBridge.labelOf(languageCurrent),
-                    options = languageTags.map {
-                        com.onefilm.android.tv.compose.bridge.LanguageBridge.labelOf(it) to (it == languageCurrent)
-                    },
-                ) { index ->
-                    languageTags.getOrNull(index)?.let {
-                        com.onefilm.android.tv.compose.bridge.LanguageBridge.apply(it)
-                    }
-                }
             }
             }
             item(span = { GridItemSpan(1) }) {
@@ -973,6 +1035,11 @@ fun SettingsScreen(
                     refresh { setThemeMode(index) }
                     ThemeController.apply(index)
                 }
+            }
+            }
+            item(span = { GridItemSpan(1) }) {
+            SettingsPanelRow {
+                ActionRow(stringResource(R.string.settings_wall_switch), snapshot.wallpaperLabel) { refresh { cycleWallpaper() } }
             }
             }
             item(span = { GridItemSpan(1) }) {
@@ -997,28 +1064,76 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
-                ActionRow(stringResource(R.string.settings_wall_switch), snapshot.wallpaperLabel) { refresh { cycleWallpaper() } }
-            }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
-                ActionRow("DoH", snapshot.dohLabel.ifBlank { stringResource(R.string.settings_follow_config) }) { refresh { cycleDoh() } }
-            }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_incognito), stringResource(R.string.settings_no_history), snapshot.incognito) {
                     refresh { setIncognito(it) }
                 }
             }
             }
+            item(span = { GridItemSpan(1) }) {
+            SettingsPanelRow {
+                // DoH：弹窗选择（与启动页同一套弹窗），第一项固定是「跟随配置」
+                val dohPresets = remember(snapshot.dohLabel) {
+                    runCatching { dataSource.dohOptions() }.getOrDefault(emptyList())
+                }
+                val followLabel = stringResource(R.string.settings_follow_config)
+                val dohLabels = listOf(followLabel) + dohPresets.map { it.first }
+                ChoiceRow(
+                    title = "DoH",
+                    subtitle = snapshot.dohLabel.ifBlank { followLabel },
+                    options = dohLabels.mapIndexed { index, label ->
+                        label to if (index == 0) snapshot.dohLabel.isBlank() else label == snapshot.dohLabel
+                    },
+                ) { index ->
+                    if (index == 0) {
+                        refresh { setDoh("") }
+                    } else {
+                        dohPresets.getOrNull(index - 1)?.let { preset ->
+                            refresh { setDoh(preset.second) }
+                        }
+                    }
+                }
+            }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                // 界面语言：分段控件 + 溢出胶囊（预览 07），不再就地展开长列表。
+                val languageTags = com.onefilm.android.tv.compose.bridge.LanguageBridge.tags()
+                val languageCurrent = com.onefilm.android.tv.compose.bridge.LanguageBridge.current()
+                val segCount = minOf(4, languageTags.size)
+                val currentIndex = languageTags.indexOf(languageCurrent)
+                Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                    MobileSettingsGroup(stringResource(R.string.settings_language_title))
+                    MobileSettingsSeg(
+                        options = languageTags.take(segCount).map {
+                            com.onefilm.android.tv.compose.bridge.LanguageBridge.labelOf(it).substringBefore(" / ")
+                        },
+                        selectedIndex = if (currentIndex < segCount) currentIndex else -1,
+                        onSelect = { index ->
+                            languageTags.getOrNull(index)?.let {
+                                com.onefilm.android.tv.compose.bridge.LanguageBridge.apply(it)
+                            }
+                        },
+                    )
+                    if (languageTags.size > segCount) {
+                        FlowRow(
+                            Modifier.fillMaxWidth().padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            languageTags.drop(segCount).forEach { tag ->
+                                MobileSettingsTag(
+                                    text = com.onefilm.android.tv.compose.bridge.LanguageBridge.labelOf(tag).substringBefore(" / "),
+                                    selected = tag == languageCurrent,
+                                    onClick = { com.onefilm.android.tv.compose.bridge.LanguageBridge.apply(tag) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             // AI 实时影视字幕同步翻译：全部设置项直接内联在主面板（与其它设置一致，不再进二级页）
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(3, stringResource(R.string.settings_ai_subtitle), settingsExpanded[3] == true) { settingsExpanded[3] = !(settingsExpanded[3] == true) }
-            }
-            if (settingsExpanded[3] == true) {
+            if (settingsOpenCategory.value == 3) {
             item(key = "settings-ai-switch", span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 val aiReady = runCatching { dataSource.aiSubtitleAvailable() }.getOrDefault(false)
@@ -1051,12 +1166,8 @@ fun SettingsScreen(
             }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SettingsPanelRow(Modifier.weight(1f)) {
+                // 模型行只做信息展示，下载动作拆成下面的主按钮（预览 08）。
+                SettingsPanelRow {
                     val downloadingModel = aiModelBridge?.downloading?.value ?: false
                     val modelText = when {
                         downloadingModel ->
@@ -1065,71 +1176,91 @@ fun SettingsScreen(
                             aiLanguageLabel + " · 已安装 · %.1f MB".format((aiModelBridge?.installedBytes() ?: 0L) / 1048576.0)
                         else -> aiLanguageLabel + " · 未安装"
                     }
-                    Text(
-                        text = stringResource(R.string.settings_ai_subtitle_model) + "  " + modelText,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
+                    Row(
+                        Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_ai_subtitle_model),
+                            fontSize = 13.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = modelText,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 if (aiModelBridge != null) {
                     val downloadingModel = aiModelBridge.downloading.value
-                    // 始终是同一个 TvTagButton：只改文字/可用状态，避免被替换导致 TV 焦点丢失
-                    TvTagButton(
+                    val totalMb = (aiModelBridge.totalBytes / 1048576L).toInt()
+                    SettingsButton(
                         text = when {
                             downloadingModel -> aiModelBridge.progressPct.value.toString() + "%"
                             aiInstalled -> stringResource(R.string.settings_ai_subtitle_delete)
-                            else -> stringResource(R.string.settings_ai_subtitle_download)
+                            totalMb > 0 -> stringResource(R.string.settings_ai_download_pack, totalMb)
+                            else -> stringResource(R.string.settings_ai_download_pack_plain)
                         },
+                        primary = !aiInstalled,
+                        danger = aiInstalled,
                         enabled = !downloadingModel,
+                        modifier = Modifier.fillMaxWidth(),
                         onClick = {
-                            if (downloadingModel) return@TvTagButton
-                            if (aiInstalled) {
-                                aiModelBridge.delete()
-                                aiInstalled = false
-                            } else {
-                                aiDownloadError = null
-                                aiModelBridge.download(
-                                    onProgress = { _, _ -> },
-                                    onDone = { ok, message ->
-                                        aiInstalled = ok
-                                        aiDownloadError = message
-                                    },
-                                )
+                            if (!downloadingModel) {
+                                if (aiInstalled) {
+                                    aiModelBridge.delete()
+                                    aiInstalled = false
+                                } else {
+                                    aiDownloadError = null
+                                    aiModelBridge.download(
+                                        onProgress = { _, _ -> },
+                                        onDone = { ok, message ->
+                                            aiInstalled = ok
+                                            aiDownloadError = message
+                                        },
+                                    )
+                                }
                             }
                         },
                     )
                 }
             }
-            }
             item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     stringResource(R.string.settings_ai_subtitle_privacy),
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 2.dp),
                 )
                 val aiErr = aiDownloadError
                 if (aiErr != null) {
                     Text(
                         stringResource(R.string.settings_ai_subtitle_failed, aiErr),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 2.dp),
                     )
                 } else if (aiModelBridge != null && !aiInstalled) {
                     Text(
                         stringResource(R.string.settings_ai_subtitle_unavailable),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 2.dp),
                     )
                 }
             }
             }
             val aiTr = aiTranslation
             if (aiBridge != null && aiTr != null) {
-            item(span = { GridItemSpan(1) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
             SettingsPanelRow {
                 SwitchRow(
                     title = stringResource(R.string.settings_ai_subtitle_translate),
@@ -1156,7 +1287,8 @@ fun SettingsScreen(
                         stringResource(R.string.settings_ai_subtitle_provider_bing) to (aiTr.provider == 4),
                     ),
                 ) { index ->
-                    aiBridge.setTranslationProvider(index)
+                    // 下标 → provider 值（目前一一对应，保留映射方便以后增删通道）。
+                    aiBridge.setTranslationProvider(listOf(0, 1, 2, 3, 4).getOrElse(index) { 0 })
                     aiTestResult = null
                     aiTranslation = aiBridge.translationConfig()
                 }
@@ -1185,7 +1317,7 @@ fun SettingsScreen(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         stringResource(R.string.settings_ai_endpoint_hint),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 2.dp),
                     )
@@ -1244,7 +1376,7 @@ fun SettingsScreen(
                     if (result != null) {
                         Text(
                             result,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             color = if (result.startsWith("✓")) {
@@ -1261,18 +1393,27 @@ fun SettingsScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     stringResource(R.string.settings_ai_subtitle_test_hint),
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 2.dp),
                 )
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
-                val positions = listOf(-40, -20, 0, 20, 40, 60)
+                val positions = listOf(
+                    -40, -20, 0, 20, 40, 60, 80,
+                    com.onefilm.android.tv.compose.bridge.AI_SUBTITLE_POSITION_CENTER,
+                )
+                val centered = aiStyle.offsetDp ==
+                    com.onefilm.android.tv.compose.bridge.AI_SUBTITLE_POSITION_CENTER
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_ai_style_position),
-                    subtitle = (if (aiStyle.offsetDp > 0) "+${aiStyle.offsetDp}" else aiStyle.offsetDp.toString()) + " dp",
-                    options = positions.map { (if (it > 0) "+$it" else it.toString()) to (aiStyle.offsetDp == it) },
+                    subtitle = com.onefilm.android.tv.compose.bridge.aiSubtitlePositionLabel(aiStyle.offsetDp) +
+                        (if (centered) "" else " dp"),
+                    options = positions.map {
+                        com.onefilm.android.tv.compose.bridge.aiSubtitlePositionLabel(it) to
+                            (aiStyle.offsetDp == it)
+                    },
                 ) { index -> applyAiStyle { it.copy(offsetDp = positions[index]) } }
             }
             }
@@ -1358,10 +1499,30 @@ fun SettingsScreen(
             }
 
             }
+            if (settingsOpenCategory.value == 4) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(4, stringResource(R.string.settings_subtitle), settingsExpanded[4] == true) { settingsExpanded[4] = !(settingsExpanded[4] == true) }
+                // 实时预览：用当前字号倍率渲染静态示例，不读播放器状态（预览 09）。
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            RoundedCornerShape(16.dp),
+                        )
+                        .padding(14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_subtitle_preview_sample),
+                        fontSize = (15f * snapshot.subtitleScale).sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
-            if (settingsExpanded[4] == true) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ExpandableChoiceRow(
@@ -1414,10 +1575,10 @@ fun SettingsScreen(
             }
 
             }
+            if (settingsOpenCategory.value == 5) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(5, stringResource(R.string.settings_danmaku), settingsExpanded[5] == true) { settingsExpanded[5] = !(settingsExpanded[5] == true) }
+                MobileSettingsGroup(stringResource(R.string.settings_group_show))
             }
-            if (settingsExpanded[5] == true) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_danmaku_show), stringResource(R.string.settings_load_danmaku), snapshot.danmakuShow) {
@@ -1439,6 +1600,9 @@ fun SettingsScreen(
                 }
             }
             }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                MobileSettingsGroup(stringResource(R.string.settings_group_look))
+            }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ExpandableChoiceRow(
@@ -1457,26 +1621,6 @@ fun SettingsScreen(
                         "${(it * 100).toInt()}%" to (snapshot.danmakuTransparency == it)
                     },
                 ) { index -> refresh { setDanmakuTransparency(listOf(0f, 0.25f, 0.5f, 0.7f)[index]) } }
-            }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
-                ExpandableChoiceRow(
-                    title = stringResource(R.string.settings_danmaku_speed),
-                    options = listOf(6000L, 8000L, 10000L).map {
-                        "${it / 1000}s" to (snapshot.danmakuDurationMs == it)
-                    },
-                ) { index -> refresh { setDanmakuDuration(listOf(6000L, 8000L, 10000L)[index]) } }
-            }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
-                ExpandableChoiceRow(
-                    title = stringResource(R.string.settings_scroll_lines),
-                    options = listOf(0, 4, 8, 12).map {
-                        (if (it == 0) stringResource(R.string.settings_danmaku_auto_rows) else stringResource(R.string.settings_rows, it)) to (snapshot.danmakuLines == it)
-                    },
-                ) { index -> refresh { setDanmakuLines(listOf(0, 4, 8, 12)[index]) } }
             }
             }
             item(span = { GridItemSpan(1) }) {
@@ -1511,6 +1655,29 @@ fun SettingsScreen(
                 SwitchRow(stringResource(R.string.settings_danmaku_bold), "", snapshot.danmakuBold) {
                     refresh { setDanmakuBold(it) }
                 }
+            }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                MobileSettingsGroup(stringResource(R.string.settings_group_behavior))
+            }
+            item(span = { GridItemSpan(1) }) {
+            SettingsPanelRow {
+                ExpandableChoiceRow(
+                    title = stringResource(R.string.settings_danmaku_speed),
+                    options = listOf(6000L, 8000L, 10000L).map {
+                        "${it / 1000}s" to (snapshot.danmakuDurationMs == it)
+                    },
+                ) { index -> refresh { setDanmakuDuration(listOf(6000L, 8000L, 10000L)[index]) } }
+            }
+            }
+            item(span = { GridItemSpan(1) }) {
+            SettingsPanelRow {
+                ExpandableChoiceRow(
+                    title = stringResource(R.string.settings_scroll_lines),
+                    options = listOf(0, 4, 8, 12).map {
+                        (if (it == 0) stringResource(R.string.settings_danmaku_auto_rows) else stringResource(R.string.settings_rows, it)) to (snapshot.danmakuLines == it)
+                    },
+                ) { index -> refresh { setDanmakuLines(listOf(0, 4, 8, 12)[index]) } }
             }
             }
             item(span = { GridItemSpan(1) }) {
@@ -1568,10 +1735,7 @@ fun SettingsScreen(
             }
 
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(6, stringResource(R.string.settings_playback), settingsExpanded[6] == true) { settingsExpanded[6] = !(settingsExpanded[6] == true) }
-            }
-            if (settingsExpanded[6] == true) {
+            if (settingsOpenCategory.value == 6) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 SwitchRow(
@@ -1579,6 +1743,15 @@ fun SettingsScreen(
                     stringResource(R.string.settings_adblock_desc),
                     snapshot.adblock,
                 ) { enabled -> refresh { setAdblock(enabled) } }
+            }
+            }
+            item(span = { GridItemSpan(1) }) {
+            SettingsPanelRow {
+                SwitchRow(
+                    stringResource(R.string.settings_live_favorite),
+                    stringResource(R.string.settings_live_favorite_desc),
+                    snapshot.liveFavoriteEnabled,
+                ) { enabled -> refresh { setLiveFavorite(enabled) } }
             }
             }
             item(span = { GridItemSpan(1) }) {
@@ -1643,23 +1816,28 @@ fun SettingsScreen(
             }
 
             }
+            if (settingsOpenCategory.value == 7) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(7, stringResource(R.string.settings_audio), settingsExpanded[7] == true) { settingsExpanded[7] = !(settingsExpanded[7] == true) }
-            }
-            if (settingsExpanded[7] == true) {
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
-                SwitchRow(stringResource(R.string.settings_audio_passthrough), stringResource(R.string.settings_hdmi_passthrough), snapshot.audioPassThrough) {
-                    refresh { setAudioPassThrough(it) }
+                // 直通 / 软解是二选一，改分段控件（预览 12）。
+                Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                    MobileSettingsGroup(stringResource(R.string.settings_audio_output))
+                    MobileSettingsSeg(
+                        options = listOf(
+                            stringResource(R.string.settings_audio_passthrough_short),
+                            stringResource(R.string.settings_audio_soft_short),
+                        ),
+                        selectedIndex = if (snapshot.audioPrefer) 1 else 0,
+                        onSelect = { index ->
+                            refresh {
+                                setAudioPassThrough(index == 0)
+                                setAudioPrefer(index == 1)
+                            }
+                        },
+                    )
                 }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
-                SwitchRow(stringResource(R.string.settings_audio_soft), stringResource(R.string.settings_soft_audio_hint), snapshot.audioPrefer) {
-                    refresh { setAudioPrefer(it) }
-                }
-            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                MobileSettingsGroup(stringResource(R.string.settings_group_compat))
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
             SettingsPanelRow {
@@ -1670,22 +1848,29 @@ fun SettingsScreen(
             }
 
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(8, stringResource(R.string.settings_search), settingsExpanded[8] == true) { settingsExpanded[8] = !(settingsExpanded[8] == true) }
-            }
-            if (settingsExpanded[8] == true) {
+            if (settingsOpenCategory.value == 8) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
+                // 线程数改「低/中/高」档位，括号里保留真实值（预览 13）。
+                val bands = listOf(
+                    stringResource(R.string.settings_thread_band_1),
+                    stringResource(R.string.settings_thread_band_2),
+                    stringResource(R.string.settings_thread_band_3),
+                    stringResource(R.string.settings_thread_band_4),
+                    stringResource(R.string.settings_thread_band_5),
+                )
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_search_threads),
                     subtitle = stringResource(R.string.settings_threads_hint),
-                    options = SEARCH_THREAD_OPTIONS.map { "$it" to (snapshot.searchThreads == it) },
+                    options = SEARCH_THREAD_OPTIONS.mapIndexed { index, value ->
+                        bands.getOrElse(index) { value.toString() } + "（" + value + "）" to (snapshot.searchThreads == value)
+                    },
                 ) { index ->
                     refresh { setSearchThreads(SEARCH_THREAD_OPTIONS[index]) }
                 }
             }
             }
-            item(span = { GridItemSpan(1) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
             SettingsPanelRow {
                 val sites = remember(snapshot.configUrl, showSearchSites) { dataSource.searchSites() }
                 val enabledCount = sites.count { it.enabled }
@@ -1698,6 +1883,9 @@ fun SettingsScreen(
                     },
                 ) { showSearchSites = true }
             }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                MobileSettingsGroup(stringResource(R.string.settings_preload_group))
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
@@ -1723,10 +1911,14 @@ fun SettingsScreen(
             }
 
             }
+            if (settingsOpenCategory.value == 9) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(9, stringResource(R.string.settings_storage), settingsExpanded[9] == true) { settingsExpanded[9] = !(settingsExpanded[9] == true) }
+                MobileSettingsGroup(stringResource(R.string.settings_storage_short))
             }
-            if (settingsExpanded[9] == true) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                // 只读信息用 kv 行（预览 14）。
+                MobileSettingsKv(stringResource(R.string.settings_cache_used), snapshot.cacheSizeLabel)
+            }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ExpandableChoiceRow(
@@ -1747,24 +1939,29 @@ fun SettingsScreen(
                 ) { index -> refresh { setCacheDays(listOf(7, 30, 60, 90)[index]) } }
             }
             }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
-                ActionRow(stringResource(R.string.settings_cache_clear), snapshot.cacheSizeLabel) {
-                    showClearCacheConfirm = true
-                }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                SettingsButton(
+                    text = stringResource(R.string.settings_cache_clear) +
+                        if (snapshot.cacheSizeLabel.isBlank()) "" else "（" + snapshot.cacheSizeLabel + "）",
+                    danger = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { showClearCacheConfirm = true },
+                )
             }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                MobileSettingsGroup(stringResource(R.string.settings_diag))
             }
-            item(span = { GridItemSpan(1) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
             SettingsPanelRow {
                 val context = LocalContext.current
                 ActionRow(stringResource(R.string.settings_export_diag), stringResource(R.string.settings_write_download)) {
                     val path = dataSource.exportDiagnostics()
                     val message = if (path.isBlank()) resContext.getString(R.string.settings_export_failed) else resContext.getString(R.string.settings_exported, path)
-                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                    TvosToast.show(context, message)
                 }
             }
             }
-            item(key = "settings-ua", span = { GridItemSpan(1) }) {
+            item(key = "settings-ua", span = { GridItemSpan(maxLineSpan) }) {
             SettingsPanelRow {
                 ActionRow(
                     title = stringResource(R.string.settings_custom_ua),
@@ -1779,17 +1976,16 @@ fun SettingsScreen(
                 }
             }
             }
-            item(span = { GridItemSpan(1) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
             SettingsPanelRow {
                 ActionRow(stringResource(R.string.settings_reset_ua), stringResource(R.string.settings_clear_custom)) {
                     refresh { resetUa() }
-                    android.widget.Toast.makeText(
-                        resContext,
-                        resContext.getString(R.string.settings_reset_ua_done),
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
+                    TvosToast.show(resContext, resContext.getString(R.string.settings_reset_ua_done))
                 }
             }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                MobileSettingsGroup(stringResource(R.string.settings_group_update))
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
@@ -1811,26 +2007,62 @@ fun SettingsScreen(
             }
 
             }
+            if (settingsOpenCategory.value == 10) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsGroupTitle(10, stringResource(R.string.settings_about), settingsExpanded[10] == true) { settingsExpanded[10] = !(settingsExpanded[10] == true) }
+                // 信息卡：版本 / 最新版本 / 渠道（预览 15）。
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            RoundedCornerShape(16.dp),
+                        )
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    MobileSettingsKv(stringResource(R.string.settings_version_title), snapshot.version)
+                    MobileSettingsKv(
+                        stringResource(R.string.settings_latest_version),
+                        latestVersion?.takeIf { it.isNotBlank() } ?: "—",
+                    )
+                    MobileSettingsKv(
+                        "渠道",
+                        "Mobile · " + (android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "—"),
+                    )
+                }
             }
-            if (settingsExpanded[10] == true) {
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
-                InfoRow(stringResource(R.string.settings_version_title), snapshot.version)
-            }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
-                InfoRow(
-                    stringResource(R.string.settings_latest_version),
-                    latestVersion?.takeIf { it.isNotBlank() } ?: "—",
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                SettingsButton(
+                    text = stringResource(R.string.settings_update_check),
+                    primary = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onCheckUpdate,
                 )
             }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                MobileSettingsRow(
+                    title = stringResource(R.string.settings_official_site),
+                    value = "film.onetv.de5.net",
+                ) {
+                    runCatching {
+                        resContext.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://film.onetv.de5.net/"),
+                            ),
+                        )
+                    }
+                }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
             SettingsPanelRow {
-                InfoRowFull(stringResource(R.string.settings_official_site), "https://film.onetv.de5.net/")
+                ActionRow(
+                    stringResource(R.string.settings_contact_us),
+                    stringResource(R.string.settings_contact_us_desc),
+                ) { showContact = !showContact }
             }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -1851,17 +2083,10 @@ fun SettingsScreen(
                     }
             }
                 }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsPanelRow {
-                ActionRow(
-                    stringResource(R.string.settings_contact_us),
-                    stringResource(R.string.settings_contact_us_desc),
-                ) { showContact = !showContact }
-            }
-            }
                 }
             }
+        }
+        }
         }
         }
 
@@ -1894,47 +2119,48 @@ fun SettingsScreen(
         SettingsDialog(
             onDismiss = { closeStartup() },
             width = 360.dp,
-            padding = 12.dp,
+            padding = 18.dp,
         ) {
             Text(
                 text = stringResource(R.string.settings_startup_title),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = stringResource(R.string.settings_startup_hint),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
-                TvTagButton(
+                MobileSettingsTag(
                     text = stringResource(R.string.settings_startup_vod),
                     selected = snapshot.startupTarget == 0,
-                    modifier = Modifier.weight(1f).then(
-                        if (snapshot.startupTarget == 0) Modifier.focusRequester(startupFirstFocus) else Modifier,
-                    ),
                     onClick = {
                         refresh { setStartupTarget(0) }
                         closeStartup()
                     },
                 )
-                TvTagButton(
+                MobileSettingsTag(
                     text = stringResource(R.string.settings_startup_live),
                     selected = snapshot.startupTarget == 1,
-                    modifier = Modifier.weight(1f).then(
-                        if (snapshot.startupTarget == 1) Modifier.focusRequester(startupFirstFocus) else Modifier,
-                    ),
                     onClick = {
                         refresh { setStartupTarget(1) }
                         closeStartup()
                     },
                 )
             }
+            Spacer(Modifier.height(18.dp))
+            SettingsButton(
+                text = stringResource(R.string.settings_got_it),
+                modifier = Modifier.fillMaxWidth(),
+                primary = true,
+                onClick = { closeStartup() },
+            )
         }
     }
 
@@ -1947,27 +2173,22 @@ fun SettingsScreen(
         SettingsDialog(
             onDismiss = { showClearCacheConfirm = false },
             width = 380.dp,
-            padding = 12.dp,
+            padding = 18.dp,
         ) {
-            Text(stringResource(R.string.settings_clear_cache_confirm), fontSize = 14.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                stringResource(R.string.settings_clear_cache_hint),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            ) {
+            Text(stringResource(R.string.settings_clear_cache_confirm), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            SettingsDialogMessage(stringResource(R.string.settings_clear_cache_hint))
+            Spacer(Modifier.height(18.dp))
+            SettingsDialogActions {
                 SettingsButton(
                     text = stringResource(R.string.settings_cancel),
                     onClick = { showClearCacheConfirm = false },
-                    modifier = Modifier.focusRequester(clearCancelFocus),
+                    modifier = Modifier.weight(1f).focusRequester(clearCancelFocus),
                 )
                 SettingsButton(
                     text = stringResource(R.string.settings_clear),
+                    dangerSolid = true,
+                    modifier = Modifier.weight(1f),
                     onClick = {
                         dataSource.clearCache()
                         snapshot = dataSource.load().copy(cacheSizeLabel = resContext.getString(R.string.settings_calculating))
@@ -1977,7 +2198,6 @@ fun SettingsScreen(
                             if (label.isNotBlank()) snapshot = snapshot.copy(cacheSizeLabel = label)
                         }
                     },
-                    primary = true,
                 )
             }
         }
@@ -1987,13 +2207,24 @@ fun SettingsScreen(
         SettingsDialog(
             onDismiss = { showPosterStyleHint = false },
             width = 420.dp,
-            padding = 16.dp,
+            padding = 18.dp,
         ) {
             Text(
                 text = stringResource(R.string.settings_poster_style_hint),
-                fontSize = 14.sp,
+                fontSize = 16.sp,
                 lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
             )
+            Spacer(Modifier.height(18.dp))
+            SettingsDialogActions {
+                SettingsButton(
+                    text = stringResource(R.string.settings_got_it),
+                    primary = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = { showPosterStyleHint = false },
+                )
+            }
         }
     }
 
@@ -2010,28 +2241,26 @@ fun SettingsScreen(
                 restoreConfigRowFocus(messageType)
             },
             width = 360.dp,
-            padding = 12.dp,
+            padding = 18.dp,
         ) {
             Text(
                 text = configMessageTitle ?: if (configMessageSuccess) stringResource(R.string.settings_loaded) else stringResource(R.string.settings_load_failed),
-                fontSize = 14.sp,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = message,
-                fontSize = 12.sp,
-                color = if (configMessageSuccess) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.error,
-            )
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            Spacer(Modifier.height(8.dp))
+            SettingsDialogMessage(message, error = !configMessageSuccess)
+            Spacer(Modifier.height(18.dp))
+            SettingsDialogActions {
                 SettingsButton(
                     text = stringResource(R.string.settings_got_it),
+                    primary = true,
+                    modifier = Modifier.weight(1f).focusRequester(messageFocus),
                     onClick = {
                         configMessage = null
                         restoreConfigRowFocus(messageType)
                     },
-                    modifier = Modifier.focusRequester(messageFocus),
                 )
             }
         }
@@ -2057,68 +2286,51 @@ private fun ConfigEditPanel(
     onLoadDepot: (ConfigLine) -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
+    onReload: () -> Unit,
 ) {
     // 触屏设备不自动聚焦输入框，避免进入编辑页就弹出软键盘遮挡内容。
-    val touch = LocalConfiguration.current.screenWidthDp < 600
-    val firstSavedFocus = remember { FocusRequester() }
-    var lastSavedCount by remember { mutableIntStateOf(savedLines.size) }
-    LaunchedEffect(Unit) {
-        if (touch) return@LaunchedEffect
-        delay(120)
-        runCatching { firstFieldFocus.requestFocus() }
+    var showQr by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<PickerLine?>(null) }
+    val pickerLines = remember(savedLines, depotLines) {
+        depotLines.map { PickerLine(it.name, it.url, it.current, deletable = false) } +
+            savedLines.map { PickerLine(it.name, it.url, it.current) }
     }
-    // 删除/载入导致列表变化后，把焦点还给第一行已保存线路；列表空了就回输入框。
-    LaunchedEffect(savedLines.size) {
-        if (lastSavedCount == savedLines.size) return@LaunchedEffect
-        lastSavedCount = savedLines.size
-        delay(80)
-        if (savedLines.isNotEmpty()) runCatching { firstSavedFocus.requestFocus() }
-        else runCatching { firstFieldFocus.requestFocus() }
+    // 删除线路必须先确认（不再点一下就删）
+    pendingDelete?.let { line ->
+        SettingsConfirmDialog(
+            title = stringResource(R.string.settings_delete_line_confirm),
+            message = line.name.ifBlank { line.url },
+            confirmText = stringResource(R.string.common_delete),
+            onConfirm = {
+                pendingDelete = null
+                savedLines.firstOrNull { it.url == line.url }?.let { onDeleteSaved(it) }
+            },
+            onDismiss = { pendingDelete = null },
+        )
     }
     Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (depotLines.isNotEmpty()) {
-            Text(
-                depotTitle.ifBlank { stringResource(R.string.settings_depot_lines) },
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            depotLines.forEach { line ->
-                SavedLineRow(
-                    name = line.name,
-                    url = line.url,
-                    enabled = !loading,
-                    onLoad = { onLoadDepot(line) },
-                )
-            }
-        }
-        if (savedLines.isNotEmpty()) {
-            Text(
-                stringResource(R.string.settings_saved_lines),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            savedLines.forEach { line ->
-                SavedLineRow(
-                    name = line.name,
-                    url = line.url,
-                    enabled = !loading,
-                    current = line.current,
-                    deleteOnCurrent = true,
-                    modifier = if (line === savedLines.first()) Modifier.focusRequester(firstSavedFocus) else Modifier,
-                    onLoad = { onLoadSaved(line) },
-                    onDelete = { onDeleteSaved(line) },
-                )
-            }
-            Spacer(Modifier.height(2.dp))
-        }
+        MobileSettingsHeader(
+            title = stringResource(R.string.settings_saved_lines),
+            onBack = onBack,
+            trailing = { QrFoldButton(visible = qrBitmap != null) { showQr = true } },
+        )
+        SavedLinesPicker(
+            lines = pickerLines,
+            enabled = !loading,
+            modifier = Modifier.weight(1f),
+            onSelect = { line ->
+                val saved = savedLines.firstOrNull { it.url == line.url }
+                val depot = depotLines.firstOrNull { it.url == line.url }
+                when {
+                    saved != null -> onLoadSaved(saved)
+                    depot != null -> onLoadDepot(depot)
+                }
+            },
+            onDelete = { line -> pendingDelete = line },
+        )
         ConfigTextField(
             value = name,
             onValueChange = onNameChange,
@@ -2130,44 +2342,31 @@ private fun ConfigEditPanel(
             onValueChange = onUrlChange,
             placeholder = stringResource(R.string.settings_config_url),
         )
-        qrBitmap?.let { bitmap ->
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = stringResource(R.string.settings_config_qr),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(160.dp).align(Alignment.CenterHorizontally),
-            )
-            Text(
-                stringResource(R.string.settings_scan_hint),
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-        }
         error?.takeIf { it.isNotBlank() }?.let {
             Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
         }
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsButton(
-                    text = stringResource(R.string.settings_back),
-                    onClick = onBack,
-                    enabled = !loading,
-                )
-                SettingsButton(
-                    text = if (loading) stringResource(R.string.settings_saving) else stringResource(R.string.settings_save),
-                    onClick = onSave,
-                    enabled = !loading && url.isNotBlank(),
-                )
-                SettingsButton(
-                    text = stringResource(R.string.settings_cancel),
-                    onClick = onBack,
-                    enabled = !loading,
-                )
-            }
+            SettingsButton(
+                text = if (loading) stringResource(R.string.settings_loading) else stringResource(R.string.settings_load),
+                onClick = onReload,
+                enabled = !loading && url.isNotBlank(),
+                modifier = Modifier.weight(1f),
+            )
+            SettingsButton(
+                text = if (loading) stringResource(R.string.settings_saving) else stringResource(R.string.settings_save),
+                onClick = onSave,
+                enabled = !loading && url.isNotBlank(),
+                primary = true,
+                modifier = Modifier.weight(2f),
+            )
+        }
+    }
+    if (showQr) {
+        qrBitmap?.let { bitmap ->
+            QrDialog(bitmap) { showQr = false }
         }
     }
 }
@@ -2205,52 +2404,48 @@ private fun AiEndpointPanel(
 ) {
     // 与「点播接口」二屏一致：进入后把焦点放到第一个输入框，否则 TV 遥控器无处落脚
     val touch = LocalConfiguration.current.screenWidthDp < 600
-    val firstSavedFocus = remember { FocusRequester() }
     val keyFieldFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
-    var lastSavedCount by remember { mutableIntStateOf(savedLines.size) }
+    var showQr by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<PickerLine?>(null) }
+    val pickerLines = remember(savedLines) {
+        savedLines.map { PickerLine(it.name, it.url, it.current) }
+    }
+    pendingDelete?.let { line ->
+        SettingsConfirmDialog(
+            title = stringResource(R.string.settings_delete_line_confirm),
+            message = line.name.ifBlank { line.url },
+            confirmText = stringResource(R.string.common_delete),
+            onConfirm = {
+                pendingDelete = null
+                savedLines.firstOrNull { it.url == line.url }?.let { onDeleteSaved(it) }
+            },
+            onDismiss = { pendingDelete = null },
+        )
+    }
     LaunchedEffect(Unit) {
         if (touch) return@LaunchedEffect
         delay(120)
         runCatching { firstFieldFocus.requestFocus() }
     }
-    // 删除/载入后把焦点还给第一行已保存线路；列表空了回到名称输入框。
-    LaunchedEffect(savedLines.size) {
-        if (lastSavedCount == savedLines.size) return@LaunchedEffect
-        lastSavedCount = savedLines.size
-        delay(80)
-        if (savedLines.isNotEmpty()) runCatching { firstSavedFocus.requestFocus() }
-        else runCatching { firstFieldFocus.requestFocus() }
-    }
     Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        if (savedLines.isNotEmpty()) {
-            Text(
-                stringResource(R.string.settings_saved_lines),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            savedLines.forEach { line ->
-                SavedLineRow(
-                    name = line.name,
-                    url = line.url,
-                    enabled = !loading,
-                    current = line.current,
-                    deleteOnCurrent = true,
-                    modifier = if (line === savedLines.first()) Modifier.focusRequester(firstSavedFocus) else Modifier,
-                    onLoad = { onLoadSaved(line) },
-                    onDelete = { onDeleteSaved(line) },
-                )
-            }
-            Spacer(Modifier.height(2.dp))
-        }
+        MobileSettingsHeader(
+            title = title,
+            onBack = onCancel,
+            trailing = { QrFoldButton(visible = qrBitmap != null) { showQr = true } },
+        )
+        SavedLinesPicker(
+            lines = pickerLines,
+            enabled = !loading,
+            modifier = Modifier.weight(1f),
+            onSelect = { line ->
+                savedLines.firstOrNull { it.url == line.url }?.let { onLoadSaved(it) }
+            },
+            onDelete = { line -> pendingDelete = line },
+        )
         ConfigTextField(
             value = name,
             onValueChange = onNameChange,
@@ -2300,46 +2495,31 @@ private fun AiEndpointPanel(
                 placeholder = modelPlaceholder,
             )
         }
-        qrBitmap?.let { bitmap ->
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = stringResource(R.string.settings_config_qr),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(160.dp).align(Alignment.CenterHorizontally),
-            )
-            Text(
-                stringResource(R.string.settings_scan_hint),
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-        }
         error?.takeIf { it.isNotBlank() }?.let {
             Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
         }
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsButton(
-                    text = stringResource(R.string.settings_back),
-                    onClick = onCancel,
-                    enabled = !loading,
-                )
-                SettingsButton(
-                    text = if (loading) stringResource(R.string.settings_saving)
-                    else stringResource(R.string.settings_save),
-                    onClick = onSave,
-                    enabled = !loading && url.isNotBlank(),
-                )
-                SettingsButton(
-                    text = stringResource(R.string.settings_cancel),
-                    onClick = onCancel,
-                    enabled = !loading,
-                )
-            }
+            SettingsButton(
+                text = stringResource(R.string.settings_cancel),
+                onClick = onCancel,
+                enabled = !loading,
+                modifier = Modifier.weight(1f),
+            )
+            SettingsButton(
+                text = if (loading) stringResource(R.string.settings_saving)
+                else stringResource(R.string.settings_save),
+                onClick = onSave,
+                enabled = !loading && url.isNotBlank(),
+                primary = true,
+                modifier = Modifier.weight(2f),
+            )
         }
+    }
+    if (showQr) {
+        qrBitmap?.let { bitmap -> QrDialog(bitmap) { showQr = false } }
     }
 }
 
@@ -2352,12 +2532,21 @@ private fun ConfigTextField(
     fieldModifier: Modifier = Modifier,
     password: Boolean = false,
 ) {
-    SettingsPanelRow(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = placeholder,
+            fontSize = 12.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+        )
+    MobileInputRow(Modifier.fillMaxWidth()) {
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            textStyle = TextStyle(fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
+            textStyle = TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             visualTransformation = if (password) {
                 PasswordVisualTransformation()
@@ -2365,21 +2554,9 @@ private fun ConfigTextField(
                 VisualTransformation.None
             },
             modifier = fieldModifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-            decorationBox = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isBlank()) {
-                        Text(
-                            placeholder,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    inner()
-                }
-            },
+            decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { inner() } },
         )
+    }
     }
 }
 
@@ -2405,20 +2582,20 @@ private fun SavedLineRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingsPanelRow(Modifier.weight(1f)) {
+        SettingsPanelRow(Modifier.weight(1f).height(52.dp)) {
             Row(
                 modifier
                     .fillMaxWidth()
                     // clickable 放在内容里（与其它设置项一致），外层的 onFocusChanged 才能观察到焦点并高亮边框。
                     .clickable(enabled = enabled, onClick = onLoad)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // 名字与 URL 同一行：名字保留约 1/3 宽度，URL 占其余并截断。
                 val hasName = name.isNotBlank() && name != url
                 Text(
                     if (hasName) name else url,
-                    fontSize = 12.sp,
+                    fontSize = 13.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -2427,7 +2604,7 @@ private fun SavedLineRow(
                 if (hasName) {
                     Text(
                         url,
-                        fontSize = 10.sp,
+                        fontSize = 12.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2453,6 +2630,7 @@ private fun SavedLineRow(
                     text = stringResource(R.string.common_delete),
                     modifier = Modifier.width(72.dp),
                     enabled = enabled,
+                    danger = true,
                     onClick = { onDelete() },
                 )
             }
@@ -2470,10 +2648,164 @@ private fun SavedLineRow(
                 text = stringResource(R.string.common_delete),
                 modifier = Modifier.width(72.dp),
                 enabled = enabled,
+                danger = true,
                 onClick = { onDelete() },
             )
         }
     }
+}
+
+/** 选择框里的一条已保存线路（ConfigLine 与 EpgEntry 统一成这个结构）。 */
+private data class PickerLine(
+    val name: String,
+    val url: String,
+    val current: Boolean,
+    val deletable: Boolean = true,
+)
+
+/**
+ * 已保存线路选择框：占据页面剩余高度，内部自己滚动。
+ * 每行保留「当前」标记与红色「删除」，保证线路很多时不用把整页拉长。
+ */
+@Composable
+private fun SavedLinesPicker(
+    lines: List<PickerLine>,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onSelect: (PickerLine) -> Unit,
+    onDelete: (PickerLine) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.settings_saved_lines) + "（" + lines.size + "）",
+            fontSize = 12.5.sp,
+            letterSpacing = 1.sp,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(start = 2.dp, bottom = 4.dp),
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.surfaceVariant)
+                .border(1.dp, colors.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+        ) {
+            if (lines.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.settings_saved_lines_empty),
+                    fontSize = 12.sp,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxSize().padding(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    items(lines.size) { index ->
+                        val line = lines[index]
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = enabled) { onSelect(line) }
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = line.name.ifBlank { line.url },
+                                    fontSize = 13.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = if (line.current) colors.primary else colors.onSurface,
+                                )
+                                Text(
+                                    text = line.url,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                            if (line.current) {
+                                Text(
+                                    text = stringResource(R.string.common_current),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.primary,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                            if (line.deletable) {
+                                Text(
+                                    text = stringResource(R.string.common_delete),
+                                    fontSize = 12.5.sp,
+                                    color = colors.error,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(enabled = enabled) { onDelete(line) }
+                                        .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 二维码弹窗：从「…」打开，避免和表单抢高度。 */
+@Composable
+private fun QrDialog(bitmap: android.graphics.Bitmap, onDismiss: () -> Unit) {
+    SettingsDialog(onDismiss = onDismiss, width = 300.dp) {
+        Text(
+            text = stringResource(R.string.settings_config_qr),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(12.dp))
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = stringResource(R.string.settings_config_qr),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(220.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.settings_scan_hint),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        SettingsButton(
+            text = stringResource(R.string.settings_got_it),
+            modifier = Modifier.fillMaxWidth(),
+            primary = true,
+            onClick = onDismiss,
+        )
+    }
+}
+
+/** 页头右侧的「…」：展开二维码。 */
+@Composable
+private fun QrFoldButton(visible: Boolean, onClick: () -> Unit) {
+    if (!visible) return
+    Text(
+        text = "…",
+        fontSize = 18.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 2.dp),
+    )
 }
 
 @Composable
@@ -2490,47 +2822,41 @@ private fun EpgEditPanel(
     onBack: () -> Unit,
 ) {
     val fieldFocus = remember { FocusRequester() }
-    val firstSavedFocus = remember { FocusRequester() }
-    var lastSavedCount by remember { mutableIntStateOf(saved.size) }
-    val touch = LocalConfiguration.current.screenWidthDp < 600
-    LaunchedEffect(Unit) {
-        if (touch) return@LaunchedEffect
-        delay(150)
-        runCatching { fieldFocus.requestFocus() }
+    var showQr by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<PickerLine?>(null) }
+    val pickerLines = remember(saved) {
+        saved.map { PickerLine(it.name, it.url, it.current) }
     }
-    LaunchedEffect(saved.size) {
-        if (lastSavedCount == saved.size) return@LaunchedEffect
-        lastSavedCount = saved.size
-        delay(80)
-        if (saved.isNotEmpty()) runCatching { firstSavedFocus.requestFocus() }
-        else runCatching { fieldFocus.requestFocus() }
+    pendingDelete?.let { line ->
+        SettingsConfirmDialog(
+            title = stringResource(R.string.settings_delete_line_confirm),
+            message = line.name.ifBlank { line.url },
+            confirmText = stringResource(R.string.common_delete),
+            onConfirm = {
+                pendingDelete = null
+                saved.firstOrNull { it.url == line.url }?.let { onDeleteSaved(it) }
+            },
+            onDismiss = { pendingDelete = null },
+        )
     }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // 与「直播接口」二屏一致：已保存接口按使用状态显示「当前」或「删除」
-        if (saved.isNotEmpty()) {
-            Text(
-                stringResource(R.string.settings_saved_lines),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            saved.forEach { entry ->
-                SavedLineRow(
-                    name = entry.name,
-                    url = entry.url,
-                    enabled = true,
-                    current = entry.current,
-                    deleteOnCurrent = true,
-                    modifier = if (entry === saved.first()) Modifier.focusRequester(firstSavedFocus) else Modifier,
-                    onLoad = { onSelectSaved(entry) },
-                    onDelete = { onDeleteSaved(entry) },
-                )
-            }
-            Spacer(Modifier.height(2.dp))
-        }
+        MobileSettingsHeader(
+            title = stringResource(R.string.settings_epg_url),
+            onBack = onBack,
+            trailing = { QrFoldButton(visible = qrBitmap != null) { showQr = true } },
+        )
+        SavedLinesPicker(
+            lines = pickerLines,
+            enabled = true,
+            modifier = Modifier.weight(1f),
+            onSelect = { line ->
+                saved.firstOrNull { it.url == line.url }?.let { onSelectSaved(it) }
+            },
+            onDelete = { line -> pendingDelete = line },
+        )
         ConfigTextField(
             value = name,
             onValueChange = onNameChange,
@@ -2544,33 +2870,29 @@ private fun EpgEditPanel(
         )
         Text(
             stringResource(R.string.settings_epg_hint),
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 2.dp),
         )
-        qrBitmap?.let { bitmap ->
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = stringResource(R.string.settings_config_qr),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(140.dp).align(Alignment.CenterHorizontally),
-            )
-            Text(
-                stringResource(R.string.settings_scan_hint),
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-        }
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsButton(text = stringResource(R.string.settings_back), onClick = onBack)
-                SettingsButton(text = stringResource(R.string.settings_save), onClick = onSave)
-                SettingsButton(text = stringResource(R.string.settings_cancel), onClick = onBack)
-            }
+            SettingsButton(
+                text = stringResource(R.string.settings_cancel),
+                onClick = onBack,
+                modifier = Modifier.weight(1f),
+            )
+            SettingsButton(
+                text = stringResource(R.string.settings_save),
+                onClick = onSave,
+                primary = true,
+                modifier = Modifier.weight(2f),
+            )
         }
+    }
+    if (showQr) {
+        qrBitmap?.let { bitmap -> QrDialog(bitmap) { showQr = false } }
     }
 }
 
@@ -2592,6 +2914,10 @@ private fun UaEditPanel(
         Modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        MobileSettingsHeader(
+            title = stringResource(R.string.settings_custom_ua),
+            onBack = onBack,
+        )
         ConfigTextField(
             value = value,
             onValueChange = onValueChange,
@@ -2600,18 +2926,25 @@ private fun UaEditPanel(
         )
         Text(
             stringResource(R.string.settings_ua_hint),
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 2.dp),
         )
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsButton(text = stringResource(R.string.settings_back), onClick = onBack)
-                SettingsButton(text = stringResource(R.string.settings_save), onClick = onSave)
-                SettingsButton(text = stringResource(R.string.settings_cancel), onClick = onBack)
-            }
+            SettingsButton(
+                text = stringResource(R.string.settings_cancel),
+                onClick = onBack,
+                modifier = Modifier.weight(1f),
+            )
+            SettingsButton(
+                text = stringResource(R.string.settings_save),
+                onClick = onSave,
+                primary = true,
+                modifier = Modifier.weight(2f),
+            )
         }
     }
 }
@@ -2631,9 +2964,112 @@ private fun SettingsButton(
     onClick: () -> Unit,
     primary: Boolean = false,
     enabled: Boolean = true,
+    danger: Boolean = false,
+    dangerSolid: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    TvTagButton(text = text, modifier = modifier, enabled = enabled, onClick = onClick)
+    // 统一 40dp / 圆角 12：
+    // primary=反色底；danger=透明底+描边+红字（页面内危险动作）；dangerSolid=实色红（弹窗确认）
+    val shape = RoundedCornerShape(12.dp)
+    val bg = when {
+        !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        primary -> MaterialTheme.colorScheme.onSurface
+        dangerSolid -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val fg = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        primary -> MaterialTheme.colorScheme.background
+        dangerSolid -> Color.White
+        danger -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Box(
+        modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(bg)
+            .then(
+                if (primary || dangerSolid) {
+                    Modifier
+                } else {
+                    Modifier.border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f),
+                        shape,
+                    )
+                },
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = fg,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 弹窗说明文字：13sp / 行高 18 / 居中（与预览一致）。 */
+@Composable
+private fun SettingsDialogMessage(text: String, error: Boolean = false) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        color = if (error) MaterialTheme.colorScheme.error
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+}
+
+/** 弹窗按钮行：占满宽度、等分、8dp 间距。 */
+@Composable
+private fun SettingsDialogActions(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+/** 统一确认弹窗：取消在左、破坏性操作在右（实色红）。 */
+@Composable
+private fun SettingsConfirmDialog(
+    title: String,
+    message: String,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SettingsDialog(onDismiss = onDismiss, width = 340.dp) {
+        Text(
+            text = title,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        SettingsDialogMessage(message)
+        Spacer(Modifier.height(18.dp))
+        SettingsDialogActions {
+            SettingsButton(
+                text = stringResource(R.string.settings_cancel),
+                modifier = Modifier.weight(1f),
+                onClick = onDismiss,
+            )
+            SettingsButton(
+                text = confirmText,
+                modifier = Modifier.weight(1f),
+                dangerSolid = true,
+                onClick = onConfirm,
+            )
+        }
+    }
 }
 
 @Composable
@@ -2654,11 +3090,10 @@ private fun BlockWordsEditPanel(
         Modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SettingsButton(text = stringResource(R.string.settings_back), onClick = onBack)
-            Spacer(Modifier.weight(1f))
-            Text(stringResource(R.string.settings_danmaku_block), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        }
+        MobileSettingsHeader(
+            title = stringResource(R.string.settings_danmaku_block),
+            onBack = onBack,
+        )
         CompactTextField(
             value = value,
             onValueChange = onValueChange,
@@ -2667,78 +3102,353 @@ private fun BlockWordsEditPanel(
         )
         Text(
             stringResource(R.string.settings_keywords_hint),
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsButton(text = stringResource(R.string.settings_save), onClick = onSave, primary = true)
-            SettingsButton(text = stringResource(R.string.settings_cancel), onClick = onBack)
+            SettingsButton(
+                text = stringResource(R.string.settings_cancel),
+                onClick = onBack,
+                modifier = Modifier.weight(1f),
+            )
+            SettingsButton(
+                text = stringResource(R.string.settings_save),
+                onClick = onSave,
+                primary = true,
+                modifier = Modifier.weight(2f),
+            )
         }
     }
 }
 
-/**
- * 设置分组标题：序号 + 名称，点击展开/收起该组（TV 遥控器可聚焦）。
- *
- * <p>字号 16sp（原 12sp）：分组标题要明显大于行内文字（13sp）才有层级感。
- */
+/** 设置子页页头：‹ 返回 + 标题（预览 05–15）。 */
 @Composable
-private fun SettingsGroupTitle(
-    index: Int,
+private fun MobileSettingsHeader(
     title: String,
-    expanded: Boolean,
-    modifier: Modifier = Modifier,
-    onToggle: () -> Unit,
+    onBack: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
-    var focused by remember { mutableStateOf(false) }
     Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .onFocusChanged { focused = it.hasFocus }
-            .border(
-                if (focused) 2.dp else 0.dp,
-                if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
-                RoundedCornerShape(8.dp),
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onToggle,
-            )
-            .padding(horizontal = 8.dp, vertical = 7.dp),
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "$index、$title",
+            text = "‹",
+            fontSize = 20.sp,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onBack,
+                )
+                .padding(horizontal = 10.dp, vertical = 2.dp),
+        )
+        Text(
+            text = title,
             fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        // 用 Canvas 画三角：某些 TV 固件字体没有 ▾/▸ 字形，文字箭头会显示成空白
-        val arrowColor = MaterialTheme.colorScheme.primary
-        androidx.compose.foundation.Canvas(Modifier.size(10.dp)) {
-            val p = androidx.compose.ui.graphics.Path()
-            if (expanded) {
-                p.moveTo(0f, size.height * 0.30f)
-                p.lineTo(size.width, size.height * 0.30f)
-                p.lineTo(size.width * 0.5f, size.height * 0.80f)
-            } else {
-                p.moveTo(size.width * 0.30f, 0f)
-                p.lineTo(size.width * 0.80f, size.height * 0.5f)
-                p.lineTo(size.width * 0.30f, size.height)
-            }
-            p.close()
-            drawPath(p, color = arrowColor)
+        trailing?.invoke()
+    }
+}
+
+/** 子页标题：分类序号 → 标题文案（与总览行同名）。 */
+@Composable
+private fun settingsCategoryTitle(index: Int): String = when (index) {
+    1 -> stringResource(R.string.settings_network)
+    2 -> stringResource(R.string.settings_appearance)
+    3 -> stringResource(R.string.settings_ai_subtitle_short)
+    4 -> stringResource(R.string.settings_subtitle)
+    5 -> stringResource(R.string.settings_danmaku)
+    6 -> stringResource(R.string.settings_playback)
+    7 -> stringResource(R.string.settings_audio)
+    8 -> stringResource(R.string.settings_search)
+    9 -> stringResource(R.string.settings_storage)
+    10 -> stringResource(R.string.settings_about)
+    else -> ""
+}
+
+/** 分组小标题：12.5sp、三级文字色、字距 1（预览 04/10/12/13/14）。 */
+@Composable
+private fun MobileSettingsGroup(title: String) {
+    Text(
+        text = title,
+        fontSize = 12.5.sp,
+        letterSpacing = 1.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(start = 2.dp, top = 8.dp, bottom = 2.dp),
+    )
+}
+
+/** 列表行：52dp / 圆角 14 / fill 底，左标题 + 右值 + ›（预览 04/05）。 */
+@Composable
+private fun MobileSettingsRow(
+    title: String,
+    value: String = "",
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = onClick != null,
+                onClick = { onClick?.invoke() },
+            )
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.weight(1f))
+        if (value.isNotBlank()) {
+            Text(
+                text = value,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 10.dp).widthIn(max = 190.dp),
+            )
+        }
+        if (onClick != null) {
+            Text(
+                text = "›",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 6.dp),
+            )
         }
     }
 }
 
+/** 只读 kv 行：无底色，左键右值（预览 14/15）。 */
+@Composable
+private fun MobileSettingsKv(title: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, fontSize = 13.5.sp, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.weight(1f))
+        Text(
+            value,
+            fontSize = 13.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 分段控件：容器圆角 14、段高 32、选中段卡片底（预览 07/12/20）。 */
+@Composable
+private fun MobileSettingsSeg(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        options.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { onSelect(index) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** 胶囊标签（分段溢出时用）：高 32 / 圆角 16（预览 07）。 */
+@Composable
+private fun MobileSettingsTag(text: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .height(32.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.surfaceVariant,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) MaterialTheme.colorScheme.background
+            else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 设置总览：网络 / 媒体 / 系统 三组，行只显示摘要数量（不再显示某一项的当前值）。 */
+@Composable
+private fun MobileSettingsOverview(
+    snapshot: SettingsSnapshot,
+    aiEnabled: Boolean,
+    savedAddressCount: Int,
+    onOpen: (Int) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp),
+        // 分组之间、行之间都留 8dp，避免「每个分类的行粘在一起」。
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        MobileSettingsGroup(stringResource(R.string.settings_group_network))
+        MobileSettingsRow(
+            title = stringResource(R.string.settings_network),
+            value = stringResource(R.string.settings_saved_count, savedAddressCount),
+        ) { onOpen(1) }
+
+        MobileSettingsGroup(stringResource(R.string.settings_group_media))
+        MobileSettingsRow(
+            title = stringResource(R.string.settings_ai_subtitle_short),
+            value = stringResource(R.string.settings_items_count, settingsItemCount(3)),
+        ) { onOpen(3) }
+        MobileSettingsRow(
+            title = stringResource(R.string.settings_subtitle),
+            value = stringResource(R.string.settings_items_count, settingsItemCount(4)),
+        ) { onOpen(4) }
+        MobileSettingsRow(
+            title = stringResource(R.string.settings_danmaku),
+            value = stringResource(R.string.settings_items_count, settingsItemCount(5)),
+        ) { onOpen(5) }
+        MobileSettingsRow(
+            title = stringResource(R.string.settings_playback),
+            value = stringResource(R.string.settings_items_count, settingsItemCount(6)),
+        ) { onOpen(6) }
+        MobileSettingsRow(
+            title = stringResource(R.string.settings_audio),
+            value = stringResource(R.string.settings_items_count, settingsItemCount(7)),
+        ) { onOpen(7) }
+        MobileSettingsRow(
+            title = stringResource(R.string.settings_search),
+            value = stringResource(R.string.settings_items_count, settingsItemCount(8)),
+        ) { onOpen(8) }
+
+        MobileSettingsGroup(stringResource(R.string.settings_group_system))
+        MobileSettingsRow(
+            title = stringResource(R.string.settings_appearance),
+            value = stringResource(R.string.settings_items_count, settingsItemCount(2)),
+        ) { onOpen(2) }
+        MobileSettingsRow(
+            title = stringResource(R.string.settings_storage),
+            value = stringResource(R.string.settings_items_count, settingsItemCount(9)),
+        ) { onOpen(9) }
+        MobileSettingsRow(
+            title = stringResource(R.string.settings_about),
+            value = stringResource(R.string.settings_items_count, settingsItemCount(10)),
+        ) { onOpen(10) }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+/**
+ * 每个子页的「设置项」数量（总览行显示「共 N 项设置」）：
+ * 按各子页当前的基础布局逐项数出来，条件出现的项（如翻译开启后的更多行）不计入。
+ */
+private fun settingsItemCount(index: Int): Int = when (index) {
+    1 -> 7   // 点播/直播/EPG/壁纸/弹幕/MTranServer/AI 字幕模型
+    2 -> 7   // 启动页/外观主题/壁纸切换/海报样式/隐身模式/DoH + 界面语言
+    3 -> 4   // 实时识别/识别语言/识别模型/字幕翻译
+    4 -> 5   // 位置/颜色/描边/大小/样式
+    5 -> 15  // 显示 3 + 外观 5 + 行为 7
+    6 -> 9   // 广告过滤/直播频道收藏/播放引擎/后台播放/缓冲区/渲染方式/隧道解码/Dolby Vision/播放超时
+    7 -> 2   // 输出方式 + 视频偏软解
+    8 -> 5   // 搜索线程/参与站点 + 预加载 3
+    9 -> 8   // 缓存大小/历史保留/清除缓存/导出诊断/自定义 UA/重置 UA/检查更新/强制升级
+    10 -> 6  // 版本/最新版本/渠道/检查更新/官网/联系我们
+    else -> 0
+}
+
+/** 接口地址 → 只显示主机名（总览/行摘要用）。 */
+private fun hostOf(url: String): String {
+    val trimmed = url.trim()
+    if (trimmed.isEmpty()) return ""
+    val noScheme = trimmed.substringAfter("://", trimmed)
+    return noScheme.substringBefore('/').takeIf { it.isNotBlank() } ?: trimmed
+}
+
+/**
+ * 设置行（非输入）：44dp / 圆角 12 / fill 底，**无描边**。
+ * 只有真正可输入的控件用 [MobileInputRow]（带 1dp 描边）。
+ */
 @Composable
 private fun SettingsPanelRow(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            content()
+        }
+    }
+}
+
+/** 输入行：46dp / 圆角 12 / fill 底 + 1dp 描边（聚焦 2dp），只有输入框带边框。 */
+@Composable
+private fun MobileInputRow(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -2746,22 +3456,15 @@ private fun SettingsPanelRow(
     Box(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 34.dp)
+            .heightIn(min = 46.dp)
             .onFocusChanged { focused = it.hasFocus }
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                // 统一用纯色：之前的左右渐变会让两列底色不一致（左暗右白）。
-                if (focused) {
-                    MaterialTheme.colorScheme.surfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                },
-            )
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .border(
                 if (focused) 2.dp else 1.dp,
                 if (focused) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                RoundedCornerShape(10.dp),
+                RoundedCornerShape(12.dp),
             ),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -2781,32 +3484,16 @@ private fun ConfigBlock(
     onReload: () -> Unit,
     initialFocus: FocusRequester? = null,
 ) {
+    // 行内不再放「加载」按钮（预览 05：一行只有一个进入编辑的动作），
+    // 加载动作收进二屏的编辑页；这里保留 onReload 参数只为不改调用点。
     val editFocus = remember { FocusRequester() }
-    val reloadFocus = remember { FocusRequester() }
     val rowFocus = initialFocus ?: editFocus
-    Row(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SettingBar(Modifier.weight(1f).fillMaxHeight()) {
-            ConfigRow(
-                title = title,
-                value = value,
-                onEdit = onEdit,
-                modifier = Modifier
-                    .focusRequester(rowFocus)
-                    .focusProperties { right = reloadFocus },
-            )
-        }
-        ConfigLoadButton(
-            loading = loading,
-            enabled = value.isNotBlank(),
-            onClick = onReload,
-            modifier = Modifier
-                .width(72.dp)
-                .focusRequester(reloadFocus)
-                .focusProperties { left = rowFocus },
+    SettingsPanelRow(modifier) {
+        ActionRow(
+            title = title,
+            value = hostOf(value).ifBlank { stringResource(R.string.settings_not_configured) },
+            modifier = Modifier.focusRequester(rowFocus),
+            onClick = onEdit,
         )
     }
 }
@@ -2840,7 +3527,7 @@ private fun ConfigRow(
             .padding(horizontal = 10.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.width(6.dp))
         Box(
             modifier = Modifier
@@ -2853,14 +3540,14 @@ private fun ConfigRow(
         ) {
             Text(
                 value.ifBlank { stringResource(R.string.settings_not_configured) },
-                fontSize = 11.sp,
+                fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.width(4.dp))
-        Text("›", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -2892,7 +3579,7 @@ private fun CompactTextField(
         onValueChange = onValueChange,
         singleLine = true,
         textStyle = TextStyle(
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurface,
         ),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -2929,28 +3616,33 @@ private fun CompactTextField(
 private fun SettingsDialog(
     onDismiss: () -> Unit,
     width: Dp,
-    padding: Dp = 12.dp,
+    padding: Dp = 18.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // 统一弹窗：卡片圆角 20 / 内距 18 / 描边 / 最大宽 340（与 MOBILE 其它弹窗一致）
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp,
-            border = BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-            ),
-            modifier = Modifier.width(width),
+        Box(
+            Modifier.fillMaxSize().padding(22.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(
-                Modifier.padding(padding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                content = content,
-            )
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                ),
+                modifier = Modifier.fillMaxWidth().widthIn(max = width.coerceAtMost(340.dp)),
+            ) {
+                Column(
+                    Modifier.padding(padding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -2987,83 +3679,8 @@ private fun ExpandableChoiceRow(
     options: List<Pair<String, Boolean>>,
     onSelect: (Int) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val firstChipFocus = remember { FocusRequester() }
-    val rowFocus = remember { FocusRequester() }
-    val scope = rememberCoroutineScope()
-    var firstComposition by remember { mutableStateOf(true) }
-    val selectedLabel = options.firstOrNull { it.second }?.first ?: stringResource(R.string.settings_not_selected)
-    LaunchedEffect(expanded) {
-        if (firstComposition) {
-            firstComposition = false
-            return@LaunchedEffect
-        }
-        delay(150)
-        runCatching {
-            if (expanded) firstChipFocus.requestFocus() else rowFocus.requestFocus()
-        }
-    }
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(34.dp)
-                .focusRequester(rowFocus)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { expanded = !expanded }
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                title,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                selectedLabel,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 120.dp),
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                if (expanded) "︿" else "›",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        AnimatedVisibility(expanded) {
-            FlowRow(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                options.forEachIndexed { index, (label, selected) ->
-                    SettingChip(
-                        label = label,
-                        selected = selected,
-                        focusRequester = if (index == 0) firstChipFocus else null,
-                    ) {
-                        onSelect(index)
-                        expanded = false
-                        scope.launch {
-                            delay(120)
-                            runCatching { rowFocus.requestFocus() }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    // 手机上不再就地展开（会撑破双列网格），统一走弹窗选择。
+    ChoiceRow(title = title, subtitle = subtitle, options = options, onSelect = onSelect)
 }
 
 @Composable
@@ -3105,64 +3722,50 @@ private fun ChoiceRow(
     Row(
         Modifier
             .fillMaxSize()
-            .onFocusChanged { focused = it.isFocused }
-            .border(
-                2.dp,
-                if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
-                RoundedCornerShape(10.dp),
-            )
             .clickable {
                 draftIndex = options.indexOfFirst { it.second }
                 dialogVisible = true
             }
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             selectedLabel,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 96.dp),
+            modifier = Modifier.widthIn(max = 150.dp),
         )
-        Spacer(Modifier.width(4.dp))
-        Text("›", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(6.dp))
+        Text("›", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     if (dialogVisible) {
         SettingsDialog(
             onDismiss = { dialogVisible = false },
-            width = when {
-                options.size <= 2 -> 260.dp
-                options.size == 3 -> 300.dp
-                options.size == 4 -> 340.dp
-                else -> 380.dp
-            },
-            padding = 10.dp,
+            width = 340.dp,
         ) {
             Text(
-                title,
-                fontSize = 17.sp,
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
             )
             if (!subtitle.isNullOrBlank()) {
-                Text(
-                    subtitle,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 6.dp),
-                )
+                Spacer(Modifier.height(8.dp))
+                SettingsDialogMessage(subtitle)
             }
+            Spacer(Modifier.height(14.dp))
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -3170,17 +3773,10 @@ private fun ChoiceRow(
             ) {
                 options.forEachIndexed { index, (label, _) ->
                     val selected = draftIndex == index
-                    var optionFocused by remember { mutableStateOf(false) }
                     Box(
                         Modifier
-                            .onFocusChanged { optionFocused = it.isFocused }
-                            .border(
-                                2.dp,
-                                if (optionFocused) MaterialTheme.colorScheme.primary
-                                else Color.Transparent,
-                                RoundedCornerShape(10.dp),
-                            )
-                            .clip(RoundedCornerShape(10.dp))
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(16.dp))
                             .background(
                                 if (selected) MaterialTheme.colorScheme.onSurface
                                 else MaterialTheme.colorScheme.surfaceVariant,
@@ -3190,20 +3786,37 @@ private fun ChoiceRow(
                                     Modifier.focusRequester(firstOptionFocus)
                                 } else Modifier,
                             )
-                            .clickable {
-                                onSelect(index)
-                                dialogVisible = false
-                            }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            // 只改草稿，点「完成」才真正写入设置
+                            .clickable { draftIndex = index }
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = label,
-                            fontSize = 15.sp,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected) MaterialTheme.colorScheme.background
                             else MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
+            }
+            Spacer(Modifier.height(18.dp))
+            SettingsDialogActions {
+                SettingsButton(
+                    text = stringResource(R.string.settings_cancel),
+                    modifier = Modifier.weight(1f),
+                    onClick = { dialogVisible = false },
+                )
+                SettingsButton(
+                    text = stringResource(R.string.settings_done),
+                    primary = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        if (draftIndex >= 0) onSelect(draftIndex)
+                        dialogVisible = false
+                    },
+                )
             }
         }
     }
@@ -3249,7 +3862,7 @@ private fun SettingChip(
     ) {
         Text(
             text = label,
-            fontSize = 13.sp,
+            fontSize = 20.sp,
             color = if (selected) MaterialTheme.colorScheme.background
             else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
@@ -3267,58 +3880,59 @@ private fun ActionRow(
 ) {
     Row(
         modifier
-            .fillMaxWidth()
-            .height(34.dp)
+            .fillMaxSize()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
-            fontSize = 13.sp,
+            fontSize = 13.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            value,
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 120.dp),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text("›", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (value.isNotBlank()) {
+            Text(
+                value,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 150.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text("›", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun InfoRow(title: String, value: String) {
     Row(
-        Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 2.dp),
+        Modifier.fillMaxSize().padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
-            fontSize = 13.sp,
+            fontSize = 13.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             value,
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
-            modifier = Modifier.widthIn(max = 110.dp),
+            modifier = Modifier.widthIn(max = 150.dp),
         )
     }
 }
@@ -3326,12 +3940,21 @@ private fun InfoRow(title: String, value: String) {
 @Composable
 private fun InfoRowFull(title: String, value: String) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "$title：$value",
+            text = title,
+            fontSize = 13.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = value,
             fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -3350,101 +3973,80 @@ private fun SearchSitesDialog(
             sites.forEach { put(it.key, it.enabled) }
         }
     }
-    val firstRowFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        delay(100)
-        runCatching { firstRowFocus.requestFocus() }
-    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp,
-            border = BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-            ),
-            modifier = Modifier.width(760.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 40.dp),
         ) {
             Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.settings_search_sites),
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = stringResource(R.string.settings_search_sites),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        stringResource(R.string.settings_selected_count, states.count { it.value }, sites.size),
-                        fontSize = 14.sp,
+                        text = stringResource(R.string.settings_selected_count, states.count { it.value }, sites.size),
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.weight(1f))
-                    DialogAction(stringResource(R.string.settings_select_all)) {
-                        sites.forEach { states[it.key] = true }
-                        onAll(true)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    DialogAction(stringResource(R.string.settings_select_none)) {
-                        sites.forEach { states[it.key] = false }
-                        onAll(false)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    DialogAction(stringResource(R.string.settings_done), onDismiss)
+                    Text(
+                        text = stringResource(R.string.settings_done),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onDismiss)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    stringResource(R.string.settings_search_sites_hint),
+                    text = stringResource(R.string.settings_search_sites_hint),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MobileSettingsTag(text = stringResource(R.string.settings_select_all), selected = false) {
+                        sites.forEach { states[it.key] = true }
+                        onAll(true)
+                    }
+                    MobileSettingsTag(text = stringResource(R.string.settings_select_none), selected = false) {
+                        sites.forEach { states[it.key] = false }
+                        onAll(false)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 if (sites.isEmpty()) {
                     Text(
-                        stringResource(R.string.settings_no_search_site),
-                        fontSize = 14.sp,
+                        text = stringResource(R.string.settings_no_search_site),
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+                        modifier = Modifier.padding(vertical = 12.dp),
                     )
                 } else {
-                    // 两列铺满卡片，避免「站点名」和「站点标识」之间出现大片空白
-                    val rows = (sites.size + 1) / 2
-                    val listHeight = (rows * 46 - 6).coerceIn(86, 316).dp
                     LazyColumn(
-                        Modifier.fillMaxWidth().height(listHeight),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        itemsIndexed(sites.chunked(2)) { rowIndex, pair ->
-                            Row(
-                                Modifier.fillMaxWidth().height(40.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                pair.forEachIndexed { columnIndex, site ->
-                                    SiteToggleRow(
-                                        site = site,
-                                        checked = states[site.key] == true,
-                                        modifier = Modifier.weight(1f).then(
-                                            if (rowIndex == 0 && columnIndex == 0) {
-                                                Modifier.focusRequester(firstRowFocus)
-                                            } else {
-                                                Modifier
-                                            },
-                                        ),
-                                        onToggle = {
-                                            val next = !(states[site.key] == true)
-                                            states[site.key] = next
-                                            onToggle(site.key, next)
-                                        },
-                                    )
-                                }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
+                        items(sites, key = { it.key }) { site ->
+                            SiteToggleRow(
+                                site = site,
+                                checked = states[site.key] == true,
+                                onToggle = {
+                                    val next = !(states[site.key] == true)
+                                    states[site.key] = next
+                                    onToggle(site.key, next)
+                                },
+                            )
                         }
                     }
                 }
@@ -3460,21 +4062,11 @@ private fun SiteToggleRow(
     modifier: Modifier = Modifier,
     onToggle: () -> Unit,
 ) {
-    var focused by remember { mutableStateOf(false) }
     Row(
         modifier
             .fillMaxWidth()
+            .height(48.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-            )
-            .border(
-                2.dp,
-                if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
-                RoundedCornerShape(10.dp),
-            )
-            .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onToggle)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -3504,24 +4096,23 @@ private fun SiteToggleRow(
                 )
             }
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             site.name.ifBlank { site.key },
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 150.dp),
+            modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             site.key,
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 110.dp),
+            modifier = Modifier.widthIn(max = 120.dp),
         )
-        Spacer(Modifier.weight(1f))
     }
 }
 

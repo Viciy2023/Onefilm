@@ -9,6 +9,12 @@ data class LegacyTrack(
     val name: String,
     val format: String,
     val selected: Boolean,
+    /** 语言码（ISO 639-2，如 zho/yue/eng/und），用于面板显示人类可读名称。 */
+    val language: String = "",
+    /** 编码标识（如 mp4a.40.2 / ac-3），用于面板附加说明。 */
+    val codec: String = "",
+    /** 声道数；0 表示未知。 */
+    val channels: Int = 0,
 )
 
 /** 媒体章节（MKV/MP4 内嵌）。timeMs 为 -1 表示没有时间点。 */

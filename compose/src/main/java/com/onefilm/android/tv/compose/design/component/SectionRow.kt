@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.onefilm.android.tv.compose.design.PosterStyleController
 
 data class PosterItem(
@@ -31,12 +32,12 @@ fun SectionRow(
     Column {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 56.sp, lineHeight = 72.sp),
+            modifier = Modifier.padding(horizontal = 32.dp),
         )
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            contentPadding = PaddingValues(horizontal = 32.dp),
         ) {
             itemsIndexed(
                 items = items,
@@ -47,7 +48,7 @@ fun SectionRow(
                     posterUrl = item.posterUrl,
                     subtitle = item.subtitle,
                     landscapeUrl = item.landscapeUrl,
-                    width = if (PosterStyleController.horizontal) 240.dp else null,
+                    width = if (PosterStyleController.horizontal) 480.dp else null,
                     onClick = { onItemClick(item) },
                 )
             }

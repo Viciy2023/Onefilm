@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -65,6 +66,10 @@ fun PosterCard(
     sourceLabel: String? = null,
     focusEnabled: Boolean = true,
     style: PosterStyle? = null,
+    titleSize: TextUnit = 26.sp,
+    subtitleSize: TextUnit = 22.sp,
+    sourceSize: TextUnit = 20.sp,
+    focusScale: Float = 1.1f,
 ) {
     val horizontal = (style ?: if (PosterStyleController.horizontal) {
         PosterStyle.Horizontal
@@ -82,6 +87,10 @@ fun PosterCard(
             focusEnabled = focusEnabled,
             onClick = onClick,
             modifier = modifier,
+            titleSize = titleSize,
+            subtitleSize = subtitleSize,
+            sourceSize = sourceSize,
+            focusScale = focusScale,
         )
         else -> VerticalOverlayPoster(
             title = title,
@@ -92,6 +101,10 @@ fun PosterCard(
             focusEnabled = focusEnabled,
             onClick = onClick,
             modifier = modifier,
+            titleSize = titleSize,
+            subtitleSize = subtitleSize,
+            sourceSize = sourceSize,
+            focusScale = focusScale,
         )
     }
 }
@@ -106,11 +119,15 @@ private fun VerticalOverlayPoster(
     focusEnabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier,
+    titleSize: TextUnit,
+    subtitleSize: TextUnit,
+    sourceSize: TextUnit,
+    focusScale: Float,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (focused) 1.1f else 1f,
+        targetValue = if (focused) focusScale else 1f,
         animationSpec = spring(
             dampingRatio = 0.82f,
             stiffness = 320f,
@@ -181,7 +198,7 @@ private fun VerticalOverlayPoster(
                     Text(
                         text = label,
                         color = Color.White,
-                        fontSize = 11.sp,
+                        fontSize = sourceSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -204,7 +221,7 @@ private fun VerticalOverlayPoster(
                     Text(
                         text = title.ifBlank { stringResource(R.string.detail_unnamed) },
                         color = titleColor,
-                        fontSize = 13.sp,
+                        fontSize = titleSize,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
@@ -215,7 +232,7 @@ private fun VerticalOverlayPoster(
                         Text(
                             text = it,
                             color = subtitleColor,
-                            fontSize = 11.sp,
+                            fontSize = subtitleSize,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                             maxLines = 1,
@@ -239,11 +256,15 @@ private fun HorizontalPoster(
     focusEnabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier,
+    titleSize: TextUnit,
+    subtitleSize: TextUnit,
+    sourceSize: TextUnit,
+    focusScale: Float,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (focused) 1.10f else 1f,
+        targetValue = if (focused) focusScale else 1f,
         animationSpec = spring(
             dampingRatio = 0.82f,
             stiffness = 320f,
@@ -299,8 +320,8 @@ private fun HorizontalPoster(
                 Text(
                     text = label,
                     color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
+                        fontSize = sourceSize,
+                        fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -337,7 +358,7 @@ private fun HorizontalPoster(
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
-                    fontSize = 13.sp,
+                    fontSize = titleSize,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -352,7 +373,7 @@ private fun HorizontalPoster(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        fontSize = 11.sp,
+                        fontSize = subtitleSize,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 1,

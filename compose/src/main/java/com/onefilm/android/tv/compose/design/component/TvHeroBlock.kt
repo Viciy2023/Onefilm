@@ -52,8 +52,8 @@ fun TvHeroBlock(
     sideCards: List<MediaCard>,
     onCardClick: (MediaCard) -> Unit,
     modifier: Modifier = Modifier,
-    columnGap: Dp = 12.dp,
-    rowGap: Dp = 12.dp,
+    columnGap: Dp = 24.dp,
+    rowGap: Dp = 24.dp,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // 与下方 4 列网格使用同一套尺寸计算：总宽 = 4×卡宽 + 3×列距。
@@ -103,7 +103,7 @@ private fun TvHeroCard(
         animationSpec = spring(dampingRatio = 0.82f, stiffness = 320f),
         label = "home-hero-focus",
     )
-    val cardShape = RoundedCornerShape(12.dp)
+    val cardShape = RoundedCornerShape(24.dp)
     Box(
         modifier
             .zIndex(if (focused) 1f else 0f)
@@ -119,9 +119,9 @@ private fun TvHeroCard(
                     clip = true
                     ambientShadowColor = Color.Black
                     spotShadowColor = Color.Black
-                    shadowElevation = if (focused) 20.dp.toPx() else 0f
+                    shadowElevation = if (focused) 40.dp.toPx() else 0f
                 }
-                .border(if (focused) 3.dp else 0.dp, Color.White, cardShape)
+                .border(if (focused) 6.dp else 0.dp, Color.White, cardShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant, cardShape),
         ) {
             RemoteImage(
@@ -145,13 +145,13 @@ private fun TvHeroCard(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                    .padding(start = 28.dp, end = 28.dp, bottom = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     text = card.title.ifBlank { stringResource(R.string.detail_unnamed) },
                     color = Color.White,
-                    fontSize = 26.sp,
+                    fontSize = 52.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -163,11 +163,11 @@ private fun TvHeroCard(
                     Text(
                         text = subtitle,
                         color = Color.White.copy(alpha = 0.8f),
-                        fontSize = 15.sp,
+                        fontSize = 30.sp,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
                 }
             }

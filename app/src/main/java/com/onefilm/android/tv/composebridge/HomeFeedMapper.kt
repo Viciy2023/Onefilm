@@ -37,6 +37,9 @@ object HomeFeedMapper {
             subtitle = item.vodRemarks.orEmpty().ifBlank { null },
             posterUrl = item.vodPic.orEmpty().ifBlank { null },
             progress = progress,
+            lastPlayedAt = item.createTime,
+            positionMs = item.position,
+            durationMs = item.duration,
         )
     }
 

@@ -57,6 +57,8 @@ data class SettingsSnapshot(
     val updateCheck: Boolean = true,
     val searchThreads: Int = 16,
     val adblock: Boolean = true,
+    /** 直播频道收藏总开关：关闭后底栏不显示收藏、频道面板不显示收藏组（数据保留）。 */
+    val liveFavoriteEnabled: Boolean = true,
     val danmakuStyle: Int = 1,
     val danmakuColorMode: Int = 0,
     val danmakuBold: Boolean = true,
@@ -86,6 +88,10 @@ data class ConfigLine(
     val type: Int = 0,
     /** 0=未探测 1=单仓 2=多仓，仅用于「配置」列表的标签。 */
     val kind: Int = 0,
+    /** 大模型端点的模型名（Config.home），仅 type=5 有值。 */
+    val model: String = "",
+    /** 该线路是否已保存密钥（仅 type=4/5），用于列表上的「已存密钥」标记。 */
+    val hasKey: Boolean = false,
 )
 
 /** 已保存的 EPG 接口；current 表示当前生效（与直播接口的已保存线路同一套状态语义）。 */
@@ -139,12 +145,21 @@ interface SettingsDataSource {
     fun setVideoPrefer(enabled: Boolean)
     fun cycleDolbyVisionPolicy()
 
+    /** Dolby Vision 输出策略：0=自动 1=强制支持 2=强制不支持。 */
+    fun setDolbyVisionPolicy(index: Int) {}
+
+    /** 播放超时（秒）。 */
+    fun setPlayTimeout(seconds: Int) {}
+
     fun setSubtitleStyle(style: Int)
     fun setSubtitleScale(scale: Float)
     fun setSubtitlePosition(position: Float)
     fun setSubtitleEdgeWidth(width: Float)
     fun setDanmakuBlockWords(words: String)
     fun cycleSubtitleColor()
+
+    /** 字幕颜色：按固定顺序（白/黄/青/绿/橙）直接选。 */
+    fun setSubtitleColor(index: Int) {}
 
     fun setDanmakuShow(show: Boolean)
     fun setDanmakuLoad(enabled: Boolean)
@@ -182,6 +197,11 @@ interface SettingsDataSource {
     /** 播放时的 m3u8 广告过滤开关。 */
     fun setAdblock(enabled: Boolean) {}
 
+    /** 直播频道收藏总开关（同步读取，供菜单构建使用）。 */
+    fun liveFavoriteEnabled(): Boolean = true
+
+    fun setLiveFavorite(enabled: Boolean) {}
+
     fun loadConfig(
         type: Int,
         url: String,
@@ -214,6 +234,10 @@ interface SettingsDataSource {
     fun selectDepotLine(url: String, name: String, onResult: (Boolean, String) -> Unit) {
         loadConfig(0, url, name, onResult)
     }
+    /** UI 专用：直接设置 DoH（传 Doh 的 JSON 字符串；空串=跟随配置）。 */
+    fun setDoh(value: String) {}
+    /** DoH 预设列表（显示名 -> 存储值），供弹窗选项使用。 */
+    fun dohOptions(): List<Pair<String, String>> = emptyList()
     fun cycleDoh()
     fun cyclePlayTimeout()
     fun setIncognito(enabled: Boolean)
@@ -227,6 +251,9 @@ interface SettingsDataSource {
     fun setPosterStyle(style: Int)
     fun setCacheDays(days: Int)
     fun clearCache()
+    /** UI 专用：直接设置壁纸值（1–5，对应 Setting.getWall）。 */
+    fun setWallpaper(value: Int) {}
+
     fun cycleWallpaper()
 
     /** 搜索线程数（12/16/24/36/48）。 */

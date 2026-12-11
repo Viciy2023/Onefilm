@@ -2,12 +2,9 @@ package com.onefilm.android.tv.compose.feature.config
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,16 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,34 +27,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.onefilm.android.tv.compose.bridge.ConfigLine
-import com.onefilm.android.tv.compose.bridge.SettingsDataSource
-import com.onefilm.android.tv.compose.bridge.ServerEventBridge
-import com.onefilm.android.tv.compose.design.component.TvTagButton
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import com.onefilm.android.tv.compose.R
+import com.onefilm.android.tv.compose.bridge.ConfigLine
+import com.onefilm.android.tv.compose.bridge.ServerEventBridge
+import com.onefilm.android.tv.compose.bridge.SettingsDataSource
+import com.onefilm.android.tv.compose.design.ThemeController
+import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
+import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
+import com.onefilm.android.tv.compose.design.tvos.TvosField
+import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.design.tvos.TvosTheme
+import kotlinx.coroutines.delay
 
+/** 配置页：只重画 UI，dataSource 的读写与回调保持原样。 */
 @Composable
 fun ConfigScreen(
     dataSource: SettingsDataSource,
@@ -77,6 +74,7 @@ fun ConfigScreen(
     var loadingLineKey by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var lines by remember { mutableStateOf(dataSource.allConfigLines()) }
+    var pendingDeleteLine by remember { mutableStateOf<com.onefilm.android.tv.compose.bridge.ConfigLine?>(null) }
     val firstLineFocus = remember { FocusRequester() }
     val resContext = LocalContext.current
     val pushUrl = remember { dataSource.configPushUrl() }
@@ -97,7 +95,6 @@ fun ConfigScreen(
         }
     }
 
-    // 未加载过的接口：后台探测一次单仓/多仓，用于列表标签
     LaunchedEffect(Unit) {
         dataSource.detectConfigKinds()
         refreshLines()
@@ -110,69 +107,130 @@ fun ConfigScreen(
         }
     }
 
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
+    }
+
     Dialog(
         onDismissRequest = { if (!loading && loadingLineKey == null) onBack() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            modifier = Modifier.width(560.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-        ) {
-            Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+        TvosTheme(darkTheme = dark) {
+            val p = LocalTvosPalette.current
+            Column(
+                Modifier
+                    .width(1320.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
+                    .padding(horizontal = 32.dp, vertical = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "配置",
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp,
+                        color = p.label,
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        text = stringResource(R.string.config_scan_push_hint),
+                        fontSize = 25.sp,
+                        color = p.label2,
+                    )
+                    Spacer(Modifier.weight(1f))
+                }
+
                 Text(
-                    text = stringResource(R.string.config_tip, pushUrl.ifBlank { stringResource(R.string.config_push_off) }),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
+                    text = stringResource(
+                        R.string.config_tip,
+                        pushUrl.ifBlank { stringResource(R.string.config_push_off) },
+                    ),
+                    fontSize = 25.sp,
+                    lineHeight = 30.sp,
+                    color = p.label2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(4.dp))
-                // 二维码和线路框同高；188dp 在 6 条紧凑线路时仍留有余量。
-                val qrSize = 188.dp
+
                 Row(
-                    Modifier.fillMaxWidth().height(qrSize),
-                    verticalAlignment = Alignment.Top,
+                    Modifier.fillMaxWidth().height(400.dp),
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
                 ) {
-                    Box(
-                        Modifier.width(qrSize).fillMaxHeight(),
-                        contentAlignment = Alignment.Center,
+                    // 二维码白卡
+                    Column(
+                        Modifier
+                            .width(400.dp)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color.White)
+                            .padding(horizontal = 24.dp, vertical = 26.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
-                        qrBitmap?.let {
+                        Text(
+                            text = stringResource(R.string.config_scan_title),
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF1C1C1E),
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        if (qrBitmap != null) {
                             Image(
-                                bitmap = it.asImageBitmap(),
+                                bitmap = qrBitmap.asImageBitmap(),
                                 contentDescription = stringResource(R.string.config_qr_desc),
                                 contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.size(320.dp),
                             )
-                        } ?: Text(stringResource(R.string.config_qr_failed), fontSize = 14.sp)
+                        } else {
+                            Text(
+                                text = stringResource(R.string.config_qr_failed),
+                                fontSize = 25.sp,
+                                color = Color(0xFF3A3A3C),
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = pushUrl,
+                            fontSize = 20.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = Color(0xFF3A3A3C),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Spacer(Modifier.width(10.dp))
-                    Box(
+
+                    // 接口线路：每行一张 p.sel 卡片（与首页数据源弹窗一致），不再用分隔线。
+                    Column(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                                RoundedCornerShape(12.dp),
-                            )
-                            .padding(4.dp),
+                            .clip(RoundedCornerShape(18.dp)),
                     ) {
+                        Text(
+                            text = stringResource(R.string.config_lines_title),
+                            fontSize = 25.sp,
+                            color = p.label2,
+                            modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 10.dp),
+                        )
                         if (lines.isEmpty()) {
                             Text(
-                                stringResource(R.string.config_no_lines),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 14.sp,
+                                text = stringResource(R.string.config_no_lines),
+                                fontSize = 28.sp,
+                                color = p.label2,
+                                modifier = Modifier.padding(20.dp),
                             )
                         } else {
-                            Column(
-                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            LazyColumn(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                lines.forEachIndexed { index, line ->
+                                itemsIndexed(lines, key = { _, line -> line.key() }) { index, line ->
                                     ConfigLineRow(
                                         line = line,
                                         loading = loadingLineKey == line.key(),
@@ -198,39 +256,55 @@ fun ConfigScreen(
                                         },
                                         onDelete = {
                                             if (loadingLineKey == null && !loading) {
-                                                dataSource.deleteConfigLine(line.type, line.url)
-                                                refreshLines()
-                                                onConfigChanged()
+                                                pendingDeleteLine = line
                                             }
                                         },
                                     )
                                 }
                             }
                         }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = stringResource(R.string.config_scan_push_note),
+                            fontSize = 25.sp,
+                            lineHeight = 30.sp,
+                            color = p.label2,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                        )
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CompactInput(
+                    TvosField(
+                        label = "线路名称",
                         value = name,
-                        hint = stringResource(R.string.config_line_name),
                         onValueChange = { name = it },
-                        modifier = Modifier.weight(0.34f),
+                        placeholder = stringResource(R.string.config_line_name_hint),
+                        modifier = Modifier.weight(1f),
+                        stacked = true,
                     )
-                    CompactInput(
+                    TvosField(
+                        label = "接口 URL",
                         value = url,
-                        hint = stringResource(R.string.config_interface_url),
                         onValueChange = { url = it },
-                        modifier = Modifier.weight(0.44f),
+                        placeholder = stringResource(R.string.config_url_hint),
+                        modifier = Modifier.weight(1f),
+                        stacked = true,
                     )
-                    TvTagButton(
-                        text = if (loading) stringResource(R.string.settings_loading) else stringResource(R.string.config_save_and_load),
+                    TvosActionButton(
+                        text = if (loading) {
+                            stringResource(R.string.settings_loading)
+                        } else {
+                            stringResource(R.string.config_save_and_load)
+                        },
                         enabled = !loading && loadingLineKey == null,
-                        modifier = Modifier.width(126.dp).height(38.dp),
+                        style = TvosButtonStyle.Primary,
+                        height = 80.dp,
+                        minWidth = 232.dp,
                         onClick = {
                             if (url.isBlank()) {
                                 error = resContext.getString(R.string.config_url_required)
@@ -245,45 +319,34 @@ fun ConfigScreen(
                         },
                     )
                 }
+
                 error?.let {
                     Text(
                         text = it,
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(top = 4.dp),
+                        fontSize = 25.sp,
+                        color = p.red,
                     )
                 }
             }
         }
     }
-}
 
-@Composable
-private fun CompactInput(
-    value: String,
-    hint: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
-        textStyle = TextStyle(fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface),
-        modifier = modifier
-            .height(38.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 9.dp),
-        decorationBox = { inner ->
-            Box(contentAlignment = Alignment.CenterStart) {
-                if (value.isBlank()) {
-                    Text(hint, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                inner()
-            }
-        },
-    )
+    // 删除线路前统一走共享确认弹窗。
+    pendingDeleteLine?.let { line ->
+        com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
+            title = "删除线路",
+            message = "确定删除「${line.name.ifBlank { line.url }}」吗？",
+            confirmLabel = stringResource(R.string.common_delete),
+            confirmStyle = TvosButtonStyle.Danger,
+            onConfirm = {
+                dataSource.deleteConfigLine(line.type, line.url)
+                refreshLines()
+                onConfigChanged()
+                pendingDeleteLine = null
+            },
+            onDismiss = { pendingDeleteLine = null },
+        )
+    }
 }
 
 @Composable
@@ -295,121 +358,91 @@ private fun ConfigLineRow(
     onPick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    var bodyFocused by remember { mutableStateOf(false) }
-    var deleteFocused by remember { mutableStateOf(false) }
-    val focused = bodyFocused || deleteFocused
+    val p = LocalTvosPalette.current
     val canAct = enabled && !loading
-    val bringIntoView = remember { BringIntoViewRequester() }
-    val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(8.dp)
-    val itemShape = RoundedCornerShape(6.dp)
     Row(
-        Modifier
-            .fillMaxWidth()
-            .height(26.dp)
-            .clip(shape)
-            .background(
-                when {
-                    line.current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                    focused -> MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                },
-            )
-            .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = when {
-                    focused -> MaterialTheme.colorScheme.primary
-                    line.current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                },
-                shape = shape,
-            )
-            .padding(horizontal = 3.dp),
+        Modifier.fillMaxWidth().height(60.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 「主体」和「删除」必须是同级焦点。删除放在可点击的整行内部时，D-pad 无法进入子节点。
-        Row(
-            Modifier
+        TvosFocusable(
+            modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-                .bringIntoViewRequester(bringIntoView)
-                .onFocusChanged {
-                    bodyFocused = it.isFocused
-                    if (it.isFocused) scope.launch { bringIntoView.bringIntoView() }
-                }
-                .clip(itemShape)
-                .background(
-                    if (bodyFocused) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-                    else Color.Transparent,
-                )
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = canAct,
-                    onClick = onPick,
-                )
-                .padding(horizontal = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
+            shape = RoundedCornerShape(10.dp),
+            focusScale = 1.0f,
+            baseColor = p.sel,
+            selectedColor = p.sel,
+            enabled = canAct,
+            contentAlignment = Alignment.CenterStart,
+            onClick = onPick,
         ) {
-            Text(
-                text = if (loading) stringResource(R.string.settings_loading) else line.name.ifBlank { line.url },
-                fontSize = 13.sp,
-                fontWeight = if (line.current) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (line.type == 1) {
-                Text(stringResource(R.string.config_live_tag), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(6.dp))
+            val fg = androidx.compose.material3.LocalContentColor.current
+            val kindLabel = when (line.kind) {
+                2 -> stringResource(R.string.config_multi_repo)
+                1 -> stringResource(R.string.config_single_repo)
+                else -> "线路"
             }
-            when (line.kind) {
-                2 -> {
-                    Text(stringResource(R.string.config_multi_repo), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(6.dp))
-                }
-                1 -> {
-                    Text(stringResource(R.string.config_single_repo), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(6.dp))
+            val typeLabel = if (line.type == 1) {
+                stringResource(R.string.config_live_tag)
+            } else {
+                "点播"
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (loading) stringResource(R.string.settings_loading) else line.name.ifBlank { line.url },
+                    fontSize = 30.sp,
+                    fontWeight = if (line.current) FontWeight.SemiBold else FontWeight.Medium,
+                    color = fg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "$kindLabel-$typeLabel",
+                    fontSize = 25.sp,
+                    color = fg.copy(alpha = 0.62f),
+                    maxLines = 1,
+                )
+                if (line.current) {
+                    Spacer(Modifier.width(8.dp))
+                    Text("✓", fontSize = 28.sp, color = fg.copy(alpha = 0.62f))
                 }
             }
         }
-        Spacer(Modifier.width(2.dp))
-        // 独立焦点：D-pad 右移到「删除」，OK 键触发删除
-        Box(
-            Modifier
-                .onFocusChanged { deleteFocused = it.isFocused }
-                .clip(itemShape)
-                .background(
-                    if (deleteFocused) MaterialTheme.colorScheme.error else Color.Transparent,
-                )
-                .then(
-                    if (deleteFocused) Modifier.border(2.dp, MaterialTheme.colorScheme.onError, itemShape)
-                    else Modifier,
-                )
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = canAct,
-                    onClick = onDelete,
-                )
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+        TvosFocusable(
+            modifier = Modifier.height(40.dp),
+            shape = RoundedCornerShape(10.dp),
+            baseColor = Color.Transparent,
+            baseForeground = p.red,
+            focusBackground = p.red,
+            focusForeground = Color.White,
+            focusScale = 1f,
+            enabled = canAct,
             contentAlignment = Alignment.Center,
+            onClick = onDelete,
         ) {
             Text(
                 text = stringResource(R.string.common_delete),
-                fontSize = 12.sp,
-                color = when {
-                    deleteFocused -> MaterialTheme.colorScheme.onError
-                    canAct -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                },
+                fontSize = 28.sp,
+                color = androidx.compose.material3.LocalContentColor.current,
+                modifier = Modifier.padding(horizontal = 14.dp),
             )
         }
     }
+}
+
+@Composable
+private fun ConfigSeparator() {
+    val p = LocalTvosPalette.current
+    Box(
+        Modifier
+            .padding(start = 20.dp)
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(p.sep),
+    )
 }
 
 private fun ConfigLine.key(): String = "$type|$url|$name"

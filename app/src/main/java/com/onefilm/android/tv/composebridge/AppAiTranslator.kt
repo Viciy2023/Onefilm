@@ -69,7 +69,10 @@ object AppAiTranslator {
 
     private const val TARGET = "zh-CHS"
     private const val MAX_PENDING = 3
-    private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    // Bing 翻译的 abuse 检测要求完整浏览器 UA：只写 "…AppleWebKit/537.36" 会被判成机器人，
+    // /ttranslatev3 直接返回 401 {"ShowCaptcha":false}（2026-12 实测）。
+    private const val USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
     private const val OPENAI_SYSTEM_PROMPT =
         "你是实时字幕翻译器。把输入的字幕翻译成自然、简洁的简体中文。只输出译文，不解释，不添加引号。"
 
@@ -139,7 +142,7 @@ object AppAiTranslator {
     fun enabled(): Boolean = Prefers.getBoolean(KEY_ENABLED, false)
     fun setEnabled(value: Boolean) = Prefers.put(KEY_ENABLED, value)
 
-    fun provider(): Int = Prefers.getInt(KEY_PROVIDER, PROVIDER_DEFAULT).coerceIn(0, 4)
+    fun provider(): Int = Prefers.getInt(KEY_PROVIDER, PROVIDER_DEFAULT).coerceIn(0, PROVIDER_BING)
     fun setProvider(value: Int) = Prefers.put(KEY_PROVIDER, value.coerceIn(0, 4))
 
     fun mode(): Int = Prefers.getInt(KEY_MODE, MODE_BILINGUAL).coerceIn(0, 1)
@@ -537,25 +540,110 @@ object AppAiTranslator {
     // ---------------------------------------------------------------------
 
     // ---------------------------------------------------------------------
-    // 通道 4：腾讯翻译君（免部署，网页端接口，移植自发布版 h32/na3）
+    // 通道 4：腾讯混元 Hy 翻译（匿名登录 + 网页接口，协议移植自 magpie-hy-translate）
+    //
+    //   POST /api/login/anon            {"deviceId":"<UUID>"} -> {userId, token, maxAge}
+    //   POST /api/v1/translate          headers x-source/x-id/x-token
+    //                                   body {source_text, source_language, target_language, scene, stream:false}
+    //                                   -> {translated_text, detected_language}
+    //
+    // 服务端匿名登录即可用（无账号/无 key），token 失效时重新登录一次。
     // ---------------------------------------------------------------------
 
+    private const val HY_BASE = "https://translate.hunyuan.tencent.com"
+    private const val HY_LOGIN_PATH = "/api/login/anon"
+    private const val HY_TRANSLATE_PATH = "/api/v1/translate"
+    private const val HY_SOURCE = "pc_plugin"
+    private const val HY_DEVICE_KEY = "ai_subtitle_tencent_device_id"
+
+    private data class HyAuth(val userId: String, val token: String)
+
+    @Volatile
+    private var hyAuth: HyAuth? = null
+
+    /** 登录/重登失败后的冷却，避免字幕每条都去打一次登录接口。 */
+    @Volatile
+    private var hyCooldownUntil: Long = 0L
+
+    /** 设备 ID：UUID（接口对非 UUID 返回「请求非法」），首次生成后持久化。 */
+    private fun hyDeviceId(): String {
+        val cached = Prefers.getString(HY_DEVICE_KEY, "").trim()
+        if (cached.isNotEmpty()) return cached
+        val id = UUID.randomUUID().toString()
+        Prefers.put(HY_DEVICE_KEY, id)
+        return id
+    }
+
     private fun translateTencent(source: String, done: (String?) -> Unit) {
+        if (System.currentTimeMillis() < hyCooldownUntil) {
+            done(null)
+            return
+        }
+        val auth = hyAuth
+        if (auth != null) {
+            hyTranslate(auth, source, done, retry = true)
+        } else {
+            hyLogin { ok ->
+                val fresh = hyAuth
+                if (ok && fresh != null) hyTranslate(fresh, source, done, retry = false) else done(null)
+            }
+        }
+    }
+
+    private fun hyLogin(callback: (Boolean) -> Unit) {
+        val payload = runCatching {
+            JSONObject().put("deviceId", hyDeviceId()).toString()
+        }.getOrElse {
+            callback(false)
+            return
+        }
+        val call = client.newCall(
+            Request.Builder()
+                .url(HY_BASE + HY_LOGIN_PATH)
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json")
+                .header("x-source", HY_SOURCE)
+                .header("User-Agent", USER_AGENT)
+                .post(payload.toRequestBody(JSON))
+                .build()
+        )
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: java.io.IOException) {
+                if (call.isCanceled()) return
+                Log.w(TAG, "hy login failed: ${e.javaClass.simpleName}")
+                hyCooldownUntil = System.currentTimeMillis() + 10_000L
+                callback(false)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val ok = runCatching {
+                        if (!response.isSuccessful) error("HTTP ${response.code}")
+                        val root = JSONObject(response.body?.string() ?: error("empty"))
+                        val userId = root.optString("userId").ifBlank { root.optString("user_id") }
+                        val token = root.optString("token")
+                        if (userId.isBlank() || token.isBlank()) error("bad login payload")
+                        hyAuth = HyAuth(userId, token)
+                        true
+                    }.getOrElse { e ->
+                        Log.w(TAG, "hy login parse failed: ${e.message}")
+                        false
+                    }
+                    if (!ok) hyCooldownUntil = System.currentTimeMillis() + 10_000L
+                    callback(ok)
+                }
+            }
+        })
+    }
+
+    private fun hyTranslate(auth: HyAuth, source: String, done: (String?) -> Unit, retry: Boolean) {
         val payload = runCatching {
             JSONObject()
-                .put(
-                    "header",
-                    JSONObject()
-                        .put("fn", "auto_translation")
-                        .put("session", "")
-                        .put("client_key", "browser-android-java-${UUID.randomUUID()}-${System.currentTimeMillis()}")
-                        .put("user", ""),
-                )
-                .put("type", "plain")
-                .put("model_category", "normal")
-                .put("text_domain", "")
-                .put("source", JSONObject().put("lang", tencentSourceLang()).put("text_list", JSONArray().put(source)))
-                .put("target", JSONObject().put("lang", "zh"))
+                .put("source_text", source)
+                .put("source_language", hySourceLang())
+                .put("target_language", "zh")
+                .put("scene", "web_auto")
+                .put("stream", false)
                 .toString()
         }.getOrElse {
             done(null)
@@ -563,14 +651,13 @@ object AppAiTranslator {
         }
         val call = client.newCall(
             Request.Builder()
-                .url("https://transmart.qq.com/api/imt")
-                .header("User-Agent", USER_AGENT)
-                .header("Accept", "application/json, text/plain, */*")
-                .header("Accept-Language", "zh-CN,zh;q=0.9")
+                .url(HY_BASE + HY_TRANSLATE_PATH)
+                .header("Accept", "application/json")
                 .header("Content-Type", "application/json")
-                .header("Origin", "https://transmart.qq.com")
-                .header("X-Requested-With", "XMLHttpRequest")
-                .header("Referer", "https://transmart.qq.com/zh-CN/index")
+                .header("x-source", HY_SOURCE)
+                .header("x-id", auth.userId)
+                .header("x-token", auth.token)
+                .header("User-Agent", USER_AGENT)
                 .post(payload.toRequestBody(JSON))
                 .build()
         )
@@ -578,7 +665,7 @@ object AppAiTranslator {
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: java.io.IOException) {
                 if (call.isCanceled()) return
-                Log.w(TAG, "tencent failed: ${e.javaClass.simpleName}")
+                Log.w(TAG, "hy translate failed: ${e.javaClass.simpleName}")
                 done(null)
             }
 
@@ -587,32 +674,33 @@ object AppAiTranslator {
                     val result = runCatching {
                         if (!response.isSuccessful) error("HTTP ${response.code}")
                         val root = JSONObject(response.body?.string() ?: error("empty"))
-                        val code = root.optJSONObject("header")?.optString("ret_code", "").orEmpty()
-                        if (code != "succ") error("ret_code=$code")
-                        val arr = root.optJSONArray("auto_translation") ?: error("no auto_translation")
-                        val sb = StringBuilder()
-                        for (i in 0 until arr.length()) {
-                            val item = arr.optString(i, "").trim()
-                            if (item.isNotEmpty()) {
-                                if (sb.isNotEmpty()) sb.append('\n')
-                                sb.append(item)
-                            }
-                        }
-                        sb.toString().ifBlank { null }
+                        val text = root.optString("translated_text").trim()
+                        if (text.isBlank()) error("empty translated_text")
+                        text
                     }.getOrElse { e ->
-                        Log.w(TAG, "tencent parse failed: ${e.message}")
+                        Log.w(TAG, "hy translate parse failed: ${e.message}")
                         null
                     }
-                    done(result)
+                    if (result == null && retry) {
+                        // token 失效：清掉缓存重新匿名登录一次。
+                        hyAuth = null
+                        hyLogin { ok ->
+                            val fresh = hyAuth
+                            if (ok && fresh != null) hyTranslate(fresh, source, done, retry = false) else done(null)
+                        }
+                    } else {
+                        if (result == null) hyCooldownUntil = System.currentTimeMillis() + 10_000L
+                        done(result)
+                    }
                 }
             }
         })
     }
 
-    /** 腾讯的语种代码：粤语是 ct。 */
-    private fun tencentSourceLang(): String = when (val code = sourceLanguage()) {
-        "yue" -> "ct"
+    /** 腾讯 Hy 的源语言码：与 App 的 ASR 语种一致（zh/yue/en/ja/... 都在支持列表内）。 */
+    private fun hySourceLang(): String = when (val code = sourceLanguage()) {
         "zh" -> "zh"
+        "yue" -> "yue"
         else -> code
     }
 
@@ -634,7 +722,15 @@ object AppAiTranslator {
     @Volatile
     private var bingSession: BingSession? = null
 
+    /** 连续失败后的冷却截止时间：Bing 被反爬拒绝时不要每条字幕都重新引导一次。 */
+    @Volatile
+    private var bingCooldownUntil: Long = 0L
+
     private fun translateBing(source: String, done: (String?) -> Unit) {
+        if (System.currentTimeMillis() < bingCooldownUntil) {
+            done(null)
+            return
+        }
         val session = bingSession
         if (session != null && System.currentTimeMillis() - session.createdAt < 8 * 60_000L) {
             bingTranslate(session, source, done, retry = true)
@@ -658,6 +754,7 @@ object AppAiTranslator {
             override fun onFailure(call: Call, e: java.io.IOException) {
                 if (call.isCanceled()) return
                 Log.w(TAG, "bing bootstrap failed: ${e.javaClass.simpleName}")
+                bingCooldownUntil = System.currentTimeMillis() + 30_000L
                 done(null)
             }
 
@@ -667,10 +764,12 @@ object AppAiTranslator {
                     val parsed = runCatching { parseBingSession(html) }.getOrNull()
                     if (parsed == null) {
                         Log.w(TAG, "bing bootstrap parse failed")
+                        bingCooldownUntil = System.currentTimeMillis() + 30_000L
                         done(null)
                     } else {
                         bingSession = parsed
-                        bingTranslate(parsed, source, done, retry = true)
+                        // 引导后只重试一次：再失败就进冷却，避免 401 时 0.3 秒一轮的请求风暴。
+                        bingTranslate(parsed, source, done, retry = false)
                     }
                 }
             }
@@ -730,6 +829,7 @@ object AppAiTranslator {
                 if (call.isCanceled()) return
                 Log.w(TAG, "bing failed: ${e.javaClass.simpleName}")
                 bingSession = null
+                bingCooldownUntil = System.currentTimeMillis() + 30_000L
                 done(null)
             }
 
@@ -753,6 +853,11 @@ object AppAiTranslator {
                         bingSession = null
                         bingBootstrap(source, done)
                     } else {
+                        if (text.isNullOrBlank()) {
+                            // 引导后的第二次失败：从 401/解析失败恢复不了，冷却一段时间。
+                            bingSession = null
+                            bingCooldownUntil = System.currentTimeMillis() + 30_000L
+                        }
                         done(text?.ifBlank { null })
                     }
                 }

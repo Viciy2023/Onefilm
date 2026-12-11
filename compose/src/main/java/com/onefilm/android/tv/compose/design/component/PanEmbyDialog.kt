@@ -118,9 +118,9 @@ fun PanEmbyDialog(
         },
     ) {
         if (loading) {
-            Text("正在读取服务器列表…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("正在读取服务器列表…", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (servers.isEmpty()) {
-            Text("暂无服务器，请在下面新增。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("暂无服务器，请在下面新增。", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             servers.forEachIndexed { index, server ->
                 PanRow(
@@ -143,7 +143,7 @@ fun PanEmbyDialog(
         message?.let { text ->
             Text(
                 text = text,
-                fontSize = 12.sp,
+                fontSize = 20.sp,
                 color = if (messageOk) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.error,
             )

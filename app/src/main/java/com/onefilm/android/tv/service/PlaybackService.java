@@ -228,9 +228,14 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     public void shutdown() {
-        if (!running) return;
+        // 直播退出时这里必须无条件执行：只要 stopAndClear 抛异常就不再 stopSelf，
+        // 服务会保持前台播放，回到点播页后声音还在响。
         running = false;
-        stopAndClear();
+        try {
+            stopAndClear();
+        } catch (Throwable ignored) {
+        }
+        removeForeground();
         stopSelf();
     }
 

@@ -192,6 +192,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         context.getString(R.string.player_color_yellow) to SubtitleSetting.SUBTITLE_COLOR_YELLOW,
         context.getString(R.string.player_color_cyan) to SubtitleSetting.SUBTITLE_COLOR_CYAN,
         context.getString(R.string.player_color_green) to SubtitleSetting.SUBTITLE_COLOR_GREEN,
+        context.getString(R.string.player_color_orange) to SubtitleSetting.SUBTITLE_COLOR_ORANGE,
     )
 
     override fun load(): SettingsSnapshot {        ensureWallpaperLoadedIfNeeded()
@@ -266,6 +267,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         updateCheck = Setting.getUpdate(),
         searchThreads = SearchSettings.threads(),
         adblock = Setting.isAdblock(),
+        liveFavoriteEnabled = Setting.isLiveFavorite(),
         )
     }
 
@@ -281,6 +283,12 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun setAdblock(enabled: Boolean) {
         Setting.putAdblock(enabled)
+    }
+
+    override fun liveFavoriteEnabled(): Boolean = Setting.isLiveFavorite()
+
+    override fun setLiveFavorite(enabled: Boolean) {
+        Setting.putLiveFavorite(enabled)
     }
 
     override fun setEngine(mpv: Boolean) {
@@ -324,6 +332,19 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         DecodeSetting.putDolbyVisionOutputPolicy(next)
     }
 
+    override fun setDolbyVisionPolicy(index: Int) {
+        val next = when (index.coerceIn(0, 2)) {
+            1 -> DolbyVisionOutputPolicy.ASSUME_SUPPORTED
+            2 -> DolbyVisionOutputPolicy.ASSUME_UNSUPPORTED
+            else -> DolbyVisionOutputPolicy.AUTO
+        }
+        DecodeSetting.putDolbyVisionOutputPolicy(next)
+    }
+
+    override fun setPlayTimeout(seconds: Int) {
+        PlayerSetting.putPlayTimeout(seconds)
+    }
+
     override fun setSubtitleStyle(style: Int) {
         SubtitleSetting.putStyleMode(style)
     }
@@ -349,6 +370,11 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         val index = subtitleColors.indexOfFirst { it.second == current }
         val next = subtitleColors[(index + 1).takeIf { it >= 0 }?.mod(subtitleColors.size) ?: 0]
         SubtitleSetting.putTextColor(next.second)
+    }
+
+    override fun setSubtitleColor(index: Int) {
+        val color = subtitleColors[index.coerceIn(0, subtitleColors.lastIndex)].second
+        SubtitleSetting.putTextColor(color)
     }
 
     override fun setDanmakuShow(show: Boolean) {
@@ -545,6 +571,14 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
                 current = config.url.orEmpty() == currentUrl,
                 type = type,
                 kind = if (type == 0) DepotStore.kind(config.url.orEmpty()) else 0,
+                model = if (type == 5) config.home.orEmpty() else "",
+                hasKey = if (type in 4..5) {
+                    runCatching {
+                        AiSecretStore.getScoped(AppAiTranslator.secretScope(config.url.orEmpty())).isNotEmpty()
+                    }.getOrDefault(false)
+                } else {
+                    false
+                },
             )
         }
     }
@@ -749,12 +783,28 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         }
     }
 
+    override fun setDoh(value: String) {
+        Setting.putDoh(value)
+        runCatching { OkHttp.dns().setDoh { Doh.objectFrom(Setting.getDoh()) } }
+    }
+
+    override fun dohOptions(): List<Pair<String, String>> = runCatching {
+        VodConfig.get().doh.map { it.getName() to it.toString() }
+    }.getOrDefault(emptyList())
+
     override fun cycleDoh() {
         val items = VodConfig.get().doh
-        if (items.isEmpty()) return
-        val current = items.indexOf(Doh.objectFrom(Setting.getDoh()))
-        val next = items[(current + 1).takeIf { it >= 0 }?.mod(items.size) ?: 0]
-        Setting.putDoh(next.toString())
+        val current = Setting.getDoh()
+        // 第一档固定是「跟随配置」（空值）：之前只在预设之间循环，一旦设成预设就回不到默认，
+        // 网络连不上该 DNS 时会导致所有域名解析失败（播放 0 KB/s）。
+        val currentIndex = if (current.isBlank()) {
+            0
+        } else {
+            (items.indexOf(Doh.objectFrom(current)) + 1).takeIf { it > 0 } ?: 0
+        }
+        val nextIndex = (currentIndex + 1) % (items.size + 1)
+        val next = if (nextIndex == 0) "" else items[nextIndex - 1].toString()
+        Setting.putDoh(next)
         // 立即重新初始化 OkHttp 的 DNS，无需重启 App。
         runCatching { OkHttp.dns().setDoh { Doh.objectFrom(Setting.getDoh()) } }
     }
@@ -899,6 +949,14 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
                 }
             },
         )
+    }
+
+    override fun setWallpaper(value: Int) {
+        val next = value.coerceIn(0, 5)
+        Setting.putWall(next)
+        Setting.putWallType(if (next == 5) Setting.getExternalWallType() else 0)
+        if (next == 5) ensureWallpaperLoaded()
+        com.onefilm.android.tv.event.ConfigEvent.wall()
     }
 
     override fun cycleWallpaper() {

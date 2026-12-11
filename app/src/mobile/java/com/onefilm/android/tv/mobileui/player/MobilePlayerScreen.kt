@@ -8,16 +8,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.design.KeepScreenOn
+import com.onefilm.android.tv.compose.design.tvos.rememberTvosCanvasDensity
 import com.onefilm.android.tv.compose.feature.player.PlaybackSession
 import com.onefilm.android.tv.compose.feature.player.PlayerControls
 
@@ -37,6 +45,13 @@ object MobilePlayerState {
 fun MobilePlayerScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
+    val chromeHost = remember { MobilePlayerChromeHost() }
+    var locked by remember { mutableStateOf(false) }
+
+    // 锁屏时收起控制条：解锁按钮常驻在遮罩里，不会因此锁死。
+    LaunchedEffect(locked) {
+        if (locked) chromeHost.hideControls()
+    }
 
     // 播放/缓冲期间保持屏幕常亮，避免用户不操作时系统按超时息屏
     KeepScreenOn(PlaybackSession.isPlaying || PlaybackSession.isBuffering)
@@ -80,8 +95,35 @@ fun MobilePlayerScreen(onBack: () -> Unit) {
             onNext = {
                 PlaybackSession.playNext(context, ComposeDependencies.playbackResolver)
             },
+            host = chromeHost,
             modifier = Modifier.fillMaxSize(),
         )
+        // 手机专属：右侧锁屏 / 旋转，叠在共享控制层之上（TV 端不显示）。
+        // 用与播放器相同的画布密度，按钮才与直播端同一尺寸（96dp = 96px）。
+        val canvasDensity = rememberTvosCanvasDensity(fitHeight = true)
+        if (canvasDensity != null) {
+            val sideModifier = Modifier.align(Alignment.CenterEnd)
+            CompositionLocalProvider(LocalDensity provides canvasDensity) {
+                MobilePlayerSideActions(
+                    host = chromeHost,
+                    locked = locked,
+                    onToggleLock = { locked = !locked },
+                    onRotate = {
+                        val current = activity?.requestedOrientation
+                        activity?.requestedOrientation =
+                            if (current == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                            } else {
+                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                            }
+                    },
+                    modifier = sideModifier,
+                )
+                if (locked) {
+                    MobilePlayerLockLayer { locked = false }
+                }
+            }
+        }
     }
 }
 

@@ -1,4 +1,4 @@
-package com.onefilm.android.tv.composebridge
+﻿package com.onefilm.android.tv.composebridge
 
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.onefilm.android.tv.bean.Channel
-import com.onefilm.android.tv.bean.Keep
 import com.onefilm.android.tv.compose.bridge.LegacyChapter
 import com.onefilm.android.tv.compose.bridge.LegacyEdition
 import com.onefilm.android.tv.compose.bridge.LegacyPlayer
@@ -15,6 +14,7 @@ import com.onefilm.android.tv.compose.bridge.PlayOption
 import com.onefilm.android.tv.compose.feature.player.PlaybackEpisode
 import com.onefilm.android.tv.compose.feature.player.PlayerUiSession
 import com.onefilm.android.tv.playback.live.LivePlaybackController
+import com.onefilm.android.tv.utils.LiveFavoriteStore
 
 /**
  * 直播会话：把现有 [LivePlaybackController] 与 [LegacyPlayer] 适配成 [PlayerUiSession]。
@@ -32,6 +32,19 @@ class LiveUiSession(
 ) : PlayerUiSession {
 
     private val playerStateImpl = mutableStateOf(legacy.player)
+    /** 缓冲状态用 Compose State 驱动：直接读 playbackState 不会在 BUFFERING→READY 时触发重组。 */
+    private val bufferingStateImpl = mutableStateOf(false)
+    private var stateListenedPlayer: Player? = null
+    private val playbackStateListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            bufferingStateImpl.value = playbackState == Player.STATE_BUFFERING
+        }
+
+        override fun onRenderedFirstFrame() {
+            // 有些直播流在持续出画时仍停留在 BUFFERING，首帧到达即认为可以收起加载层
+            bufferingStateImpl.value = false
+        }
+    }
     /** 直播画面比例：0 原始 / 1 16:9 / 2 4:3 / 3 填充 / 4 裁剪（与旧版播放器一致）。 */
     private val resizeModeState = mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)
 
@@ -43,6 +56,12 @@ class LiveUiSession(
     /** 播放服务连接 / 播放器重建时由宿主调用，驱动 Compose 重组。 */
     fun onPlayerChanged(player: Player?) {
         playerStateImpl.value = player
+        if (stateListenedPlayer !== player) {
+            runCatching { stateListenedPlayer?.removeListener(playbackStateListener) }
+            stateListenedPlayer = player
+            runCatching { player?.addListener(playbackStateListener) }
+        }
+        bufferingStateImpl.value = player?.playbackState == Player.STATE_BUFFERING
     }
 
     override val legacyPlayer: LegacyPlayer get() = legacy
@@ -63,7 +82,7 @@ class LiveUiSession(
         get() = channelProvider()?.let { !it.isOnly } ?: false
 
     override val isPlaying: Boolean get() = player?.isPlaying == true
-    override val isBuffering: Boolean get() = player?.playbackState == Player.STATE_BUFFERING
+    override val isBuffering: Boolean get() = bufferingStateImpl.value
     override val durationMs: Long get() = 0L
     override val speed: Float get() = 1f
     override val error: String? get() = null
@@ -108,19 +127,28 @@ class LiveUiSession(
 
     override fun updateSpeed(value: Float) = Unit
 
-    /** 直播的“收藏”是收藏频道（Keep），不是点播的影片收藏。 */
+    /** 直播的「收藏」是收藏频道（按直播源隔离），不是点播的影片收藏。 */
+    /** 收藏状态版本号：变化时驱动菜单重组（[favorite] 读它建立依赖）。 */
+    private val favoriteRevision = mutableStateOf(0)
+    /** 收藏状态变化回调：宿主用它重建频道面板里的收藏组。 */
+    var onFavoriteChanged: ((String, Boolean) -> Unit)? = null
+
     override fun toggleFavorite() {
         val channel = channelProvider() ?: return
-        val name = channel.name
-        if (Keep.exist(name)) {
-            Keep.delete(name)
-        } else {
-            Keep().apply {
-                key = name
-                type = 1
-                save()
-            }
-        }
+        toggleFavoriteByName(channel.name)
+    }
+
+    /** 按频道名切换收藏（频道列表长按、收藏组内取消都走这里）。 */
+    fun toggleFavoriteByName(name: String) {
+        if (name.isBlank()) return
+        val nowFavorite = LiveFavoriteStore.toggle(name)
+        favoriteRevision.value++
+        onFavoriteChanged?.invoke(name, nowFavorite)
+    }
+
+    /** 外部改动收藏后调用，驱动菜单重新读取状态。 */
+    fun refreshFavorite() {
+        favoriteRevision.value++
     }
 
     override fun selectQuality(index: Int) = Unit
@@ -160,7 +188,10 @@ class LiveUiSession(
     override val openingMs: Long get() = 0L
     override val endingMs: Long get() = 0L
     override val favorite: Boolean
-        get() = channelProvider()?.let { Keep.exist(it.name) } ?: false
+        get() {
+            favoriteRevision.value // 建立 Compose 依赖：收藏变化后菜单立即刷新
+            return channelProvider()?.let { LiveFavoriteStore.isFavorite(it.name) } ?: false
+        }
     override val qualityLabel: String get() = "默认"
     override val flagName: String get() = channelProvider()?.line.orEmpty()
 

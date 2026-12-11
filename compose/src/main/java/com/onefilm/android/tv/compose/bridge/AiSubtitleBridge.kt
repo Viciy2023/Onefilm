@@ -50,7 +50,8 @@ data class AiSubtitleCue(
 /**
  * AI 字幕显示样式（设置面板与播放器弹窗共用同一套参数）。
  *
- * @property offsetDp  垂直偏移（正数向上），范围 -40..80
+ * @property offsetDp  垂直偏移（正数向上），范围 -40..80；
+ *                     取值 [AI_SUBTITLE_POSITION_CENTER] 表示固定在画面垂直居中
  * @property color     0 白 / 1 红 / 2 绿 / 3 黄 / 4 随机
  * @property sizeScale 字号倍率 0.8..1.6
  * @property bold      加粗
@@ -65,6 +66,16 @@ data class AiSubtitleStyle(
     val stroke: Int = 0,
     val font: Int = 0,
 )
+
+/** `AiSubtitleStyle.offsetDp` 的特殊值：字幕固定在画面垂直居中。 */
+const val AI_SUBTITLE_POSITION_CENTER = Int.MIN_VALUE
+
+/** 字幕位置选项的展示文案：+20 / -20 / 居中。 */
+fun aiSubtitlePositionLabel(offsetDp: Int): String = when {
+    offsetDp == AI_SUBTITLE_POSITION_CENTER -> "居中"
+    offsetDp > 0 -> "+$offsetDp"
+    else -> offsetDp.toString()
+}
 /** 一个可选识别语种（设置页「识别语言」用）。 */
 data class AiLanguageOption(val code: String, val label: String)
 

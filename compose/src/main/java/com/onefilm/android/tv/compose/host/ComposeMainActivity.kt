@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -86,16 +87,16 @@ import com.onefilm.android.tv.compose.feature.source.ResolveRoute
 import com.onefilm.android.tv.compose.feature.home.HomeScreen
 import com.onefilm.android.tv.compose.feature.home.HomeUiState
 import com.onefilm.android.tv.compose.feature.home.HomeViewModel
-import com.onefilm.android.tv.compose.feature.home.HomeSitePickerDialog
+import com.onefilm.android.tv.compose.feature.home.TvHomeSitePickerDialog
 import com.onefilm.android.tv.compose.bridge.WebConfigStore
 import com.onefilm.android.tv.compose.navigation.AdaptiveNavigation
 import com.onefilm.android.tv.compose.navigation.TvBrandState
 import com.onefilm.android.tv.compose.navigation.TvHeader
 import com.onefilm.android.tv.compose.navigation.TvHeaderVariant
+import com.onefilm.android.tv.compose.navigation.TvDrawer
+import com.onefilm.android.tv.compose.navigation.TvTopBar
 import com.onefilm.android.tv.compose.navigation.TvSidebar
 import com.onefilm.android.tv.compose.navigation.SidebarEntry
-import com.onefilm.android.tv.compose.navigation.TvCategoryBar
-import com.onefilm.android.tv.compose.navigation.TvBrandRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.History
@@ -126,14 +127,50 @@ private object TvHomeKeyState {
 }
 
 class ComposeMainActivity : ComponentActivity() {
+    /** 从设置页「打开网盘」进来时要展开的空间 id；-1 表示空间列表。 */
+    private var pendingNetdiskDrive: Int = -1
 
     @Volatile
     private var playerRouteActive = false
     private val pendingSearchQuery = mutableStateOf<String?>(null)
+    /** 「打开网盘」请求（Compose 状态）：onNewIntent 收到后要能触发重组并导航。 */
+    private val netdiskRequest = mutableStateOf<Int?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.tvosAddressReadOnly =
+            intent?.getBooleanExtra("tvosAddressRO", false) == true
+        pendingNetdiskDrive = intent?.getIntExtra("netdiskDrive", -1) ?: -1
+        netdiskRequest.value = pendingNetdiskDrive.takeIf { it >= 0 }
+        // 调试：种一个本地网盘空间，便于真机验证详情/编辑/删除（S11 前删除）。
+        if (intent?.getBooleanExtra("tvosNetdiskUnseed", false) == true) {
+            runCatching {
+                ComposeDependencies.netdiskDataSource.listDrives()
+                    .filter { it.name == "测试空间" }
+                    .forEach { ComposeDependencies.netdiskDataSource.deleteDrive(it.id) }
+            }
+        }
+        if (intent?.getBooleanExtra("tvosNetdiskSeed", false) == true) {
+            runCatching {
+                ComposeDependencies.netdiskDataSource.saveDrive(
+                    com.onefilm.android.tv.compose.bridge.NetdiskDrive(
+                        id = 0,
+                        name = "测试空间",
+                        type = 0,
+                        configJson = "{\"uri\":\"file:///storage/emulated/0\"}",
+                    ),
+                )
+            }
+        }
+        // 设置页「打开网盘」：宿主负责导航到网盘页并直接展开该空间。
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.openNetdisk = { id ->
+            startActivity(
+                android.content.Intent(this, ComposeMainActivity::class.java).apply {
+                    putExtra("netdiskDrive", id ?: -1)
+                },
+            )
+        }
         handleExternalIntent(intent)
     }
 
@@ -228,6 +265,7 @@ class ComposeMainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.onefilm.android.tv.compose.design.tvos.TvosOpacity.init(this)
         com.onefilm.android.tv.compose.bridge.LanguageBridge.current =
             { com.github.catvod.utils.LocaleManager.get() }
         com.onefilm.android.tv.compose.bridge.LanguageBridge.labelOf =
@@ -238,6 +276,38 @@ class ComposeMainActivity : ComponentActivity() {
             com.github.catvod.utils.LocaleManager.set(tag)
             com.onefilm.android.tv.compose.bridge.HomeFeedCache.feed = null
             recreate()
+        }
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.tvosAddressReadOnly =
+            intent?.getBooleanExtra("tvosAddressRO", false) == true
+        pendingNetdiskDrive = intent?.getIntExtra("netdiskDrive", -1) ?: -1
+        netdiskRequest.value = pendingNetdiskDrive.takeIf { it >= 0 }
+        // 调试：种一个本地网盘空间，便于真机验证详情/编辑/删除（S11 前删除）。
+        if (intent?.getBooleanExtra("tvosNetdiskUnseed", false) == true) {
+            runCatching {
+                ComposeDependencies.netdiskDataSource.listDrives()
+                    .filter { it.name == "测试空间" }
+                    .forEach { ComposeDependencies.netdiskDataSource.deleteDrive(it.id) }
+            }
+        }
+        if (intent?.getBooleanExtra("tvosNetdiskSeed", false) == true) {
+            runCatching {
+                ComposeDependencies.netdiskDataSource.saveDrive(
+                    com.onefilm.android.tv.compose.bridge.NetdiskDrive(
+                        id = 0,
+                        name = "测试空间",
+                        type = 0,
+                        configJson = "{\"uri\":\"file:///storage/emulated/0\"}",
+                    ),
+                )
+            }
+        }
+        // 设置页「打开网盘」：宿主负责导航到网盘页并直接展开该空间。
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.openNetdisk = { id ->
+            startActivity(
+                android.content.Intent(this, ComposeMainActivity::class.java).apply {
+                    putExtra("netdiskDrive", id ?: -1)
+                },
+            )
         }
         handleExternalIntent(intent)
         // TV/LITE 只会启动本 Activity，方向由清单固定为 sensorLandscape；
@@ -256,6 +326,7 @@ class ComposeMainActivity : ComponentActivity() {
         val initialSettings = runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
         val themeMode = initialSettings?.themeMode ?: 0
         ThemeController.apply(themeMode)
+        PosterStyleController.apply(initialSettings?.posterStyle ?: 0)
         val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         val darkWindow = when (themeMode) {
@@ -265,13 +336,69 @@ class ComposeMainActivity : ComponentActivity() {
         }
         window.setBackgroundDrawable(
             android.graphics.drawable.ColorDrawable(
-                if (darkWindow) 0xFF1C1C1E.toInt() else 0xFFF2F2F7.toInt(),
+                // 窗口底色与 OneFilmTheme 暗黑/简约的画布色一致（预览外壳 #0E0E10）。
+                if (darkWindow) 0xFF0E0E10.toInt() else 0xFFF2F2F7.toInt(),
             ),
         )
 
         setContent {
+            // S2 组件验证入口：仅显式 extra 触发；next 分支调试用，S11 发版前删除。
+            val netdiskTarget = netdiskRequest.value
+            val showTvosGallery = intent?.getBooleanExtra("tvosGallery", false) == true
+            if (showTvosGallery) {
+                com.onefilm.android.tv.compose.design.tvos.TvosGalleryScreen()
+                return@setContent
+            }
+            // S4 设置面板骨架：--ez tvosSettings true
+            if (intent?.getBooleanExtra("tvosSettings", false) == true && netdiskTarget == null) {
+                com.onefilm.android.tv.compose.feature.settings.TvosSettingsScreen()
+                return@setContent
+            }
+            // S2.1 交互面板验证：--es tvosDialog exit|live|liveStart
+            val tvosDialog = intent?.getStringExtra("tvosDialog")
+            if (tvosDialog != null) {
+                // 调试入口必须有状态：回调留空时按中心键没有任何可见结果，无法验证点击。
+                var tvosDialogOpen by remember { mutableStateOf(true) }
+                com.onefilm.android.tv.compose.design.tvos.TvosTheme(true) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(com.onefilm.android.tv.compose.design.tvos.TvosDarkPalette.canvas),
+                    ) {
+                        if (!tvosDialogOpen) {
+                            androidx.compose.material3.Text(
+                                text = "弹窗已关闭（D-pad 中心键生效）",
+                                color = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.padding(80.dp),
+                            )
+                        } else when (tvosDialog) {
+                            "live" -> com.onefilm.android.tv.compose.design.tvos.TvosLiveBackDialog(
+                                startupLive = false,
+                                onExitApp = { tvosDialogOpen = false },
+                                onBackToVod = { tvosDialogOpen = false },
+                                onCancel = { tvosDialogOpen = false },
+                            )
+                            "liveStart" -> com.onefilm.android.tv.compose.design.tvos.TvosLiveBackDialog(
+                                startupLive = true,
+                                onExitApp = { tvosDialogOpen = false },
+                                onBackToVod = { tvosDialogOpen = false },
+                                onCancel = { tvosDialogOpen = false },
+                            )
+                            "error" -> com.onefilm.android.tv.compose.design.tvos.TvosLiveErrorDialog(
+                                message = "未配置直播接口",
+                                onBackToVod = { tvosDialogOpen = false },
+                                onCancel = { tvosDialogOpen = false },
+                            )
+                            else -> com.onefilm.android.tv.compose.design.tvos.TvosExitDialog(
+                                onConfirm = { tvosDialogOpen = false },
+                                onDismiss = { tvosDialogOpen = false },
+                            )
+                        }
+                    }
+                }
+                return@setContent
+            }
             PlaybackSession.historyStore = ComposeDependencies.playbackHistoryStore
-            PosterStyleController.apply(initialSettings?.posterStyle ?: 0)
             OneFilmTheme(
                 darkTheme = when (ThemeController.mode) {
                     0 -> false
@@ -280,6 +407,13 @@ class ComposeMainActivity : ComponentActivity() {
                 },
             ) {
                 val navController = rememberNavController()
+        LaunchedEffect(netdiskTarget) {
+            if (netdiskTarget != null) {
+                navController.navigate(com.onefilm.android.tv.compose.navigation.Routes.NETDISK) {
+                    launchSingleTop = true
+                }
+            }
+        }
                 val pendingSearch = pendingSearchQuery.value
                 LaunchedEffect(pendingSearch) {
                     if (!pendingSearch.isNullOrBlank()) {
@@ -317,17 +451,38 @@ class ComposeMainActivity : ComponentActivity() {
                 }
                 var searchFocusToken by remember { mutableIntStateOf(0) }
                 var homeCategoryFocusToken by remember { mutableIntStateOf(0) }
-                var showSettingsPanel by remember { mutableStateOf(false) }
+                var drawerOpen by remember { mutableStateOf(false) }
+                // 抽屉 10 秒无操作自动收起；切页也会收起（见下方 LaunchedEffect）。
+                var drawerActivity by remember { mutableIntStateOf(0) }
+                var menuFocusToken by remember { mutableIntStateOf(0) }
+                val drawerFirstFocus = remember { FocusRequester() }
+                LaunchedEffect(drawerOpen) {
+                    if (drawerOpen) {
+                        delay(80)
+                        runCatching { drawerFirstFocus.requestFocus() }
+                    }
+                }
+                // 10 秒内没有按键操作就自动收起抽屉；任何按键都会重置计时。
+                LaunchedEffect(drawerOpen, drawerActivity) {
+                    if (drawerOpen) {
+                        delay(10_000)
+                        drawerOpen = false
+                        menuFocusToken++
+                    }
+                }
                 var searchResultVisible by remember { mutableStateOf(false) }
                 val prefetchScope = rememberCoroutineScope()
-                val sidebarFirstFocus = remember { FocusRequester() }
-                val emptyActionFocus = remember { FocusRequester() }
+                // 启动后延迟预热设置页数据（读盘 + 站点解析 + 1024px 二维码），
+                // 打开设置时直接命中缓存，不再现场等约 2 秒。
                 LaunchedEffect(Unit) {
-                    delay(300)
-                    runCatching { sidebarFirstFocus.requestFocus() }
+                    delay(1500)
+                    com.onefilm.android.tv.compose.feature.settings.TvosSettingsCache.warmUp(prefetchScope)
                 }
+                val emptyActionFocus = remember { FocusRequester() }
                 val backStackEntry by navController.currentBackStackEntryAsState()
                 val route = backStackEntry?.destination?.route
+                // 操作了其它页面（路由变化）时同样收起抽屉。
+                LaunchedEffect(route) { if (drawerOpen) drawerOpen = false }
                 val categoryArgs = backStackEntry?.arguments
                 val selectedCategoryKey = categoryArgs?.getString("key")
                 val selectedCategoryId = categoryArgs?.getString("tid")
@@ -408,14 +563,10 @@ class ComposeMainActivity : ComponentActivity() {
                 var panEmby by remember { mutableStateOf<Triple<String, String, String>?>(null) }
                 // 网页版配置中心：扫码打开（与欧歌一致），不再直接跳网页
                 var panLink by remember { mutableStateOf<String?>(null) }
-                // 遥控器菜单键：只有主页响应，打开「选择首页数据源」
+                // 遥控器菜单键：呼出/收起左侧抽屉；首页数据源改由「主页」标签再次点击打开。
                 TvHomeKeyState.onMenu = {
-                    if (route == Routes.HOME) {
-                        showHomeSitePicker = true
-                        true
-                    } else {
-                        false
-                    }
+                    drawerOpen = !drawerOpen
+                    true
                 }
                 var showExitDialog by remember { mutableStateOf(false) }
                 var showStorageIntro by remember {
@@ -437,7 +588,7 @@ class ComposeMainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { homeViewModel.retry() }
 
                 if (showStorageIntro) {
-                    StorageIntroDialog(
+                    com.onefilm.android.tv.compose.design.tvos.TvosStorageDialog(
                         onGrant = {
                             ComposeDependencies.settingsDataSource.markStorageIntroDone()
                             showStorageIntro = false
@@ -464,7 +615,7 @@ class ComposeMainActivity : ComponentActivity() {
                 }
                 if (showExitDialog) {
                     BackHandler(enabled = true) { showExitDialog = false }
-                    ExitAppDialog(
+                    com.onefilm.android.tv.compose.design.tvos.TvosExitDialog(
                         onConfirm = {
                             // 先停掉播放器和前台播放服务，再关界面，避免退出后还在出声
                             PlaybackSession.release()
@@ -482,7 +633,7 @@ class ComposeMainActivity : ComponentActivity() {
                             updateError = null
                         }
                     }
-                    UpdatePromptDialog(
+                    com.onefilm.android.tv.compose.design.tvos.TvosUpdateDialog(
                         version = info.version,
                         notes = info.notes,
                         progress = updateProgress,
@@ -522,7 +673,7 @@ class ComposeMainActivity : ComponentActivity() {
                     isTv = isTv,
                     currentRoute = route,
                     showTabs = route?.startsWith("detail") != true && route?.startsWith("sources") != true &&
-                        route?.startsWith("resolve") != true && route?.startsWith("player") != true,
+                        route?.startsWith("resolve") != true && route?.startsWith("player") != true && route?.startsWith("settings") != true,
                     transparentBackground = isTv,
                     wallpaper = if (isTv) {
                         { LegacyWallpaper() }
@@ -544,11 +695,63 @@ class ComposeMainActivity : ComponentActivity() {
                             route?.startsWith("resolve") != true &&
                             route?.startsWith("player") != true
                         if (showBrand) {
-                            TvBrandRow(
-                                centerText = feed?.notice?.takeIf { it.isNotBlank() }
-                                    ?: feed?.siteName?.takeIf { it.isNotBlank() }
-                                    ?: "ONEFILM",
-                                horizontalPadding = 24.dp,
+                            TvTopBar(
+                                currentRoute = route,
+                                brand = "ONEFILM",
+                                pageTitle = when {
+                                    route?.startsWith(Routes.SETTINGS) == true -> "设置"
+                                    route?.startsWith(Routes.HISTORY) == true -> "历史"
+                                    route?.startsWith(Routes.LIBRARY) == true -> "收藏"
+                                    route?.startsWith(Routes.NETDISK) == true -> "网盘"
+                                    route?.startsWith(Routes.SEARCH) == true -> "搜索"
+                                    else -> null
+                                },
+                                categories = feed?.categories.orEmpty(),
+                                selectedCategoryKey = selectedCategoryKey,
+                                selectedCategoryId = selectedCategoryId,
+                                onNavigate = { target ->
+                                    navController.navigate(target) {
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                onLive = { ComposeDependencies.liveLauncher.open(this@ComposeMainActivity) },
+                                onCategory = { category ->
+                                    if (route?.startsWith("category") == true &&
+                                        CategoryFilterController.matches(category.key, category.id)
+                                    ) {
+                                        CategoryFilterController.requestShow()
+                                    } else {
+                                        val all = (homeState as? HomeUiState.Content)?.feed?.categories.orEmpty()
+                                        val index = all.indexOfFirst {
+                                            it.key == category.key && it.id == category.id
+                                        }
+                                        if (index >= 0) {
+                                            listOf(index - 1, index + 1).forEach { neighbor ->
+                                                all.getOrNull(neighbor)?.let { item ->
+                                                    prefetchScope.launch {
+                                                        CategoryPreloader.prefetch(item.key, item.id, categoryDataSource)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        navController.navigate(Routes.category(category.key, category.id, category.name)) {
+                                            popUpTo(Routes.HOME) { inclusive = false }
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                },
+                                onHomeClick = { showHomeSitePicker = true },
+                                hasCategoryFilters = { category ->
+                                    val version = CategoryFilterController.filtersVersion
+                                    version >= 0 && ComposeDependencies.categoryDataSource.hasFilters(category.id)
+                                },
+                                onHomeFocused = { home ->
+                                    TvHeaderFocusState.homeCategoryFocused = home
+                                },
+                                focusHomeToken = homeCategoryFocusToken,
+                                onMenu = { drawerOpen = true },
+                                focusMenuToken = menuFocusToken,
                             )
                         }
                         if (showConfigDialog) {
@@ -571,143 +774,49 @@ class ComposeMainActivity : ComponentActivity() {
                             )
                         }
                     },
-                    sidebar = {
-                        val showSidebar = route?.startsWith("detail") != true &&
-                            route?.startsWith("sources") != true &&
-                            route?.startsWith("resolve") != true &&
-                            route?.startsWith("player") != true &&
-                            route?.startsWith("search?") != true &&
-                            !(route == Routes.SEARCH && searchResultVisible)
-                        if (showSidebar) {
-                            TvSidebar(
-                                entries = listOf(
-                                    SidebarEntry(
-                                        label = stringResource(R.string.nav_vod),
-                                        icon = Icons.Outlined.Home,
-                                        selected = route == Routes.HOME ||
-                                            route?.startsWith("category") == true,
-                                    ) {
-                                        navController.navigate(Routes.HOME) {
-                                            popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                    SidebarEntry(
-                                        label = stringResource(R.string.nav_history),
-                                        icon = Icons.Outlined.History,
-                                        selected = route == Routes.HISTORY,
-                                    ) {
-                                        navController.navigate(Routes.HISTORY) { launchSingleTop = true }
-                                    },
-                                    SidebarEntry(
-                                        label = stringResource(R.string.nav_favorites),
-                                        icon = Icons.Outlined.Star,
-                                        selected = route == Routes.LIBRARY,
-                                    ) {
-                                        navController.navigate(Routes.LIBRARY) { launchSingleTop = true }
-                                    },
-                                    SidebarEntry(
-                                        label = stringResource(R.string.nav_search),
-                                        icon = Icons.Outlined.Search,
-                                        selected = route == Routes.SEARCH,
-                                    ) {
-                                        navController.navigate(Routes.SEARCH) { launchSingleTop = true }
-                                    },
-                                    SidebarEntry(
-                                        label = stringResource(R.string.nav_live),
-                                        icon = Icons.Outlined.LiveTv,
-                                        selected = false,
-                                    ) {
-                                        ComposeDependencies.liveLauncher.open(this@ComposeMainActivity)
-                                    },
-                                    SidebarEntry(
-                                        label = stringResource(R.string.nav_config),
-                                        icon = Icons.Outlined.Tune,
-                                        selected = showConfigDialog,
-                                    ) {
-                                        showConfigDialog = true
-                                    },
-                                    SidebarEntry(
-                                        label = stringResource(R.string.nav_lines),
-                                        icon = Icons.Outlined.SwapHoriz,
-                                        selected = showLinesDialog,
-                                    ) {
-                                        showLinesDialog = true
-                                    },
-                                    SidebarEntry(
-                                        label = stringResource(R.string.nav_netdisk),
-                                        icon = Icons.Outlined.Cloud,
-                                        selected = route == Routes.NETDISK,
-                                    ) {
-                                        navController.navigate(Routes.NETDISK) { launchSingleTop = true }
-                                    },
-                                    SidebarEntry(
-                                        label = stringResource(R.string.nav_settings),
-                                        icon = Icons.Outlined.Settings,
-                                        selected = showSettingsPanel,
-                                    ) {
-                                        showSettingsPanel = true
-                                    },
-                                ),
-                                firstFocusRequester = sidebarFirstFocus,
-                                rightFocusRequester = if (homeState is HomeUiState.Empty) emptyActionFocus else null,
-                            )
-                        }
+                    drawerOpen = drawerOpen,
+                    onDrawerClose = {
+                        drawerOpen = false
+                        menuFocusToken++
                     },
-                    categoryBar = {
-                        val showCategory = route == Routes.HOME || route?.startsWith("category") == true
-                        if (showCategory) {
-                            val feed = (homeState as? HomeUiState.Content)?.feed
-                            TvCategoryBar(
+                    onMenuKey = { drawerOpen = !drawerOpen },
+                    drawer = {
+                        Box(
+                            Modifier.onPreviewKeyEvent {
+                                drawerActivity++
+                                false
+                            },
+                        ) {
+                            TvDrawer(
                                 currentRoute = route,
-                                categories = feed?.categories.orEmpty(),
-                                selectedCategoryKey = selectedCategoryKey,
-                                selectedCategoryId = selectedCategoryId,
-                                onNavigate = { target ->
-                                    if (target == Routes.SETTINGS) {
-                                        showSettingsPanel = true
-                                    } else {
-                                        navController.navigate(target) {
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
+                                configOpen = showConfigDialog,
+                                linesOpen = showLinesDialog,
+                                settingsOpen = route?.startsWith(Routes.SETTINGS) == true,
+                                firstFocus = drawerFirstFocus,
+                                onHistory = {
+                                    drawerOpen = false
+                                    navController.navigate(Routes.HISTORY) { launchSingleTop = true }
                                 },
-                                onCategory = { category ->
-                                    if (route?.startsWith("category") == true &&
-                                        CategoryFilterController.matches(category.key, category.id)
-                                    ) {
-                                        CategoryFilterController.requestShow()
-                                    } else {
-                                        val categories = (homeState as? HomeUiState.Content)?.feed?.categories.orEmpty()
-                                        val index = categories.indexOfFirst {
-                                            it.key == category.key && it.id == category.id
-                                        }
-                                        if (index >= 0) {
-                                            listOf(index - 1, index + 1).forEach { neighbor ->
-                                                categories.getOrNull(neighbor)?.let { item ->
-                                                    prefetchScope.launch {
-                                                        CategoryPreloader.prefetch(item.key, item.id, categoryDataSource)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        navController.navigate(Routes.category(category.key, category.id, category.name)) {
-                                            popUpTo(Routes.HOME) { inclusive = false }
-                                            launchSingleTop = true
-                                        }
-                                    }
+                                onFavorites = {
+                                    drawerOpen = false
+                                    navController.navigate(Routes.LIBRARY) { launchSingleTop = true }
                                 },
-                                onHomeClick = { showHomeSitePicker = true },
-                                hasCategoryFilters = { category ->
-                                    val version = CategoryFilterController.filtersVersion
-                                    version >= 0 && ComposeDependencies.categoryDataSource.hasFilters(category.id)
+                                onNetdisk = {
+                                    drawerOpen = false
+                                    navController.navigate(Routes.NETDISK) { launchSingleTop = true }
                                 },
-                                onHomeFocused = { home ->
-                                    TvHeaderFocusState.homeCategoryFocused = home
+                                onConfig = {
+                                    drawerOpen = false
+                                    showConfigDialog = true
                                 },
-                                leftFocus = sidebarFirstFocus,
-                                focusHomeToken = homeCategoryFocusToken,
+                                onLines = {
+                                    drawerOpen = false
+                                    showLinesDialog = true
+                                },
+                                onSettings = {
+                                    drawerOpen = false
+                                    navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                                },
                             )
                         }
                     },
@@ -924,6 +1033,7 @@ class ComposeMainActivity : ComponentActivity() {
                         netdiskContent = {
                             com.onefilm.android.tv.compose.feature.netdisk.NetdiskScreen(
                                 dataSource = ComposeDependencies.netdiskDataSource,
+                                initialDriveId = netdiskTarget,
                             ) { playback, entry ->
                                 val name = entry.name.ifBlank { getString(R.string.netdisk_video_name) }
                                 PlaybackSession.setQueue(
@@ -947,11 +1057,6 @@ class ComposeMainActivity : ComponentActivity() {
                     )
                 }
                 }
-                SettingsPanelOverlay(
-                    visible = showSettingsPanel,
-                    onDismiss = { showSettingsPanel = false },
-                    onConfigChanged = { CategoryCache.clear(); homeViewModel.retry() },
-                )
                 panRegister?.let { (siteKey, categoryId, panTitle) ->
                     com.onefilm.android.tv.compose.design.component.PanRegisterDialog(
                         siteKey = siteKey,
@@ -1051,7 +1156,7 @@ class ComposeMainActivity : ComponentActivity() {
                         content = url,
                     ) { panLink = null }
                 }
-                if (showHomeSitePicker) {                    HomeSitePickerDialog(
+                if (showHomeSitePicker) {                    TvHomeSitePickerDialog(
                         options = remember(showHomeSitePicker) { ComposeDependencies.homeDataSource.sites() },
                         onDismiss = { showHomeSitePicker = false },
                         onPick = { key ->
@@ -1076,7 +1181,7 @@ class ComposeMainActivity : ComponentActivity() {
                 // 返回键统一由这里处理。必须放在 NavHost 之后组合：navigation-compose 2.7.7
                 // 的 NavHost 内部自带一个 BackHandler（NavHost.kt:216，返回栈深度 > 1 时启用），
                 // 后注册的优先；放在它前面会被它抢先弹栈，表现就是“回到主页后按返回变成返回上一步”。
-                BackHandler(enabled = !showSettingsPanel) {
+                BackHandler(enabled = true) {
                     when {
                         // 只有主页按返回才弹退出确认；分类页一律先回主页。
                         route?.startsWith(Routes.HOME) == true -> showExitDialog = true
@@ -1143,45 +1248,11 @@ private fun SettingsPanelOverlay(
             dismissOnClickOutside = false,
         ),
     ) {
-        var appeared by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { appeared = true }
-        Box(Modifier.fillMaxSize()) {
-            AnimatedVisibility(
-                visible = appeared,
-                enter = fadeIn(tween(180)),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Color.Transparent)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onDismiss,
-                        ),
-                )
-            }
-            AnimatedVisibility(
-                visible = appeared,
-                enter = slideInHorizontally(tween(200)) { it } + fadeIn(tween(200)),
-                modifier = Modifier.align(Alignment.CenterEnd),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(0.4f)
-                        .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp))
-                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.8f)),
-                ) {
-                    SettingsScreen(
-                        dataSource = ComposeDependencies.settingsDataSource,
-                        onConfigChanged = onConfigChanged,
-                        panelMode = true,
-                        onRequestClose = onDismiss,
-                    )
-                }
-            }
-        }
+        // 设置面板内部在「设置项/右栏」层级自己消费返回键；回到最外层分类时由这里关闭。
+        androidx.activity.compose.BackHandler(enabled = true) { onDismiss() }
+        com.onefilm.android.tv.compose.feature.settings.TvosSettingsScreen(
+            onConfigChanged = onConfigChanged,
+        )
     }
 }
 

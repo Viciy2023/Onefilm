@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.onefilm.android.tv.R
 import com.onefilm.android.tv.compose.bridge.NetdiskDataSource
 import com.onefilm.android.tv.compose.bridge.NetdiskDrive
 import com.onefilm.android.tv.compose.bridge.NetdiskEntry
@@ -114,14 +116,18 @@ fun MobileNetdiskScreen(
         ) {
             if (drive == null) {
                 Text(
-                    text = stringResource(com.onefilm.android.tv.compose.R.string.nav_netdisk),
-                    fontSize = 16.sp,
+                    // 标题不再与底部 tab 重名（预览 19）。
+                    text = stringResource(R.string.mobile_netdisk_configured),
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { adding = true }) {
-                    Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_add))
-                }
+                com.onefilm.android.tv.mobileui.design.MobileButton(
+                    text = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_add),
+                    style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                    height = 34.dp,
+                    onClick = { adding = true },
+                )
             } else {
                 TextButton(onClick = {
                     error = null
@@ -160,7 +166,16 @@ fun MobileNetdiskScreen(
         val activeDrive = drive
         when {
             activeDrive == null -> if (drives.isEmpty()) {
-                MobileCentered(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_no_config))
+                // 空状态统一模板：图标 + 标题 + 说明
+                Box(Modifier.fillMaxSize().padding(horizontal = 30.dp), contentAlignment = Alignment.Center) {
+                    com.onefilm.android.tv.mobileui.design.MobileEmptyState(
+                        icon = "☁",
+                        title = stringResource(R.string.mobile_netdisk_empty_title),
+                        description = stringResource(com.onefilm.android.tv.R.string.mobile_empty_netdisk_desc),
+                        actionLabel = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_add),
+                        onAction = { adding = true },
+                    )
+                }
             } else {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(drives, key = { "drive-${it.id}" }) { item ->
@@ -248,22 +263,19 @@ fun MobileNetdiskScreen(
     }
 
     deleting?.let { item ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_edit)) },
-            text = { Text(item.name.ifBlank { stringResource(com.onefilm.android.tv.compose.R.string.netdisk_unnamed) }) },
-            confirmButton = {
-                TextButton(onClick = {
-                    dataSource.deleteDrive(item.id)
-                    drives = dataSource.listDrives()
-                    deleting = null
-                }) { Text(stringResource(com.onefilm.android.tv.compose.R.string.common_delete)) }
+        val name = item.name.ifBlank { stringResource(com.onefilm.android.tv.compose.R.string.netdisk_unnamed) }
+        com.onefilm.android.tv.mobileui.design.MobileConfirmDialog(
+            title = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_delete_title, name),
+            message = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_delete_message, name),
+            confirmText = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_delete_action),
+            cancelText = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
+            destructive = true,
+            onConfirm = {
+                dataSource.deleteDrive(item.id)
+                drives = dataSource.listDrives()
+                deleting = null
             },
-            dismissButton = {
-                TextButton(onClick = { deleting = null }) {
-                    Text(stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel))
-                }
-            },
+            onDismiss = { deleting = null },
         )
     }
 }
@@ -502,47 +514,58 @@ private fun CompactField(
     hint: String,
     onValueChange: (String) -> Unit,
     keyboardType: KeyboardType = KeyboardType.Text,
+    placeholder: String = "",
 ) {
     var focused by remember { mutableStateOf(false) }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(34.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (focused) MaterialTheme.colorScheme.surfaceVariant
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-            )
-            .border(
-                if (focused) 2.dp else 1.dp,
-                if (focused) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                RoundedCornerShape(10.dp),
-            ),
-    ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = TextStyle(fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-            decorationBox = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isBlank()) {
-                        Text(
-                            hint,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    inner()
-                }
-            },
+    // 常显 label：输入后占位符会消失，用户就分不清是哪个字段了。
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = hint,
+            fontSize = 12.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
+        Spacer(Modifier.height(4.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (focused) MaterialTheme.colorScheme.surfaceVariant
+                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                )
+                .border(
+                    if (focused) 2.dp else 1.dp,
+                    if (focused) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    RoundedCornerShape(12.dp),
+                ),
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty() && placeholder.isNotEmpty()) {
+                            Text(
+                                text = placeholder,
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                maxLines = 1,
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -588,39 +611,54 @@ private fun MobileDriveDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        // 底部弹层：手机里比居中弹窗更顺手，也方便后续加更多字段
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Surface(
-            Modifier.fillMaxWidth(0.92f),
-            shape = RoundedCornerShape(18.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding(),
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 6.dp,
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        0 to com.onefilm.android.tv.compose.R.string.netdisk_local_dir,
-                        1 to com.onefilm.android.tv.compose.R.string.netdisk_type_webdav,
-                        2 to com.onefilm.android.tv.compose.R.string.netdisk_type_alist,
-                    ).forEach { (value, labelRes) ->
-                        val active = type == value
-                        Text(
-                            text = stringResource(labelRes),
-                            fontSize = 13.sp,
-                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                )
-                                .clickable { type = value; error = null }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
-                    }
+                // 抓手 + 标题（预览 20）
+                Box(
+                    Modifier
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                        .align(Alignment.CenterHorizontally),
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_add),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    // 类型改分段控件（预览 20），选中态与设置页一致。
+                    com.onefilm.android.tv.mobileui.design.MobileSegmented(
+                        options = listOf(
+                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_local_dir),
+                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_type_webdav),
+                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_type_alist),
+                        ),
+                        selectedIndex = type,
+                        onSelect = { type = it; error = null },
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
-                CompactField(name, stringResource(com.onefilm.android.tv.compose.R.string.netdisk_space_name), { name = it })
+                val requiredMark = stringResource(R.string.mobile_required)
+                val optionalMark = stringResource(R.string.mobile_optional)
+                CompactField(
+                    name,
+                    stringResource(com.onefilm.android.tv.compose.R.string.netdisk_space_name) + " · " + requiredMark,
+                    { name = it },
+                    placeholder = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_hint_name),
+                )
                 Spacer(Modifier.height(8.dp))
                 when (type) {
                     0 -> Row(
@@ -641,40 +679,51 @@ private fun MobileDriveDialog(
                             Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_select_dir))
                         }
                     }
-                    1 -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    1 -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CompactField(
                             url,
-                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_webdav_url),
+                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_webdav_url) + " · " + requiredMark,
                             { url = it },
                             KeyboardType.Uri,
+                            placeholder = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_hint_url),
                         )
                         CompactField(
                             initPath,
-                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_init_path),
+                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_init_path) + "（" + optionalMark + "）",
                             { initPath = it },
+                            placeholder = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_hint_path),
                         )
-                        CompactField(
-                            username,
-                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_username),
-                            { username = it },
-                        )
-                        CompactField(
-                            password,
-                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_password),
-                            { password = it },
-                            KeyboardType.Password,
-                        )
+                        // 用户名 / 密码并排（预览 20）
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.weight(1f)) {
+                                CompactField(
+                                    username,
+                                    stringResource(com.onefilm.android.tv.compose.R.string.netdisk_username),
+                                    { username = it },
+                                    placeholder = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_hint_user),
+                                )
+                            }
+                            Box(Modifier.weight(1f)) {
+                                CompactField(
+                                    password,
+                                    stringResource(com.onefilm.android.tv.compose.R.string.netdisk_password),
+                                    { password = it },
+                                    KeyboardType.Password,
+                                    placeholder = "••••••",
+                                )
+                            }
+                        }
                     }
-                    else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CompactField(
                             url,
-                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_alist_url),
+                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_alist_url) + " · " + requiredMark,
                             { url = it },
                             KeyboardType.Uri,
                         )
                         CompactField(
                             initPath,
-                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_init_path),
+                            stringResource(com.onefilm.android.tv.compose.R.string.netdisk_init_path) + "（" + optionalMark + "）",
                             { initPath = it },
                         )
                         CompactField(
@@ -695,10 +744,18 @@ private fun MobileDriveDialog(
                     Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(cancelText, fontSize = 14.sp) }
-                    Spacer(Modifier.width(6.dp))
-                    TextButton(onClick = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.onefilm.android.tv.mobileui.design.MobileButton(
+                        text = cancelText,
+                        modifier = Modifier.weight(1f),
+                        style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                        onClick = onDismiss,
+                    )
+                    com.onefilm.android.tv.mobileui.design.MobileButton(
+                        text = saveText,
+                        modifier = Modifier.weight(2f),
+                        style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Primary,
+                        onClick = {
                         when {
                             name.isBlank() -> error = nameRequired
                             type == 0 && localUri.isBlank() -> error = dirRequired
@@ -725,9 +782,10 @@ private fun MobileDriveDialog(
                                 )
                             }
                         }
-                    }) { Text(saveText, fontSize = 14.sp) }
+                    })
                 }
             }
+        }
         }
     }
 
@@ -766,45 +824,72 @@ private fun MobileFolderPicker(
                 .orEmpty()
         }.getOrDefault(emptyList())
     }
-    AlertDialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_select_dir), fontSize = 16.sp) },
-        text = {
-            Column {
-                Text(
-                    dir.absolutePath,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { dir.parentFile?.let { parent -> dir = parent } }) {
-                        Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_parent_dir), fontSize = 13.sp)
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            Modifier.fillMaxSize().padding(22.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            com.onefilm.android.tv.mobileui.design.MobileDialogCard(
+                title = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_select_dir),
+                message = dir.absolutePath,
+                content = {
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MobileDialogTextAction(
+                                text = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_parent_dir),
+                                onClick = { dir.parentFile?.let { parent -> dir = parent } },
+                            )
+                            Spacer(Modifier.weight(1f))
+                        }
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                            items(children) { child ->
+                                Text(
+                                    text = child.name,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { dir = child }
+                                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                                )
+                            }
+                        }
                     }
-                    TextButton(onClick = { onPick(dir.absolutePath) }) {
-                        Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_use_dir), fontSize = 13.sp)
-                    }
-                }
-                LazyColumn(Modifier.height(300.dp)) {
-                    items(children) { child ->
-                        Text(
-                            text = child.name,
-                            fontSize = 14.sp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { dir = child }
-                                .padding(vertical = 10.dp, horizontal = 4.dp),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel))
-            }
-        },
+                },
+                actions = {
+                    com.onefilm.android.tv.mobileui.design.MobileDialogButton(
+                        text = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
+                        modifier = Modifier.weight(1f),
+                        onClick = onDismiss,
+                    )
+                    com.onefilm.android.tv.mobileui.design.MobileDialogButton(
+                        text = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_use_dir),
+                        modifier = Modifier.weight(1f),
+                        style = com.onefilm.android.tv.mobileui.design.MobileDialogButtonStyle.Primary,
+                        onClick = { onPick(dir.absolutePath) },
+                    )
+                },
+            )
+        }
+    }
+}
+
+/** 弹窗内的小号文字动作（如「上一级」）。 */
+@Composable
+private fun MobileDialogTextAction(text: String, onClick: () -> Unit) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
     )
 }

@@ -59,10 +59,17 @@ import androidx.compose.ui.window.DialogProperties
 import com.onefilm.android.tv.compose.bridge.CategoryFilterGroup
 import com.onefilm.android.tv.compose.bridge.CategoryPage
 import com.onefilm.android.tv.compose.bridge.MediaCard
+import androidx.compose.foundation.isSystemInDarkTheme
 import com.onefilm.android.tv.compose.design.PosterStyleController
+import com.onefilm.android.tv.compose.design.ThemeController
+import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
+import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
+import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.design.tvos.TvosTheme
+import com.onefilm.android.tv.compose.design.tvos.TvosType
 import com.onefilm.android.tv.compose.design.component.PosterCard
 import com.onefilm.android.tv.compose.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -82,6 +89,12 @@ fun CategoryScreen(
     }
     BackHandler(enabled = showFilters) { showFilters = false }
 
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
+    }
+    TvosTheme(darkTheme = dark) {
     when (state) {
         CategoryUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             com.onefilm.android.tv.compose.design.component.AppLoadingState()
@@ -103,6 +116,7 @@ fun CategoryScreen(
             onLoadMore = onLoadMore,
             endReached = state.endReached,
         )
+    }
     }
 }
 
@@ -141,6 +155,8 @@ private fun CategoryContent(
                     posterUrl = card.posterUrl,
                     landscapeUrl = card.landscapeUrl,
                     subtitle = card.subtitle,
+                    titleSize = 26.sp,
+                    subtitleSize = 22.sp,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { onCardClick(card) },
                 )
@@ -183,7 +199,7 @@ private fun CategoryContent(
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.35f))
+                            .background(Color.Black.copy(alpha = 0.42f))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -216,47 +232,76 @@ private fun FilterBottomSheet(
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onDismiss() }
-    val firstGroupIndex = filters.indexOfFirst { it.options.isNotEmpty() }
-    Column(
-        modifier
-            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            )
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        filters.forEachIndexed { groupIndex, group ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = group.name,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(72.dp),
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
+    }
+    TvosTheme(darkTheme = dark) {
+        val p = LocalTvosPalette.current
+        val firstGroupIndex = filters.indexOfFirst { it.options.isNotEmpty() }
+        val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+        Column(
+            modifier
+                .clip(shape)
+                .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
+                .border(1.dp, p.ring, shape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
                 )
-                LazyRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(end = 4.dp),
-                ) {
-                    items(group.options.size) { optionIndex ->
-                        val option = group.options[optionIndex]
-                        val checked = selectedFilters[group.key] == option.value
-                        FilterOption(
-                            text = option.name.ifBlank { option.value },
-                            selected = checked,
-                            focusRequester = if (groupIndex == firstGroupIndex && optionIndex == 0) {
-                                firstOptionFocus
-                            } else null,
-                            onClick = { onToggleFilter(group.key, option.value, !checked) },
-                        )
+                .padding(horizontal = 40.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            filters.forEachIndexed { groupIndex, group ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = group.name,
+                        style = TvosType.body.copy(fontSize = 30.sp),
+                        color = p.label3,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width(130.dp),
+                    )
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(end = 4.dp),
+                    ) {
+                        items(group.options.size) { optionIndex ->
+                            val option = group.options[optionIndex]
+                            val checked = selectedFilters[group.key] == option.value
+                            FilterOption(
+                                text = option.name.ifBlank { option.value },
+                                selected = checked,
+                                focusRequester = if (groupIndex == firstGroupIndex && optionIndex == 0) {
+                                    firstOptionFocus
+                                } else null,
+                                onClick = { onToggleFilter(group.key, option.value, !checked) },
+                            )
+                        }
                     }
                 }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TvosActionButton(
+                    text = stringResource(R.string.settings_filter_reset),
+                    onClick = {
+                        selectedFilters.forEach { (key, value) ->
+                            if (value.isNotBlank()) onToggleFilter(key, value, false)
+                        }
+                    },
+                )
+                Spacer(Modifier.width(16.dp))
+                TvosActionButton(
+                    text = stringResource(R.string.settings_done),
+                    onClick = onDismiss,
+                    style = TvosButtonStyle.Primary,
+                )
             }
         }
     }
@@ -268,36 +313,32 @@ private fun FilterOption(
     focusRequester: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(8.dp)
-    Text(
-        text = text,
-        color = when {
-            selected -> MaterialTheme.colorScheme.onPrimary
-            focused -> MaterialTheme.colorScheme.onSurface
-            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
-        },
-        fontSize = 12.sp,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+    val p = LocalTvosPalette.current
+    TvosFocusable(
         modifier = Modifier
-            .then(
-                if (focusRequester != null) Modifier.focusRequester(focusRequester)
-                else Modifier,
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
+        selected = selected,
+        shape = RoundedCornerShape(8.dp),
+        focusScale = 1.02f,
+        showOutline = !selected,
+        contentDescription = text,
+        onClick = onClick,
+    ) {
+        Box(
+            Modifier
+                .height(38.dp)
+                .padding(horizontal = 18.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                style = TvosType.body.copy(
+                    fontSize = 28.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                ),
+                color = androidx.compose.material3.LocalContentColor.current,
+                maxLines = 1,
             )
-            .clip(shape)
-            .background(
-                when {
-                    selected -> MaterialTheme.colorScheme.primary
-                    focused -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                },
-            )
-            .then(
-                if (focused) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
-                else Modifier,
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-    )
+        }
+    }
 }

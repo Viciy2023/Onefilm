@@ -241,14 +241,14 @@ fun PanLogsDialog(
                 CircularProgressIndicator(Modifier.size(28.dp))
             }
         } else if (entries.isEmpty()) {
-            Text("暂无日志文件", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("暂无日志文件", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             entries.forEach { entry ->
                 Column(Modifier.fillMaxWidth()) {
-                    Text(entry.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(entry.name, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         text = listOf(entry.size, entry.time).filter { it.isNotBlank() }.joinToString(" · "),
-                        fontSize = 12.sp,
+                        fontSize = 20.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -307,13 +307,13 @@ fun PanGoStatusDialog(
         },
     ) {
         if (loading) {
-            Text("正在读取 Go 运行状态…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("正在读取 Go 运行状态…", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             lines.forEach { (label, value) ->
                 PanRowBox {
                     Text(
                         text = label + "：" + (value?.takeIf { it.isNotBlank() } ?: "-"),
-                        fontSize = 12.sp,
+                        fontSize = 20.sp,
                     )
                 }
             }

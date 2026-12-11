@@ -2,11 +2,13 @@ package com.onefilm.android.tv.mobileui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,13 +49,51 @@ fun MobilePosterCard(
     showSite: Boolean = false,
     onClick: () -> Unit,
 ) {
+    MobilePosterCardBase(
+        card = card,
+        showSite = showSite,
+        modifier = Modifier.width(width).height(height),
+        onClick = onClick,
+    )
+}
+
+/** 竖向 3 列网格用：宽度撑满单元格，高度按 2:3 自动算（预览 01/02/03）。 */
+@Composable
+fun MobilePosterCardFill(
+    card: MediaCard,
+    showSite: Boolean = false,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    MobilePosterCardBase(
+        card = card,
+        showSite = showSite,
+        modifier = modifier.fillMaxWidth().aspectRatio(2f / 3f),
+        onClick = onClick,
+        onLongClick = onLongClick,
+    )
+}
+
+@Composable
+private fun MobilePosterCardBase(
+    card: MediaCard,
+    showSite: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+) {
     Box(
-        Modifier
-            .width(width)
-            .height(height)
-            .clip(RoundedCornerShape(8.dp))
+        modifier
+            .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    Modifier.clickable(onClick = onClick)
+                },
+            ),
     ) {
         MobileRemoteImage(
             rawUrl = card.posterUrl,
@@ -71,21 +111,21 @@ fun MobilePosterCard(
                 ),
         )
         if (showSite) {
+            // 来源标签：预览 03 的规格（左上、9.5sp、半透明底）。
             val site = card.siteName.orEmpty()
             if (site.isNotBlank()) {
                 Text(
                     text = site,
                     color = Color.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 9.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 4.dp, start = 4.dp, end = 4.dp)
+                        .align(Alignment.TopStart)
+                        .padding(start = 6.dp, top = 6.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color.Black.copy(alpha = 0.65f))
-                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
         }

@@ -42,8 +42,18 @@ public class CustomWallView extends FrameLayout implements DefaultLifecycleObser
 
     private static final int[] WALL_PAPERS = {0, R.drawable.wallpaper_1, R.drawable.wallpaper_2, R.drawable.wallpaper_3, R.drawable.wallpaper_4};
     private static final int[] WALL_COLORS = {0, 0xFFE7F1EC, 0xFFE7EEF9, 0xFFF4EDE7, 0xFFEFEFEF};
-    private static final int TYPE_RES = 0;
-    private static final int TYPE_GIF = 1;
+
+    /**
+     * 只读：内置纯色壁纸取色。
+     *
+     * @param wall Setting.getWall() 的值；0=无壁纸，5=网络壁纸（无固定色）
+     * @return ARGB 色值；无固定色时返回 0
+     */
+    public static int wallColor(int wall) {
+        return wall > 0 && wall < WALL_COLORS.length ? WALL_COLORS[wall] : 0;
+    }
+
+    private static final int TYPE_RES = 0;    private static final int TYPE_GIF = 1;
     private static final int TYPE_VIDEO = 2;
     private ViewWallBinding binding;
     private GifDrawable drawable;

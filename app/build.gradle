@@ -39,7 +39,13 @@ def hasReleaseSigning =
 // 可在 local.properties 中覆盖：
 //   onefilm.updateStableUrl=https://apk.example.com/onefilm-stable.json
 //   onefilm.updateBetaUrl=https://apk.example.com/onefilm-beta.json
-def updateStableUrl = localProps['onefilm.updateStableUrl'] ?: 'https://onefilmapk.alibabagroup.de5.net/onefilm-stable.json'
+// NEXT 通道：构建时加 -PupdateChannel=next，包内更新地址切到 onefilm-next.json，
+// 避免 NEXT 包读 stable 清单（否则 main 用户会被 NEXT 的更高 versionCode 拉走）。
+def updateChannel = (project.findProperty('updateChannel') ?: 'stable').toString().toLowerCase()
+def defaultUpdateUrl = updateChannel == 'next'
+    ? 'https://onefilmapk.alibabagroup.de5.net/onefilm-next.json'
+    : 'https://onefilmapk.alibabagroup.de5.net/onefilm-stable.json'
+def updateStableUrl = localProps['onefilm.updateStableUrl'] ?: defaultUpdateUrl
 def updateBetaUrl = localProps['onefilm.updateBetaUrl'] ?: 'https://onefilmapk.alibabagroup.de5.net/onefilm-beta.json'
 // 版本号唯一来源：gradle.properties 的 onefilm.versionName / onefilm.versionCode。
 // 命令行可用 -Ponefilm.versionName=... 覆盖（CI 用），不要在脚本里再写死版本。

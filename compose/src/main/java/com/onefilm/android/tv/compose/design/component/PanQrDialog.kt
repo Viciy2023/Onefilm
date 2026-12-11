@@ -208,7 +208,7 @@ fun PanCookieDialog(
         },
     ) {
         if (setter == null) {
-            Text("该平台暂不支持手动输入", fontSize = 13.sp)
+            Text("该平台暂不支持手动输入", fontSize = 20.sp)
         } else {
             PanTextField(
                 value = text,
@@ -264,7 +264,7 @@ fun PanConfirmDialog(
                 CircularProgressIndicator(modifier = Modifier.size(28.dp))
             }
         } else if (!state.body.isNullOrBlank()) {
-            Text(state.body, fontSize = 13.sp)
+            Text(state.body, fontSize = 20.sp)
         }
     }
 }

@@ -62,27 +62,29 @@ fun TvCategoryBar(
     onHomeFocused: (Boolean) -> Unit,
     leftFocus: FocusRequester? = null,
     focusHomeToken: Int = 0,
+    firstChipFocus: FocusRequester? = null,
 ) {
     val allCategories = listOf(HomeCategory("", "", stringResource(R.string.category_home))) + categories
     val initialFocus = remember { FocusRequester() }
+    val homeRequester = firstChipFocus ?: initialFocus
     var categoryFocusSeen by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(100)
-        runCatching { initialFocus.requestFocus() }
+        runCatching { homeRequester.requestFocus() }
     }
     LaunchedEffect(focusHomeToken) {
         // 从分类页返回主页时由外层递增 token，把焦点拉回“主页”标签。
         if (focusHomeToken > 0) {
             delay(150)
-            runCatching { initialFocus.requestFocus() }
+            runCatching { homeRequester.requestFocus() }
         }
     }
     Row(
         Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(start = 12.dp, top = 2.dp, end = 12.dp, bottom = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(start = 4.dp, top = 2.dp, end = 12.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         allCategories.forEachIndexed { index, category ->
@@ -117,7 +119,7 @@ fun TvCategoryBar(
                         !home && !current -> onCategory(category)
                     }
                 },
-                focusRequester = if (index == 0) initialFocus else null,
+                focusRequester = if (index == 0) homeRequester else null,
             )
         }
     }
@@ -153,9 +155,10 @@ private fun TvCategoryChip(
         }
     }
     val shape = RoundedCornerShape(8.dp)
-    val highlighted = selected || focused
+    // 选中只加粗；只有焦点才有实底胶囊（对齐预览 .tab.sel / .tab.focus）。
+    val highlighted = focused
     val foreground =
-        if (highlighted) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface
+        if (focused) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = modifier
             .focusRequester(targetFocus)
@@ -168,9 +171,9 @@ private fun TvCategoryChip(
                 if (rightEdge) right = targetFocus
             }
             .clip(shape)
-            .height(32.dp)
+            .height(38.dp)
             .background(
-                if (highlighted) {
+                if (focused) {
                     Brush.horizontalGradient(
                         listOf(
                             MaterialTheme.colorScheme.onSurface,
@@ -178,31 +181,25 @@ private fun TvCategoryChip(
                         ),
                     )
                 } else {
-                    Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.surface,
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        ),
-                    )
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
                 },
             )
             .border(
-                if (focused) 2.dp else 1.dp,
-                if (focused) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                if (focused) 2.dp else 0.dp,
+                if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
                 shape,
             )
             .clickable(interactionSource = interaction, indication = null) {
                 targetFocus.requestFocus()
                 onClick()
             }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = category.name.ifBlank { stringResource(R.string.category_unnamed) },
             color = foreground,
-            fontSize = 13.sp,
+            fontSize = 17.sp,
             fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -213,7 +210,7 @@ private fun TvCategoryChip(
                 imageVector = Icons.Filled.FilterList,
                 contentDescription = stringResource(R.string.category_filter),
                 tint = foreground.copy(alpha = if (highlighted) 0.85f else 0.65f),
-                modifier = Modifier.size(13.dp),
+                modifier = Modifier.size(14.dp),
             )
         }
     }

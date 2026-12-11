@@ -163,6 +163,15 @@ public class Setting {
         Prefers.put("adblock", adblock);
     }
 
+    /** 直播频道收藏总开关：关闭后底栏不显示收藏，频道面板不显示收藏组（数据保留）。 */
+    public static boolean isLiveFavorite() {
+        return Prefers.getBoolean("live_favorite", true);
+    }
+
+    public static void putLiveFavorite(boolean enabled) {
+        Prefers.put("live_favorite", enabled);
+    }
+
     public static boolean isZhuyin() {
         return Prefers.getBoolean("zhuyin");
     }

@@ -11,10 +11,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -33,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,22 +101,40 @@ fun MobileCategoryScreen(
     }
     val availableFilters = filterGroups
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().padding(start = 6.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.mobile_back)) }
+            Text(
+                text = "‹",
+                fontSize = 20.sp,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+            Spacer(Modifier.width(4.dp))
             Text(
                 text = category.name.ifBlank { stringResource(R.string.mobile_category) },
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.weight(1f))
             if (availableFilters.isNotEmpty()) {
-                TextButton(onClick = { showFilters = true }) { Text(stringResource(R.string.mobile_filter)) }
+                Text(
+                    text = stringResource(R.string.mobile_filter),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showFilters = true }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                )
             }
         }
         when (val current = state) {
@@ -133,92 +158,122 @@ fun MobileCategoryScreen(
                         items = current.page.items,
                         onCardClick = onCardClick,
                     )
-                } else BoxWithConstraints(Modifier.fillMaxSize()) {
-                    // 统一的左右滑动网格：4 行起步（平板按高度自动加行），左右连续滑动，不分页。
-                    val rowGap = 8.dp
-                    val colGap = 8.dp
-                    val rows = ((maxHeight - 16.dp) / TARGET_ROW_HEIGHT).toInt().coerceAtLeast(MIN_ROWS)
-                    val rowHeight = ((maxHeight - rowGap * (rows - 1) - 16.dp) / rows)
-                        .coerceAtLeast(96.dp)
-                    val cardWidth = (rowHeight * 2f / 3f).coerceAtLeast(72.dp)
-                    MobileHorizontalGrid(
-                        items = current.page.items,
-                        rows = rows,
-                        rowHeight = rowHeight,
-                        cardWidth = cardWidth,
-                        rowGap = rowGap,
-                        colGap = colGap,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        onCardClick = onCardClick,
-                    )
+                } else androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    // 竖向 3 列（预览 02）：每张卡 2:3，整页纵向滚动。
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(current.page.items) { card ->
+                        com.onefilm.android.tv.mobileui.component.MobilePosterCardFill(
+                            card = card,
+                            onClick = { onCardClick(card) },
+                        )
+                    }
                 }
             }
         }
     }
 
     if (showFilters && availableFilters.isNotEmpty()) {
-        MobileCategoryFilterDialog(
+        MobileCategoryFilterOverlay(
             groups = availableFilters,
             selected = selectedFilters,
             onSelect = { selectedFilters = it },
             onDismiss = { showFilters = false },
         )
     }
+    }
 }
 
 @Composable
-private fun MobileCategoryFilterDialog(
+private fun MobileCategoryFilterOverlay(
     groups: List<CategoryFilterGroup>,
     selected: Map<String, String>,
     onSelect: (Map<String, String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        text = {
-            LazyColumn(
-                modifier = Modifier.heightIn(max = 430.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                groups.forEach { group ->
-                    item(key = "group:${group.key}") {
-                        Text(
-                            text = group.name.ifBlank { group.key },
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    item(key = "options:${group.key}") {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(group.options, key = { it.value }) { option ->
-                                val checked = selected[group.key] == option.value
-                                Text(
-                                    text = option.name.ifBlank { option.value },
-                                    fontSize = 12.sp,
-                                    color = if (checked) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(
-                                            if (checked) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.surfaceVariant,
-                                        )
-                                        .clickable {
+    val colors = com.onefilm.android.tv.mobileui.design.rememberMobileColors()
+    androidx.compose.foundation.layout.Box(
+        Modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = colors.card,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp)
+                // 卡片自身吃掉点击，避免点到卡片也关闭
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.mobile_filter_title),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.text,
+                )
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 430.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    groups.forEach { group ->
+                        item(key = "group:${group.key}") {
+                            Text(
+                                text = group.name.ifBlank { group.key },
+                                fontSize = 12.5.sp,
+                                color = colors.text3,
+                            )
+                        }
+                        item(key = "options:${group.key}") {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(group.options, key = { it.value }) { option ->
+                                    val checked = selected[group.key] == option.value
+                                    com.onefilm.android.tv.mobileui.design.MobileTag(
+                                        text = option.name.ifBlank { option.value },
+                                        selected = checked,
+                                        onClick = {
                                             onSelect(
                                                 if (checked) selected - group.key
                                                 else selected + (group.key to option.value),
                                             )
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                                )
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.onefilm.android.tv.mobileui.design.MobileButton(
+                        text = stringResource(R.string.mobile_filter_reset),
+                        modifier = Modifier.weight(1f),
+                        style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                        onClick = { onSelect(emptyMap()) },
+                    )
+                    com.onefilm.android.tv.mobileui.design.MobileButton(
+                        text = stringResource(R.string.mobile_filter_done),
+                        modifier = Modifier.weight(1f),
+                        style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Primary,
+                        onClick = onDismiss,
+                    )
+                }
             }
-        },
-        confirmButton = {},
-    )
+        }
+    }
 }

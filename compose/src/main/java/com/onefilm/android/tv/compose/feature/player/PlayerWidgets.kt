@@ -113,6 +113,21 @@ import androidx.compose.ui.res.stringResource
  * P1-4：从 PlayerControls 拆出，仅移动代码，行为不变。
  */
 
+/* ---------------- 播放器 TVOS UI 令牌（固定深色玻璃） ----------------
+ * 媒体沉浸场景固定深色，不跟随应用明暗主题；尺寸取画布设计值的一半
+ * （电视原生 1dp = 2px，画布 1dp = 1px）。
+ */
+internal val PlayerPanel = Color(0xF01C1C1E)
+internal val PlayerChip = Color(0x16FFFFFF)
+internal val PlayerChipOff = Color(0x0AFFFFFF)
+internal val PlayerLine = Color(0x24FFFFFF)
+internal val PlayerInk = Color(0xFFF5F5F7)
+internal val PlayerInk2 = Color(0xFF9A9AA0)
+internal val PlayerDimText = Color(0x61FFFFFF)
+internal val PlayerOnLight = Color(0xFF000000)
+internal val PlayerChipRadius = RoundedCornerShape(8.dp)
+internal val PlayerPanelRadius = RoundedCornerShape(13.dp)
+
 internal val Ink = Color(0xFFF5F5F7)
 internal val InkDim = Color(0x8AF5F5F7)
 internal val InkFaint = Color(0x4DF5F5F7)
@@ -146,7 +161,7 @@ internal fun SeekBar(
             .fillMaxWidth()
             // 6dp：只给轨道 2dp 留上下各 2dp，让时间/菜单能真正贴住轨道。
             // 焦点态圆点（直径 14dp）会上下各溢出 4dp，Compose 默认不裁剪，仍完整可见。
-            .height(6.dp)
+            .height(12.dp)
             .onFocusChanged { focused = it.isFocused }
             .focusable()
             .onKeyEvent { event ->
@@ -194,7 +209,7 @@ internal fun SeekBar(
     ) {
         val centerY = size.height / 2f
         // 扁平焦点态：不加边框/底色，只把轨道加粗、调亮，圆点放大。
-        val trackH = (if (focused) 4.dp else 2.dp).toPx()
+        val trackH = (if (focused) 8.dp else 4.dp).toPx()
         val trackAlpha = if (focused) 0.5f else 0.22f
         val fraction = (if (dragging) preview else position).toFloat()
             .coerceIn(0f, safeDuration.toFloat()) / safeDuration.toFloat()
@@ -212,7 +227,7 @@ internal fun SeekBar(
         )
         drawCircle(
             color = Ink,
-            radius = if (dragging || focused) 7.dp.toPx() else 5.dp.toPx(),
+            radius = if (dragging || focused) 14.dp.toPx() else 10.dp.toPx(),
             center = Offset(size.width * fraction, centerY),
         )
     }
@@ -233,16 +248,16 @@ internal fun MenuRow(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val measurer = rememberTextMeasurer()
-        val textStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        val spacing = 2.dp
-        val fullscreenWidth = 52.dp
-        val moreWidth = 52.dp
-        val minWidth = if (inline) 40.dp else 44.dp
+        val textStyle = TextStyle(fontSize = 25.sp, fontWeight = FontWeight.Medium)
+        val spacing = 12.dp
+        val fullscreenWidth = 64.dp
+        val moreWidth = 96.dp
+        val minWidth = 64.dp
         val widths = entries.map { entry ->
             val textWidth = with(density) {
                 measurer.measure(entry.label, textStyle).size.width.toDp()
             }
-            maxOf(textWidth + 18.dp, minWidth)
+            maxOf(textWidth + 40.dp, minWidth)
         }
         val available = (maxWidth - fullscreenWidth).coerceAtLeast(0.dp)
         var used = 0.dp
@@ -386,8 +401,8 @@ internal fun MenuText(
             .onFocusChanged { if (it.isFocused) onFocused?.invoke() }
             .then(longPressKey(entry.enabled, entry.onLongClick))
             .width(width)
-            .heightIn(min = 22.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(
                 when {
                     focused -> scheme.primary
@@ -396,9 +411,9 @@ internal fun MenuText(
                 },
             )
             .border(
-                1.dp,
-                if (focused) Color.Transparent else scheme.outline.copy(alpha = 0.4f),
-                RoundedCornerShape(8.dp),
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused) Color.Transparent else scheme.outline.copy(alpha = 0.4f),
+                shape = RoundedCornerShape(14.dp),
             )
             .combinedClickable(
                 interactionSource = interaction,
@@ -407,7 +422,7 @@ internal fun MenuText(
                 onClick = entry.onClick,
                 onLongClick = entry.onLongClick,
             )
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -417,10 +432,11 @@ internal fun MenuText(
                 entry.enabled -> scheme.onSurface
                 else -> scheme.onSurface.copy(alpha = 0.38f)
             },
-            fontSize = 12.sp,
+            fontSize = 25.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }
@@ -445,11 +461,11 @@ internal fun DlnaPopup(
     ) {
         Column(
             Modifier
-                .widthIn(max = 475.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .widthIn(max = 1220.dp)
+                .clip(RoundedCornerShape(26.dp))
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
                 .focusGroup()
-                .padding(8.dp),
+                .padding(horizontal = 28.dp, vertical = 30.dp),
         ) {
             when {
                 loading -> Text(stringResource(R.string.cast_searching), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
@@ -475,6 +491,8 @@ internal fun OverflowPopup(
     firstFocus: FocusRequester,
     onDismiss: () -> Unit,
 ) {
+    // 面板宽度按「更多」里的项目数自适应（最多 3 列），避免只剩一两项时留一大片空白
+    val columns = entries.size.coerceIn(1, 3)
     Box(
         Modifier
             .fillMaxSize()
@@ -483,21 +501,31 @@ internal fun OverflowPopup(
     ) {
         Column(
             Modifier
-                .widthIn(max = 475.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+                .width(panelWidth(columns, 10.dp))
+                .clip(RoundedCornerShape(26.dp))
+                .background(
+                    MaterialTheme.colorScheme.surface.copy(
+                        alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha,
+                    ),
+                )
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), RoundedCornerShape(26.dp))
                 .focusGroup()
-                .padding(8.dp),
+                .padding(horizontal = 28.dp, vertical = 30.dp),
         ) {
+            PlayerPanelTitle(stringResource(R.string.common_more), dark = false)
             LazyVerticalGrid(
-                columns = GridCells.Fixed(5),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp).focusGroup(),
+                columns = GridCells.Fixed(columns),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp).focusGroup(),
             ) {
                 itemsIndexed(entries) { index, entry ->
-                    MenuChip(
+                    VodMenuItem(
                         entry = entry,
+                        iconSize = 32.dp,
+                        labelSize = 30.sp,
+                        onDark = false,
+                        showBackground = true,
                         modifier = Modifier.fillMaxWidth().then(
                             if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                         ),
@@ -517,8 +545,8 @@ internal fun MenuChip(entry: PlayerMenuEntry, modifier: Modifier = Modifier) {
     Box(
         modifier
             .then(longPressKey(entry.enabled, entry.onLongClick))
-            .heightIn(min = 22.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(
                 when {
                     focused -> scheme.primary
@@ -527,9 +555,9 @@ internal fun MenuChip(entry: PlayerMenuEntry, modifier: Modifier = Modifier) {
                 },
             )
             .border(
-                1.dp,
-                if (focused) Color.Transparent else scheme.outline.copy(alpha = 0.4f),
-                RoundedCornerShape(8.dp),
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused) Color.Transparent else scheme.outline.copy(alpha = 0.4f),
+                shape = RoundedCornerShape(14.dp),
             )
             .combinedClickable(
                 interactionSource = interaction,
@@ -538,7 +566,7 @@ internal fun MenuChip(entry: PlayerMenuEntry, modifier: Modifier = Modifier) {
                 onClick = entry.onClick,
                 onLongClick = entry.onLongClick,
             )
-            .padding(vertical = 4.dp, horizontal = 4.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -548,7 +576,7 @@ internal fun MenuChip(entry: PlayerMenuEntry, modifier: Modifier = Modifier) {
                 entry.enabled -> scheme.onSurface
                 else -> scheme.onSurface.copy(alpha = 0.38f)
             },
-            fontSize = 12.sp,
+            fontSize = 25.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -557,29 +585,80 @@ internal fun MenuChip(entry: PlayerMenuEntry, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun PanelScrim(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun PlayerPanelTitle(text: String, hint: String? = null, dark: Boolean = false) {
+    Column(Modifier.padding(start = 4.dp, bottom = 12.dp)) {
+        Text(
+            text = text,
+            color = if (dark) Ink else MaterialTheme.colorScheme.onSurface,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (hint != null) {
+            Text(
+                text = hint,
+                color = if (dark) InkDim else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 22.sp,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 面板遮罩 + 卡片。
+ *
+ * 默认尺寸是播放器 1920 画布下的值；直播播放器（[com.onefilm.android.tv.compose.feature.live.LivePlayerRoute]）
+ * 不在画布里，会传入原生 dp，避免在手机上被放大到铺满全屏。
+ *
+ * [width] 为内容自适应宽度（由 [panelWidth] 按列数算出）；为空时按 [maxWidth] 撑满。
+ */
+@Composable
+internal fun PanelScrim(
+    onDismiss: () -> Unit,
+    maxWidth: androidx.compose.ui.unit.Dp = 1220.dp,
+    width: androidx.compose.ui.unit.Dp? = null,
+    corner: androidx.compose.ui.unit.Dp = 26.dp,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues =
+        androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp, vertical = 30.dp),
+    content: @Composable () -> Unit,
+) {
     Box(
         // 用 pointerInput 而不是 clickable：遮罩本身不能成为焦点目标，
         // 否则方向键会把焦点从面板移到遮罩上。
         Modifier
             .fillMaxSize()
-            .background(Color.Transparent)
+            .background(Color.Black.copy(alpha = 0.24f))
             .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
         contentAlignment = Alignment.Center,
     ) {
         Column(
             Modifier
-                .widthIn(max = 475.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+                .then(if (width != null) Modifier.width(width) else Modifier.widthIn(max = maxWidth))
+                .clip(RoundedCornerShape(corner))
+                .background(
+                    MaterialTheme.colorScheme.surface.copy(
+                        alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha,
+                    ),
+                )
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), RoundedCornerShape(corner))
                 .focusGroup()
                 .pointerInput(Unit) { detectTapGestures { } }
-                .padding(8.dp),
+                .padding(contentPadding),
         ) {
             content()
         }
     }
 }
+
+/** 面板列宽上限：5 列时总宽 1212dp，仍在 1220dp 画布内。 */
+internal val PanelColumnWidth = 220.dp
+
+/** 面板列数：按内容项数决定，最少 2 列，最多 5 列。 */
+internal fun panelColumns(count: Int): Int = count.coerceIn(2, 5)
+
+/** 按列数算面板宽度：列宽 + 间距 + 左右内容内边距（28dp × 2）。 */
+internal fun panelWidth(columns: Int, gap: androidx.compose.ui.unit.Dp = 14.dp): androidx.compose.ui.unit.Dp =
+    PanelColumnWidth * columns + gap * (columns - 1).coerceAtLeast(0) + 56.dp
 
 @Composable
 internal fun IconAction(
@@ -619,7 +698,7 @@ internal fun TextAction(text: String, onClick: () -> Unit) {
     val focused by interaction.collectIsFocusedAsState()
     Box(
         Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(if (focused) Press else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -627,7 +706,7 @@ internal fun TextAction(text: String, onClick: () -> Unit) {
         Text(
             text,
             color = if (focused) Color.Black else Ink,
-            fontSize = 12.sp,
+            fontSize = 25.sp,
             fontWeight = FontWeight.Medium,
         )
     }
@@ -648,8 +727,8 @@ internal fun FlatTile(
     Box(
         modifier
             .then(longPressKey(enabled, onLongClick))
-            .clip(RoundedCornerShape(8.dp))
-            .heightIn(min = 22.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .heightIn(min = 64.dp)
             .background(
                 when {
                     emphasis -> scheme.primary.copy(alpha = 0.85f)
@@ -659,9 +738,9 @@ internal fun FlatTile(
                 },
             )
             .border(
-                1.dp,
-                if (focused || emphasis) Color.Transparent else scheme.outline.copy(alpha = 0.4f),
-                RoundedCornerShape(8.dp),
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused || emphasis) Color.Transparent else scheme.outline.copy(alpha = 0.4f),
+                shape = RoundedCornerShape(14.dp),
             )
             .combinedClickable(
                 interactionSource = interaction,
@@ -670,16 +749,16 @@ internal fun FlatTile(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(horizontal = 4.dp, vertical = 4.dp),        contentAlignment = Alignment.Center,
+            .padding(horizontal = 20.dp, vertical = 8.dp),        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             color = when {
-                focused || emphasis -> scheme.onPrimary
+                emphasis || focused -> scheme.onPrimary
                 !enabled -> scheme.onSurface.copy(alpha = 0.38f)
                 else -> scheme.onSurface
             },
-            fontSize = 12.sp,
+            fontSize = 25.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

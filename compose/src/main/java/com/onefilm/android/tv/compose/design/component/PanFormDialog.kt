@@ -129,7 +129,7 @@ fun PanFormDialog(
         message?.let { text ->
             Text(
                 text = text,
-                fontSize = 12.sp,
+                fontSize = 20.sp,
                 color = if (messageOk) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {

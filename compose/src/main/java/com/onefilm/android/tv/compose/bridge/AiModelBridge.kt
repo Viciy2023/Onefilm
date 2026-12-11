@@ -44,4 +44,25 @@ interface AiModelBridge {
 
     /** 删除已安装的模型。 */
     fun delete()
+
+    // ---- 按模型 code 操作（模型库逐行下载/删除；默认实现保持旧行为） ----
+
+    /** 正在下载的模型 code；null 表示空闲。 */
+    val downloadingCode: State<String?>
+
+    /** 指定模型是否已安装且校验通过。 */
+    fun isInstalled(code: String): Boolean = isInstalled()
+
+    /** 指定模型已安装占用字节数。 */
+    fun installedBytes(code: String): Long = installedBytes()
+
+    /** 下载指定模型（不影响当前识别语种）。 */
+    fun download(
+        code: String,
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+        onDone: (ok: Boolean, message: String?) -> Unit,
+    ): AutoCloseable = download(onProgress, onDone)
+
+    /** 删除指定模型。 */
+    fun delete(code: String) = delete()
 }

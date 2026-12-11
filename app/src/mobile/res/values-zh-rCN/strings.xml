@@ -31,7 +31,7 @@
     <!-- Device -->
     <string name="device_select">选择装置</string>
     <string name="device_offline">装置已离线</string>
-    <string name="device_scan">请扫描壹影 QRCode 进行绑定</string>
+    <string name="device_scan">请扫描壹家影院 QRCode 进行绑定</string>
 
     <!-- Control -->
     <string name="control_speed">倍速</string>
@@ -62,7 +62,7 @@
     </string-array>
 
     <!-- Mobile App -->
-    <string name="mobile_app_brand">壹影</string>
+    <string name="mobile_app_brand">壹家影院</string>
     <string name="mobile_tab_home">首页</string>
     <string name="mobile_tab_continue">继续观看</string>
     <string name="mobile_tab_library">收藏</string>
@@ -74,13 +74,23 @@
     <string name="mobile_search_clear">清空</string>
     <string name="mobile_search_idle">输入关键词，开始聚合搜索</string>
     <string name="mobile_search_empty">没有找到「%1$s」</string>
-    <string name="mobile_search_result_count">找到 %1$d 个结果</string>
+    <string name="mobile_search_result_count">共 %1$d 个结果</string>
     <string name="mobile_search_searching">搜索中</string>
     <string name="mobile_library_delete_confirm">删除这条记录？</string>
     <string name="mobile_library_netdisk">网盘</string>
     <string name="mobile_library_history">历史</string>
+    <string name="mobile_empty_favorites_title">还没有收藏</string>
+    <string name="mobile_empty_favorites_desc">在详情页点「收藏」，之后就能在这里快速找到</string>
+    <string name="mobile_empty_history_title">还没有观看记录</string>
+    <string name="mobile_empty_history_desc">看过的影片会自动出现在这里，可左滑删除</string>
+    <string name="mobile_filter_title">筛选</string>
+    <string name="mobile_filter_reset">重置</string>
+    <string name="mobile_filter_done">完成</string>
+    <string name="mobile_empty_netdisk_desc">支持 WebDAV / Alist，添加后可直接浏览并播放网盘里的影片</string>
+    <string name="mobile_desc_expand">展开全部</string>
+    <string name="mobile_desc_collapse">收起</string>
     <string name="mobile_library_empty">这里还没有内容</string>
-    <string name="mobile_library_swipe_hint">向左或向右滑动条目可删除</string>
+    <string name="mobile_library_swipe_hint">左滑删除</string>
     <string name="mobile_unnamed">未命名</string>
     <string name="mobile_live_desc">打开直播频道列表，选择频道开始观看</string>
     <string name="mobile_live_open">打开直播</string>
@@ -206,4 +216,19 @@
     <string name="mobile_searching_source">正在搜索可用站点…</string>
     <string name="mobile_no_source">没有找到播放源</string>
     <string name="mobile_other_sites">其他可用站点</string>
+    <string name="mobile_go_home">去首页看看</string>
+    <string name="mobile_history_progress">看到 %1$s / %2$s</string>
+    <string name="mobile_netdisk_configured">已配置网盘</string>
+    <string name="mobile_required">必填</string>
+    <string name="mobile_optional">可选</string>
+    <string name="mobile_reverse_order">倒序</string>
+    <string name="mobile_netdisk_empty_title">还没有网盘</string>
+    <string name="mobile_update_latest">已是最新版本</string>
+    <string name="mobile_update_checking">正在检查更新…</string>
+    <string name="mobile_library_long_press_hint">长按删除</string>
+    <string name="mobile_library_delete_desc">该记录会从本机移除，不影响接口里的内容。</string>
+    <string name="mobile_home_error_eyebrow">加载失败</string>
+    <string name="mobile_home_error_title">首页数据没有加载出来</string>
+    <string name="mobile_home_error_desc">接口地址可能失效，或当前网络不可用。可以先去配置接口，或直接重试。</string>
+    <string name="mobile_home_error_footer">已保存的接口不会因为这次失败被清除</string>
 </resources>

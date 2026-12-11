@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,7 +40,12 @@ import androidx.compose.ui.res.stringResource
 import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.design.KeepScreenOn
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +63,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -67,9 +75,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import com.onefilm.android.tv.compose.feature.player.FlatTile
-import com.onefilm.android.tv.compose.host.LiveBackDialog
-import com.onefilm.android.tv.compose.host.LiveStartupErrorDialog
+import com.onefilm.android.tv.compose.design.tvos.TvosLiveBackDialog
+import com.onefilm.android.tv.compose.design.tvos.TvosLiveErrorDialog
 import com.onefilm.android.tv.compose.feature.player.PanelScrim
+import com.onefilm.android.tv.compose.feature.player.panelWidth
 import com.onefilm.android.tv.compose.feature.player.PlayerChromeHost
 import com.onefilm.android.tv.compose.feature.player.PlayerControls
 import com.onefilm.android.tv.compose.feature.player.PlayerUiSession
@@ -130,6 +139,10 @@ fun LivePlayerRoute(
     lines: List<LiveLineItem> = emptyList(),
     lineIndex: Int = 0,
     onSelectLine: (Int) -> Unit = {},
+    /** 长按已收藏频道时待确认移除的频道名；非空时弹出确认框。 */
+    favoriteRemovalName: String? = null,
+    onConfirmFavoriteRemoval: () -> Unit = {},
+    onCancelFavoriteRemoval: () -> Unit = {},
     brightnessHint: Float? = null,
     volumeHint: Int? = null,
     modifier: Modifier = Modifier,
@@ -151,6 +164,18 @@ fun LivePlayerRoute(
         onBrowseVisibleChange(browseVisible)
     }
     var epgVisible by remember { mutableStateOf(false) }
+    // 底栏第二行：当前频道正在播的节目单；没有节目单时由 PlayerControls 显示北京时间
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(30_000)
+        }
+    }
+    val currentEpg = remember(epg, nowMs) {
+        epg.firstOrNull { it.startMs > 0L && nowMs in it.startMs until it.endMs }
+    }
+    val currentProgram = currentEpg?.title.orEmpty()
     var linePanelVisible by remember { mutableStateOf(false) }
     val lineFirstFocus = remember { FocusRequester() }
     LaunchedEffect(linePanelVisible) {
@@ -201,6 +226,17 @@ fun LivePlayerRoute(
         browseVisible = false
     }
 
+    // 直播播放器整体并入 1920 画布：加载页、亮度/音量 OSD、锁屏/旋转按钮、
+    // 线路弹窗与底栏/中央按钮统一由 TvosTheme 管理（内层 PlayerControls 的画布会提前返回）。
+    // 启动页要跟 App 启动页（EntryActivity，原生 dp/sp）逐像素一致，
+    // 所以先把系统密度存一份，画布内的 LiveSplash 用这份密度渲染。
+    val systemDensity = androidx.compose.ui.platform.LocalDensity.current
+    val liveDark = when (com.onefilm.android.tv.compose.design.ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
+    com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = liveDark) {
     Box(
         modifier = modifier
             .background(Color.Black)
@@ -281,6 +317,10 @@ fun LivePlayerRoute(
             initiallyShowControls = false,
             hideControls = browseVisible,
             extraOverlayOpen = linePanelVisible,
+            liveProgram = currentProgram,
+            liveChannelName = channels.getOrNull(channelIndex)?.name,
+            liveProgramStartMs = currentEpg?.startMs ?: 0L,
+            liveProgramEndMs = currentEpg?.endMs ?: 0L,
             modifier = Modifier.fillMaxSize(),
         )
         if (browseVisible) {
@@ -319,23 +359,29 @@ fun LivePlayerRoute(
                     onUserAction = { lastAction = SystemClock.uptimeMillis() },
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .fillMaxHeight()
-                        .padding(24.dp),
+                        .fillMaxHeight(),
                 )
             }
         }
-        if (isMobile && controlsVisible) {
+        // 锁屏后控制条会超时隐藏，但解锁按钮必须常驻（否则锁死后无法解锁）。
+        // 规则与点播 MobilePlayerLockLayer 一致：锁屏时只留右侧半透明解锁键。
+        if (isMobile && (controlsVisible || isLocked)) {
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(end = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(end = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FuncButton(if (isLocked) "解锁" else "锁屏") { onToggleLock() }
-                FuncButton("旋转") { onRotate() }
-                FuncButton("投屏") { onCast() }
+                FuncButton(
+                    icon = if (isLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
+                    contentDescription = if (isLocked) "解锁" else "锁屏",
+                    alpha = if (isLocked) 0.55f else 1f,
+                ) { onToggleLock() }
+                if (!isLocked) {
+                    FuncButton(icon = Icons.Outlined.ScreenRotation, contentDescription = "旋转屏幕") { onRotate() }
+                }
             }
         }
         brightnessHint?.let { HintOsd("亮度", "${(it * 100).toInt()}%") }
@@ -343,37 +389,51 @@ fun LivePlayerRoute(
         if (loading && splashAlpha < 0.01f) {
             CircularProgressIndicator(
                 color = Color.White,
-                modifier = Modifier.align(Alignment.Center),
+                strokeWidth = 7.dp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(84.dp),
             )
         }
         // 启动页在错误提示下面：换源失败时错误文案仍可见
         if (splashAlpha > 0.01f) {
-            LiveSplash(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = splashAlpha },
-            )
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides systemDensity,
+            ) {
+                LiveSplash(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = splashAlpha },
+                )
+            }
         }
         if (!replayTitle.isNullOrBlank()) {
             Text(
                 text = stringResource(R.string.live_replay_now, replayTitle),
                 color = Color.White,
-                fontSize = 14.sp,
+                fontSize = 28.sp,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 16.dp, end = 16.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .padding(top = 32.dp, end = 32.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(Color.Black.copy(alpha = 0.6f))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
             )
         }
         if (linePanelVisible) {
-            PanelScrim(onDismiss = { linePanelVisible = false }) {
+            // 直播播放器不在 1920 画布里：这里用原生 dp，避免面板被画布值撑满整屏。
+            PanelScrim(
+                onDismiss = { linePanelVisible = false },
+                maxWidth = 1220.dp,
+                width = panelWidth(3),
+                corner = 26.dp,
+                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 30.dp),
+            ) {
                 val lineListState = rememberLazyListState()
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
                     state = lineListState,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     itemsIndexed(lines) { index, line ->
                         LiveLineRow(
@@ -390,7 +450,7 @@ fun LivePlayerRoute(
             }
         }
         if (showBackDialog) {
-            LiveBackDialog(
+            TvosLiveBackDialog(
                 startupLive = startupLive,
                 onExitApp = {
                     showBackDialog = false
@@ -404,27 +464,47 @@ fun LivePlayerRoute(
             )
         }
         if (startupError != null) {
-            LiveStartupErrorDialog(
+            TvosLiveErrorDialog(
                 message = startupError,
                 onBackToVod = onStartupErrorConfirm,
                 onCancel = onStartupErrorDismiss,
             )
         }
+        if (favoriteRemovalName != null) {
+            com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
+                title = stringResource(R.string.live_favorite_remove_title),
+                message = stringResource(R.string.live_favorite_remove_message, favoriteRemovalName),
+                confirmLabel = stringResource(R.string.live_favorite_remove_confirm),
+                onConfirm = onConfirmFavoriteRemoval,
+                onDismiss = onCancelFavoriteRemoval,
+            )
+        }
+    }
     }
 }
 
-/** 手机侧边功能按钮（锁屏 / 旋转）。 */
+/** 手机侧边功能按钮（锁屏 / 旋转）：图标样式，与底栏一致。 */
 @Composable
-private fun FuncButton(label: String, onClick: () -> Unit) {
+private fun FuncButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    alpha: Float = 1f,
+    onClick: () -> Unit,
+) {
     Box(
         modifier = Modifier
-            .size(52.dp)
+            .size(96.dp)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.5f))
+            .background(Color.Black.copy(alpha = 0.5f * alpha))
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = label, color = Color.White, fontSize = 11.sp)
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White.copy(alpha = alpha),
+            modifier = Modifier.size(46.dp),
+        )
     }
 }
 
@@ -434,23 +514,26 @@ private fun HintOsd(label: String, value: String) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = 160.dp),
+            .padding(bottom = 320.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(Color.Black.copy(alpha = 0.65f))
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+                .padding(horizontal = 48.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = label, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-            Text(text = value, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(text = label, color = Color.White.copy(alpha = 0.8f), fontSize = 26.sp)
+            Text(text = value, color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
 
-/** 与「线路导航」LineRow 同一套视觉：26dp 高、8dp 圆角、主题色描边。 */
+/**
+ * 直播线路行：与「请选择首页数据源」站点卡片同一套视觉——
+ * 有底色、无描边、圆角 10dp；当前线路用略深的底色 + 「当前」标签，聚焦时整行反色。
+ */
 @Composable
 private fun LiveLineRow(
     line: LiveLineItem,
@@ -461,24 +544,24 @@ private fun LiveLineRow(
     var focused by remember { mutableStateOf(false) }
     val bringIntoView = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(13.dp)
+    val scheme = MaterialTheme.colorScheme
     val background = when {
-        current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-        focused -> MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        focused -> scheme.primary
+        current -> scheme.surfaceVariant.copy(alpha = 0.95f)
+        else -> scheme.surfaceVariant.copy(alpha = 0.55f)
     }
-    val borderColor = when {
-        focused -> MaterialTheme.colorScheme.primary
-        current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.outline
-    }
+    val contentColor = if (focused) scheme.onPrimary else scheme.onSurface
+    val metaColor = if (focused) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant
+    // 「支持回放」按规范用绿色：浅色主题用深绿保证对比度，聚焦反色/暗色主题用亮绿。
+    val isLight = scheme.background.luminance() > 0.5f
+    val replayColor = if (focused || !isLight) Color(0xFF30D158) else Color(0xFF1E9E4A)
     Row(
         Modifier
             .fillMaxWidth()
-            .height(26.dp)
+            .height(64.dp)
             .clip(shape)
             .background(background)
-            .border(width = if (focused) 2.dp else 1.dp, color = borderColor, shape = shape)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .bringIntoViewRequester(bringIntoView)
             .onFocusChanged {
@@ -486,35 +569,43 @@ private fun LiveLineRow(
                 if (it.isFocused) scope.launch { bringIntoView.bringIntoView() }
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "第${line.number}条线路",
-            fontSize = 13.sp,
+            fontSize = 25.sp,
             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
         )
+        if (current) {
+            Text(
+                text = stringResource(R.string.home_pick_site_current),
+                fontSize = 19.sp,
+                color = metaColor,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 16.dp),
+            )
+        }
+        Spacer(Modifier.weight(1f))
         Text(
             text = if (line.replay) "支持回放" else "不支持回放",
-            fontSize = 11.sp,
-            color = if (line.replay) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 21.sp,
+            color = if (line.replay) replayColor else metaColor,
         )
         Text(
             text = if (line.ipv6) "IPV6" else "IPV4",
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 8.dp),
+            fontSize = 21.sp,
+            color = metaColor,
+            modifier = Modifier.padding(start = 16.dp),
         )
         Text(
             text = line.delayMs?.let { "${it}ms" } ?: "—",
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 8.dp).width(50.dp),
+            fontSize = 21.sp,
+            color = metaColor,
+            modifier = Modifier.padding(start = 16.dp).width(96.dp),
         )
     }
 }

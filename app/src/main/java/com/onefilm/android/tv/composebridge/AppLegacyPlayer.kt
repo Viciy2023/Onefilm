@@ -49,6 +49,8 @@ class AppLegacyPlayer : LegacyPlayer {
     private var boundView: PlayerView? = null
     private var renderMode: Int = PlayerSetting.RENDER_SURFACE
     private var standalone = false
+    /** release() 幂等：退出路径与 onDestroy 都会调用，避免重复解绑。 */
+    private var released = false
     override var listener: LegacyPlayerListener? = null
 
     override val player: Player?
@@ -196,6 +198,9 @@ class AppLegacyPlayer : LegacyPlayer {
                         name = format.label ?: format.language ?: format.id ?: context.getString(R.string.player_track_name, i + 1),
                         format = TrackUtil.describeFormat(format),
                         selected = group.isTrackSelected(i),
+                        language = format.language.orEmpty(),
+                        codec = format.codecs.orEmpty(),
+                        channels = if (format.channelCount == androidx.media3.common.C.LENGTH_UNSET) 0 else format.channelCount,
                     ),
                 )
             }
@@ -305,11 +310,15 @@ class AppLegacyPlayer : LegacyPlayer {
     }
 
     override fun release() {
+        if (released) return
+        released = true
         // 解绑不足以停止播放：PlaybackService 是前台服务，可能仍有媒体客户端连着。
-        // 这里先让它停止播放并关掉自己，再解绑，否则退出播放页后声音会一直在后台响。
+        // 先显式停掉播放（直播的 media3 会话不会因为解绑自动停），再让服务关闭。
+        runCatching { manager?.player?.stop() }
+        runCatching { manager?.player?.clearMediaItems() }
         runCatching { service?.shutdown() }
         runCatching { context.unbindService(connection) }
-        if (standalone) manager?.release()
+        if (standalone) runCatching { manager?.release() }
         manager = null
         service = null
         pendingStart = null

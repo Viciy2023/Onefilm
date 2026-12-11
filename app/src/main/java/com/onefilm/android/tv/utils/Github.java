@@ -1,7 +1,7 @@
 package com.onefilm.android.tv.utils;
 
 /**
- * GitHub is only the APK distribution channel for OneFilm/壹影.
+ * GitHub is only the APK distribution channel for OneFilm/壹家影院.
  * Update metadata is hosted on R2 (see BuildConfig.UPDATE_STABLE_URL).
  */
 public class Github {

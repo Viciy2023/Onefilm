@@ -6,7 +6,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
-import android.widget.Toast;
+import com.onefilm.android.tv.compose.design.tvos.TvosToast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.app.NotificationChannelCompat;
@@ -22,7 +22,6 @@ public class Notify {
     public static final String DEFAULT = "default";
     public static final int ID = 9527;
     private AlertDialog mDialog;
-    private Toast mToast;
 
     private static class Loader {
         static volatile Notify INSTANCE = new Notify();
@@ -75,8 +74,7 @@ public class Notify {
     }
 
     private void makeText(String text) {
-        if (mToast != null) mToast.cancel();
-        mToast = Toast.makeText(App.get(), text, Toast.LENGTH_LONG);
-        mToast.show();
+        // 统一 tvOS 轻提示样式（panel 底 + 12dp 圆角 + 「ONEFILM 提示您：」前缀）。
+        TvosToast.show(App.get(), text);
     }
 }

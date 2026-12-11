@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -164,6 +166,8 @@ fun MobileApp() {
     var tab by rememberSaveable { mutableStateOf(MobileTab.HOME) }
     // 「继续观看」页默认打开「历史」。
     var libraryTab by rememberSaveable { mutableIntStateOf(1) }
+    /** 设置页当前是否在子页（子页隐藏顶部品牌行）。 */
+    var settingsSubpage by remember { mutableStateOf(false) }
     var categoryTarget by remember { mutableStateOf<HomeCategory?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchHistory by remember { mutableStateOf(MobileSearchHistory.load(context)) }
@@ -468,11 +472,13 @@ fun MobileApp() {
         )
     }
     panLink?.let { url ->
-        com.onefilm.android.tv.compose.design.component.PanQrDialog(
+        com.onefilm.android.tv.mobileui.design.MobileQrDialog(
             title = "扫码打开网页版配置中心",
             message = "用手机扫码打开链接。",
             content = url,
-        ) { panLink = null }
+            closeText = stringResource(com.onefilm.android.tv.compose.R.string.pan_close),
+            onClose = { panLink = null },
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -537,6 +543,16 @@ fun MobileApp() {
             MobileSearchResultsScreen(
                 keyword = current.keyword,
                 onBack = { screen = MobileScreen.Root },
+                onSelectTab = { selected ->
+                    exitSearch()
+                    if (selected == MobileTab.LIVE) {
+                        openLive()
+                    } else {
+                        categoryTarget = null
+                        tab = selected
+                    }
+                    screen = MobileScreen.Root
+                },
                 onCardClick = { card ->
                     screen = MobileScreen.Detail(
                         key = card.key,
@@ -603,13 +619,18 @@ fun MobileApp() {
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
     ) {
-        MobileTopBar()
-        // 搜索栏长期固定在品牌行下方，占满整行。
-        MobileSearchBar(
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
-            onSubmit = { submitSearch() },
-        )
+        // 设置子页不显示品牌行（预览 05–15 直接以「‹ 标题」起页），分类页同理（预览 02）。
+        if (!(tab == MobileTab.SETTINGS && settingsSubpage) && categoryTarget == null) {
+            MobileTopBar()
+        }
+        // 搜索栏固定在品牌行下方；设置、继续观看、分类页不显示（预览 04–15、17–19、02 都没有搜索区）。
+        if (tab != MobileTab.SETTINGS && tab != MobileTab.LIBRARY && categoryTarget == null) {
+            MobileSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                onSubmit = { submitSearch() },
+            )
+        }
         Box(Modifier.weight(1f)) {
             val category = categoryTarget
             when {
@@ -632,6 +653,7 @@ fun MobileApp() {
                     MobileTab.HOME -> MobileHomeScreen(
                         state = homeState,
                         onRetry = { homeRefresh++ },
+                        onOpenConfig = { tab = MobileTab.SETTINGS },
                         onCardClick = ::openSearchFirst,
                         onCategoryClick = { categoryTarget = it },
                         onHomeClick = { showSitePicker = true },
@@ -640,6 +662,7 @@ fun MobileApp() {
                         dataSource = ComposeDependencies.libraryDataSource,
                         initialTab = libraryTab,
                         onTabChange = { libraryTab = it },
+                        onGoHome = { tab = MobileTab.HOME },
                         onCardClick = ::openCardDirect,
                         onPlayNetdisk = { playback, entry ->
                             val name = entry.name.ifBlank {
@@ -667,6 +690,23 @@ fun MobileApp() {
                         onConfigChanged = { homeRefresh++ },
                         panelMode = true,
                         onRequestClose = { tab = MobileTab.HOME },
+                        onCheckUpdate = {
+                            // 手动检查更新：复用启动时同一条检查链路；没有新版本时给出提示。
+                            runCatching {
+                                ComposeDependencies.updateDataSource.check { info ->
+                                    if (info == null) {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            context.getString(R.string.mobile_update_latest),
+                                            android.widget.Toast.LENGTH_SHORT,
+                                        ).show()
+                                    } else {
+                                        updateInfo = info
+                                    }
+                                }
+                            }
+                        },
+                        onSubpageChanged = { settingsSubpage = it },
                     )
                 }
             }
@@ -693,7 +733,7 @@ fun MobileApp() {
     }
 }
 
-/** 顶部品牌行：ONEFILM 与「壹影」同一行居中。 */
+/** 顶部品牌行：ONEFILM 与「壹家影院」同一行居中。 */
 @Composable
 private fun MobileTopBar() {
     Row(
@@ -701,7 +741,7 @@ private fun MobileTopBar() {
             .fillMaxWidth()
             .padding(horizontal = 18.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
-        // 壹影与 ONEFILM 底端对齐。
+        // 壹家影院与 ONEFILM 底端对齐。
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(
@@ -745,78 +785,75 @@ private fun MobileSearchBar(
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-            modifier = Modifier.weight(1f).height(34.dp),
+            // 去掉右侧「搜索」按钮后输入框整行铺满；软键盘回车即搜（ImeAction.Search 已就绪）。
+            modifier = Modifier.fillMaxWidth().height(40.dp),
             decorationBox = { innerTextField ->
-                Box(
+                Row(
                     Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                        .border(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                            RoundedCornerShape(10.dp),
-                        )
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.CenterStart,
+                        .clip(RoundedCornerShape(12.dp))
+                        // 预览里搜索框是无边框的纯填充块
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (query.isEmpty()) {
-                        Text(
-                            stringResource(R.string.mobile_search_hint),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
-                        )
+                    // 与预览一致：搜索框左侧一个放大镜图标
+                    androidx.compose.material3.Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                stringResource(R.string.mobile_search_hint),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 13.sp,
+                            )
+                        }
+                        innerTextField()
                     }
-                    innerTextField()
                 }
             },
         )
-        Button(
-            onClick = onSubmit,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.height(34.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-        ) { Text(stringResource(R.string.menu_search), fontSize = 13.sp) }
     }
 }
 
-/** 底部导航：无边框，选中项用主题色高亮；图标在左、文字在右。 */
+/** 底部导航：上图标下文字（预览 10.1），选中用主文字色 + SemiBold，不做胶囊底。 */
 @Composable
 private fun MobileNavBar(selected: MobileTab, onSelect: (MobileTab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MobileTab.entries.forEach { tab ->
             val active = tab == selected
-            val tint = if (active) MaterialTheme.colorScheme.primary
+            val tint = if (active) MaterialTheme.colorScheme.onBackground
             else MaterialTheme.colorScheme.onSurfaceVariant
-            Row(
+            Column(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                        else Color.Transparent,
-                    )
                     .clickable { onSelect(tab) }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 androidx.compose.material3.Icon(
                     imageVector = tab.icon,
                     contentDescription = stringResource(tab.labelRes),
                     tint = tint,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = stringResource(tab.labelRes),
                     color = tint,
-                    fontSize = 13.sp,
+                    fontSize = 10.5.sp,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 )
             }
@@ -828,25 +865,23 @@ private fun MobileNavBar(selected: MobileTab, onSelect: (MobileTab) -> Unit) {
 private fun MobileHomeScreen(
     state: HomeUiState,
     onRetry: () -> Unit,
+    onOpenConfig: () -> Unit,
     onCardClick: (MediaCard) -> Unit,
     onCategoryClick: (HomeCategory) -> Unit,
     onHomeClick: () -> Unit,
 ) {
-    // 「主页」chip 常驻：没有接口 / 加载失败时也要能点开首页数据源面板
-    val loadedCategories = (state as? HomeUiState.Content)?.feed?.categories.orEmpty()
     Column(Modifier.fillMaxSize()) {
-        if (state !is HomeUiState.Content) {
-            MobileHomeCategoryChips(
-                categories = emptyList(),
-                chipsHeight = 46.dp,
-                onCategoryClick = onCategoryClick,
-                onHomeClick = onHomeClick,
-            )
-        }
         when (state) {
             HomeUiState.Loading -> MobileLoading()
-            HomeUiState.Empty -> MobileStatus(stringResource(R.string.mobile_home_empty), onRetry)
-            is HomeUiState.Error -> MobileStatus(state.message, onRetry)
+            HomeUiState.Empty -> MobileWelcomeScreen(
+                onOpenConfig = onOpenConfig,
+                onRetry = onRetry,
+            )
+            is HomeUiState.Error -> MobileWelcomeScreen(
+                errorMessage = state.message,
+                onOpenConfig = onOpenConfig,
+                onRetry = onRetry,
+            )
             is HomeUiState.Content -> MobileHomeContent(state, onCardClick, onCategoryClick, onHomeClick)
         }
     }
@@ -924,25 +959,21 @@ private fun MobileHomeContent(
                 }
             }
         } else {
-            // 把行间距、内边距算进固定高度，避免最后一行被裁掉。
-            val fixed = chipsHeight + sectionGap * (if (hasChips) 1 else 0) + rowGap * 2 + vPad * 2
-            val rowHeight = ((maxHeight - fixed) / 3).coerceAtLeast(96.dp)
-            val cardWidth = (rowHeight * 2f / 3f).coerceAtLeast(64.dp)
-
-            Column(
-                Modifier.fillMaxSize().padding(horizontal = hPad, vertical = vPad),
-                verticalArrangement = Arrangement.spacedBy(sectionGap),
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                // 竖向 3 列（预览 01）：整页纵向滚动，分类胶囊作为整行。
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = hPad, vertical = vPad),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                MobileHomeCategoryChips(feed.categories, chipsHeight, onCategoryClick, onHomeClick)
-                if (hasRecommend) {
-                    MobileHomeSection(
-                        title = null,
-                        items = recommendation!!,
-                        rows = 3,
-                        rowHeight = rowHeight,
-                        cardWidth = cardWidth,
-                        rowGap = rowGap,
-                        onCardClick = onCardClick,
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    MobileHomeCategoryChips(feed.categories, chipsHeight, onCategoryClick, onHomeClick)
+                }
+                items(recommendation!!) { card ->
+                    com.onefilm.android.tv.mobileui.component.MobilePosterCardFill(
+                        card = card,
+                        onClick = { onCardClick(card) },
                     )
                 }
             }
@@ -965,30 +996,17 @@ private fun MobileHomeCategoryChips(
     ) {
         item {
             // 「主页」= 当前页；再点一次弹出「选择首页数据源」。
-            Text(
+            com.onefilm.android.tv.mobileui.design.MobileTag(
                 text = homeLabel,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimary,
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clickable { onHomeClick() }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                selected = true,
+                onClick = { onHomeClick() },
             )
         }
         items(categories) { category ->
-            Text(
+            com.onefilm.android.tv.mobileui.design.MobileTag(
                 text = category.name,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                    .clickable { onCategoryClick(category) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                selected = false,
+                onClick = { onCategoryClick(category) },
             )
         }
     }
@@ -1123,26 +1141,21 @@ private fun MobileSearchScreen(
                         showSite = true,
                         onCardClick = onCardClick,
                     )
-                } else BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                    // 4 行起步，屏幕更高时按可用高度增加行数（平板），列的宽度跟随行高。
-                    val rowGap = 8.dp
-                    val minRowHeight = 120.dp
-                    val rows = ((maxHeight + rowGap) / (minRowHeight + rowGap))
-                        .toInt()
-                        .coerceAtLeast(4)
-                    val rowHeight = ((maxHeight - rowGap * (rows - 1)) / rows)
-                        .coerceAtLeast(96.dp)
-                    val cardWidth = rowHeight * 2f / 3f
-                    MobileHorizontalGrid(
-                        items = current.items,
-                        rows = rows,
-                        rowHeight = rowHeight,
-                        cardWidth = cardWidth,
-                        rowGap = rowGap,
-                        colGap = 10.dp,
-                        showSite = true,
-                        onCardClick = onCardClick,
-                    )
+                } else androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    // 竖向 3 列（与首页/分类/搜索结果同一套）
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(current.items) { card ->
+                        com.onefilm.android.tv.mobileui.component.MobilePosterCardFill(
+                            card = card,
+                            showSite = true,
+                            onClick = { onCardClick(card) },
+                        )
+                    }
                 }
             }
         }
@@ -1154,6 +1167,7 @@ private fun MobileLibraryScreen(
     dataSource: LibraryDataSource,
     initialTab: Int,
     onTabChange: (Int) -> Unit,
+    onGoHome: () -> Unit = {},
     onCardClick: (MediaCard) -> Unit,
     onPlayNetdisk: (com.onefilm.android.tv.compose.bridge.NetdiskPlayback, com.onefilm.android.tv.compose.bridge.NetdiskEntry) -> Unit,
 ) {
@@ -1164,33 +1178,17 @@ private fun MobileLibraryScreen(
     val items = if (initialTab == 1) data?.history.orEmpty() else data?.favorites.orEmpty()
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            listOf(
+        // 分段控件（预览 17–19）：容器圆角 14、选中段白底。
+        com.onefilm.android.tv.mobileui.design.MobileSegmented(
+            options = listOf(
                 stringResource(R.string.mobile_tab_library),
                 stringResource(R.string.mobile_library_history),
                 stringResource(R.string.mobile_library_netdisk),
-            ).forEachIndexed { index, label ->
-                val active = initialTab == index
-                Text(
-                    text = label,
-                    color = if (active) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                            else Color.Transparent,
-                        )
-                        .clickable { onTabChange(index) }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                )
-            }
-        }
+            ),
+            selectedIndex = initialTab,
+            modifier = Modifier.padding(vertical = 8.dp),
+            onSelect = { onTabChange(it) },
+        )
         if (initialTab == 2) {
             MobileNetdiskScreen(
                 dataSource = ComposeDependencies.netdiskDataSource,
@@ -1199,43 +1197,54 @@ private fun MobileLibraryScreen(
         } else if (data == null) {
             MobileLoading()
         } else if (items.isEmpty()) {
-            MobileHint(stringResource(R.string.mobile_library_empty))
+            // 空状态统一模板：图标 + 标题 + 说明（收藏与历史各一套文案）
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                com.onefilm.android.tv.mobileui.design.MobileEmptyState(
+                    icon = if (initialTab == 1) "◷" else "☆",
+                    title = stringResource(
+                        if (initialTab == 1) R.string.mobile_empty_history_title
+                        else R.string.mobile_empty_favorites_title,
+                    ),
+                    description = stringResource(
+                        if (initialTab == 1) R.string.mobile_empty_history_desc
+                        else R.string.mobile_empty_favorites_desc,
+                    ),
+                    actionLabel = if (initialTab == 0) stringResource(R.string.mobile_go_home) else null,
+                    onAction = if (initialTab == 0) onGoHome else null,
+                )
+            }
+        } else if (initialTab == 0) {
+            // 收藏：3 列海报墙（与首页一致），长按弹出删除确认。
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(items, key = { "${it.key}|${it.id}" }) { card ->
+                    com.onefilm.android.tv.mobileui.component.MobilePosterCardFill(
+                        card = card,
+                        onClick = { onCardClick(card) },
+                        onLongClick = { pendingDelete = card },
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.mobile_library_long_press_hint),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+            )
         } else if (com.onefilm.android.tv.compose.design.PosterStyleController.horizontal) {
-            // 横版海报：收藏/历史与首页统一为一行两列 16:9，长按删除。
+            // 横版海报：历史与首页统一为一行两列 16:9，长按删除。
             com.onefilm.android.tv.mobileui.component.MobileLandscapeGrid(
                 items = items,
                 modifier = Modifier.weight(1f),
                 onCardClick = onCardClick,
                 onCardLongClick = { pendingDelete = it },
             )
-            pendingDelete?.let { card ->
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { pendingDelete = null },
-                    text = { Text(stringResource(R.string.mobile_library_delete_confirm)) },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            pendingDelete = null
-                            scope.launch {
-                                if (initialTab == 1) dataSource.deleteHistory(card)
-                                else dataSource.deleteFavorite(card)
-                                data = runCatching { dataSource.load() }.getOrNull()
-                            }
-                        }) { Text(stringResource(R.string.menu_delete)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { pendingDelete = null }) {
-                            Text(stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel))
-                        }
-                    },
-                )
-            }
         } else {
-            Text(
-                text = stringResource(R.string.mobile_library_swipe_hint),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1244,14 +1253,37 @@ private fun MobileLibraryScreen(
                     MobileSwipeDeleteRow(
                         card = card,
                         onClick = { onCardClick(card) },
-                        onDelete = {
-                            if (initialTab == 1) dataSource.deleteHistory(card)
-                            else dataSource.deleteFavorite(card)
-                            data = runCatching { dataSource.load() }.getOrNull()
-                        },
+                        // 左滑只是「请求删除」，真正删除走统一的确认弹窗。
+                        onDelete = { pendingDelete = card },
                     )
                 }
             }
+            // 提示下沉为一行说明（预览 18）。
+            Text(
+                text = stringResource(R.string.mobile_library_swipe_hint),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+            )
+        }
+        // 长按删除确认（收藏海报墙 / 横版网格共用）
+        pendingDelete?.let { card ->
+            com.onefilm.android.tv.mobileui.design.MobileConfirmDialog(
+                title = stringResource(R.string.mobile_library_delete_confirm),
+                message = stringResource(R.string.mobile_library_delete_desc),
+                confirmText = stringResource(R.string.menu_delete),
+                cancelText = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
+                destructive = true,
+                onConfirm = {
+                    pendingDelete = null
+                    scope.launch {
+                        if (initialTab == 1) dataSource.deleteHistory(card)
+                        else dataSource.deleteFavorite(card)
+                        data = runCatching { dataSource.load() }.getOrNull()
+                    }
+                },
+                onDismiss = { pendingDelete = null },
+            )
         }
     }
 }
@@ -1271,8 +1303,12 @@ private fun MobileSwipeDeleteRow(
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.9f)),
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                // 没在滑动时不画红色底，避免卡片边缘出现一圈红边。
+                if (offsetX == 0f) Color.Transparent
+                else MaterialTheme.colorScheme.error.copy(alpha = 0.9f),
+            ),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
@@ -1287,17 +1323,20 @@ private fun MobileSwipeDeleteRow(
             onClick = onClick,
             modifier = Modifier
                 .offset { IntOffset(offsetX.roundToInt(), 0) }
-                .pointerInput(card.key, card.id) {
+                    .pointerInput(card.key, card.id) {
                     detectHorizontalDragGestures(
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
-                            offsetX = (offsetX + dragAmount).coerceIn(-maxSwipe, maxSwipe)
+                            // 只允许左滑删除（预览 18），右滑不再触发。
+                            offsetX = (offsetX + dragAmount).coerceIn(-maxSwipe, 0f)
                         },
                         onDragEnd = {
-                            if (abs(offsetX) >= threshold) {
+                            if (offsetX <= -threshold) {
                                 scope.launch {
-                                    offsetX = if (offsetX > 0f) maxSwipe else -maxSwipe
+                                    offsetX = -maxSwipe
                                     onDelete()
+                                    // 确认弹窗出现后让行回位；真正删除由弹窗确认。
+                                    offsetX = 0f
                                 }
                             } else {
                                 offsetX = 0f
@@ -1316,52 +1355,90 @@ private fun MobileMediaRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = com.onefilm.android.tv.mobileui.design.rememberMobileColors()
+    val duration = card.durationMs
+    val position = card.positionMs
+    val fraction = if (duration > 0L) {
+        (position.toFloat() / duration).coerceIn(0f, 1f)
+    } else {
+        (card.progress ?: 0f).coerceIn(0f, 1f)
+    }
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.card)
+            .border(1.dp, colors.line, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MobileRemoteImage(
             rawUrl = card.posterUrl,
             contentDescription = card.title,
             modifier = Modifier
-                .width(64.dp)
-                .height(88.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .width(54.dp)
+                .height(76.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(colors.fill2),
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = card.title.ifBlank { stringResource(R.string.mobile_unnamed) },
-                fontSize = 15.sp,
-                maxLines = 2,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val siteName = card.siteName
-            if (!siteName.isNullOrBlank()) {
+            val subtitle = card.subtitle
+            val progressText = if (duration > 0L) {
+                stringResource(
+                    R.string.mobile_history_progress,
+                    formatClock(position),
+                    formatClock(duration),
+                )
+            } else {
+                null
+            }
+            val second = listOfNotNull(subtitle?.takeIf { it.isNotBlank() }, progressText)
+                .joinToString(" · ")
+            if (second.isNotBlank()) {
                 Text(
-                    siteName,
+                    text = second,
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.text2,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            val subtitle = card.subtitle
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    subtitle,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+            if (fraction > 0f) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(colors.fill2),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(fraction)
+                            .height(3.dp)
+                            .background(colors.text),
+                    )
+                }
             }
         }
     }
+}
+
+/** 毫秒 → mm:ss / h:mm:ss（历史进度显示）。 */
+private fun formatClock(ms: Long): String {
+    val total = (ms / 1000L).toInt().coerceAtLeast(0)
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
 }
 
 @Composable
@@ -1371,7 +1448,7 @@ private fun MobileLiveScreen(onOpen: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.nav_live), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.nav_live), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.mobile_live_desc), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
@@ -1412,6 +1489,7 @@ private fun MobileStatus(text: String, onRetry: () -> Unit) {
 private fun MobileSearchResultsScreen(
     keyword: String,
     onBack: () -> Unit,
+    onSelectTab: (MobileTab) -> Unit,
     onCardClick: (MediaCard) -> Unit,
 ) {
     val state by SearchSession.state.collectAsState()
@@ -1425,68 +1503,55 @@ private fun MobileSearchResultsScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "‹",
-                fontSize = 34.sp,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onBack)
-                    .padding(horizontal = 8.dp),
-            )
-            Text(
-                stringResource(R.string.menu_search) + " · " + keyword,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        when (val current = state) {
-            SearchUiState.Idle, SearchUiState.Loading -> MobileLoading()
-            is SearchUiState.Empty -> MobileHint(stringResource(R.string.mobile_search_empty, current.keyword))
-            is SearchUiState.Error -> MobileHint(current.message)
-            is SearchUiState.Content -> {
-                Text(
-                    stringResource(R.string.mobile_search_result_count, current.items.size) +
-                        if (!current.done) " · " + stringResource(R.string.mobile_search_searching) else "",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                if (com.onefilm.android.tv.compose.design.PosterStyleController.horizontal) {
-                    com.onefilm.android.tv.mobileui.component.MobileLandscapeGrid(
-                        items = current.items,
-                        showSite = true,
-                        onCardClick = onCardClick,
+        com.onefilm.android.tv.mobileui.design.MobilePageHeader(
+            title = stringResource(R.string.menu_search) + " · " + keyword,
+            onBack = onBack,
+        )
+        Box(Modifier.weight(1f)) {
+            when (val current = state) {
+                SearchUiState.Idle, SearchUiState.Loading -> MobileLoading()
+                is SearchUiState.Empty -> MobileHint(stringResource(R.string.mobile_search_empty, current.keyword))
+                is SearchUiState.Error -> MobileHint(current.message)
+                is SearchUiState.Content -> Column(Modifier.fillMaxSize()) {
+                    Text(
+                        stringResource(R.string.mobile_search_result_count, current.items.size),
+                        fontSize = 12.sp,
+                        color = com.onefilm.android.tv.mobileui.design.rememberMobileColors().text3,
+                        modifier = Modifier.padding(horizontal = 14.dp),
                     )
-                } else BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-                    val rowGap = 8.dp
-                    val minRowHeight = 120.dp
-                    val rows = ((maxHeight + rowGap) / (minRowHeight + rowGap))
-                        .toInt()
-                        .coerceAtLeast(4)
-                    val rowHeight = ((maxHeight - rowGap * (rows - 1)) / rows)
-                        .coerceAtLeast(96.dp)
-                    val cardWidth = rowHeight * 2f / 3f
-                    MobileHorizontalGrid(
-                        items = current.items,
-                        rows = rows,
-                        rowHeight = rowHeight,
-                        cardWidth = cardWidth,
-                        rowGap = rowGap,
-                        colGap = 10.dp,
-                        showSite = true,
-                        onCardClick = onCardClick,
-                    )
+                    if (com.onefilm.android.tv.compose.design.PosterStyleController.horizontal) {
+                        com.onefilm.android.tv.mobileui.component.MobileLandscapeGrid(
+                            items = current.items,
+                            modifier = Modifier.weight(1f),
+                            showSite = true,
+                            onCardClick = onCardClick,
+                        )
+                    } else androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                        // 竖向 3 列（预览 03）
+                        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(current.items) { card ->
+                            com.onefilm.android.tv.mobileui.component.MobilePosterCardFill(
+                                card = card,
+                                showSite = true,
+                                onClick = { onCardClick(card) },
+                            )
+                        }
+                    }
                 }
             }
         }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        )
+        MobileNavBar(selected = MobileTab.HOME, onSelect = onSelectTab)
     }
 }
 

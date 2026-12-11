@@ -1,11 +1,9 @@
 package com.onefilm.android.tv.compose.feature.netdisk
 
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,31 +11,32 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,403 +47,1056 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import com.onefilm.android.tv.compose.R
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.bridge.NetdiskDataSource
 import com.onefilm.android.tv.compose.bridge.NetdiskDrive
 import com.onefilm.android.tv.compose.bridge.NetdiskEntry
 import com.onefilm.android.tv.compose.bridge.NetdiskPlayback
 import com.onefilm.android.tv.compose.bridge.NetdiskSort
-import com.onefilm.android.tv.compose.design.component.TvTagButton
-import org.json.JSONObject
+import com.onefilm.android.tv.compose.design.ThemeController
+import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
+import com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog
+import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.design.tvos.TvosTheme
+import com.onefilm.android.tv.compose.design.tvos.TvosFolderPicker
+import com.onefilm.android.tv.compose.design.tvos.TvosTextEditDialog
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** 弹窗里左侧标题列的宽度，标题与右侧输入框共用同一列宽。 */
-private val FieldLabelWidth = 110.dp
+/* ---------------------------------------------------------------------------
+ * 规格来源：`.shots/preview/netdisk-tv-tvos.html` 与 docs/tvos/2026-12-05-netdisk-tvos.md。
+ * 尺寸按 1920×1080 设计稿的 px 直接作为 dp；页面包在 TvosTheme 里由它统一等比缩放。
+ * ------------------------------------------------------------------------- */
 
-/** 网盘列表行高：与侧栏导航按钮一致（32dp）。 */
-private val NetdiskRowHeight = 32.dp
+private val SafeH = 80.dp
+private val SafeV = 56.dp
+
+private val SpaceRowHeight = 104.dp
+private val SpaceTileSize = 64.dp
+private val SpaceMoreSize = 52.dp
+
+private val FileRowHeight = 82.dp
+private val FileIconWidth = 34.dp
+private val FileDateWidth = 190.dp
+private val FileTypeWidth = 96.dp
+private val FileSizeWidth = 112.dp
+
+private val FormRowHeight = 64.dp
+private val FormLabelWidth = 168.dp
+private val FormButtonWidth = 232.dp
+
+private val MenuWidth = 400.dp
 
 @Composable
 fun NetdiskScreen(
     dataSource: NetdiskDataSource,
+    /** 从设置「打开」进入时直接展开该空间。 */
+    initialDriveId: Int? = null,
+    /** 空间列表再按返回：回到首页（由宿主接线）。 */
+    onBackToHome: () -> Unit = {},
     onPlay: (NetdiskPlayback, NetdiskEntry) -> Unit,
 ) {
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
+    }
+    TvosTheme(darkTheme = dark) {
+        val p = LocalTvosPalette.current
+        Box(Modifier.fillMaxSize()) {
+            NetdiskContent(
+                dataSource = dataSource,
+                initialDriveId = initialDriveId,
+                onBackToHome = onBackToHome,
+                onPlay = onPlay,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NetdiskContent(
+    dataSource: NetdiskDataSource,
+    initialDriveId: Int?,
+    onBackToHome: () -> Unit,
+    onPlay: (NetdiskPlayback, NetdiskEntry) -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     var drives by remember { mutableStateOf(dataSource.listDrives()) }
-    var currentDrive by remember { mutableStateOf<NetdiskDrive?>(null) }
+    var currentDrive by remember {
+        mutableStateOf(initialDriveId?.let { id -> drives.firstOrNull { it.id == id } })
+    }
     var currentPath by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf<List<NetdiskEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<NetdiskDrive?>(null) }
-    var adding by remember { mutableStateOf(false) }
-    var page by remember { mutableStateOf(1) }
+    var page by remember { mutableIntStateOf(1) }
     var loadingMore by remember { mutableStateOf(false) }
-    // 排序：默认「文件夹优先 + 名称升序」，与资源管理器一致。
+
     var sortKey by remember { mutableIntStateOf(dataSource.sortKey()) }
     var sortAscending by remember { mutableStateOf(dataSource.sortAscending()) }
+
+    var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<NetdiskDrive?>(null) }
+    var menuDrive by remember { mutableStateOf<NetdiskDrive?>(null) }
+    var pendingDelete by remember { mutableStateOf<NetdiskDrive?>(null) }
+
     val shown = remember(entries, sortKey, sortAscending) {
         NetdiskSort.sorted(entries, sortKey, sortAscending)
     }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
 
     val drive = currentDrive
     LaunchedEffect(drive?.id, currentPath) {
-        if (drive == null) return@LaunchedEffect
+        val d = drive ?: return@LaunchedEffect
         page = 1
         loading = true
         error = null
-        runCatching { dataSource.listEntries(drive, currentPath, 1) }
+        runCatching { dataSource.listEntries(d, currentPath, 1) }
             .onSuccess { entries = it }
             .onFailure { error = it.message ?: context.getString(R.string.netdisk_read_failed) }
         loading = false
     }
 
-    Column(
-        Modifier.fillMaxSize().padding(start = 12.dp, top = 2.dp, end = 12.dp, bottom = 12.dp),
-    ) {
+    fun back() {
+        when {
+            adding -> adding = false
+            editing != null -> editing = null
+            drive == null -> onBackToHome()
+            currentPath.isBlank() -> {
+                currentDrive = null
+                error = null
+            }
+            else -> {
+                // 本地目录是 file:// 绝对路径，不能一路退到 /storage；到达空间根就回空间列表。
+                val root = runCatching {
+                    if (drive.type == 0) JSONObject(drive.configJson).optString("uri").trimEnd('/') else ""
+                }.getOrDefault("")
+                val current = currentPath.trimEnd('/')
+                when {
+                    root.isNotBlank() && (current == root || current == "file://$root") -> {
+                        currentDrive = null
+                    }
+                    else -> {
+                        val parent = currentPath.trimEnd('/').substringBeforeLast('/', "")
+                        currentPath = if (parent == "file:" || parent == "file://") "" else parent
+                    }
+                }
+                error = null
+            }
+        }
+    }
+
+    val inForm = adding || editing != null
+
+    val spaceEntryFocus = remember { FocusRequester() }
+    LaunchedEffect(inForm, drives.size) {
+        // 进入页面 / 表单关闭后把焦点放回空间列表（第一条空间或「添加网盘」），
+        // 否则焦点会落回顶栏的三条杠，遥控器选不中卡片。
+        if (!inForm) {
+            delay(150)
+            runCatching { spaceEntryFocus.requestFocus() }
+        }
+    }
+
+    // 页面内有返回目标时先走页面层级：表单 → 空间列表；目录 → 上一级 → 空间列表。
+    // 空间列表根部不拦截，交给宿主（回到首页）。
+    BackHandler(enabled = inForm || currentDrive != null) { back() }
+
+    Column(Modifier.fillMaxSize().padding(start = SafeH, end = SafeH, top = 8.dp, bottom = SafeV)) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            if (drive == null) {
-                TvTagButton(text = stringResource(R.string.netdisk_add)) { adding = true }
-            } else {
-                TvTagButton(text = stringResource(R.string.common_back)) {
-                    error = null
-                    if (currentPath.isBlank()) currentDrive = null
-                    else currentPath = currentPath.substringBeforeLast('/', "")
-                }
-                Spacer(Modifier.weight(1f))
-                SortControls(
-                    key = sortKey,
-                    ascending = sortAscending,
-                    onKeyChange = {
-                        sortKey = it
-                        dataSource.setSortKey(it)
+            BackChip(onClick = { back() })
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = when {
+                        inForm -> if (adding) {
+                            stringResource(R.string.netdisk_add)
+                        } else {
+                            stringResource(R.string.netdisk_edit_title)
+                        }
+                        drive == null -> stringResource(R.string.netdisk_title)
+                        else -> drive.name.ifBlank { typeLabel(drive.type) }
                     },
-                    onToggleOrder = {
-                        sortAscending = !sortAscending
-                        dataSource.setSortAscending(sortAscending)
+                    fontSize = 30.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.8).sp,
+                    color = p.label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = when {
+                        inForm -> stringResource(R.string.netdisk_form_hint)
+                        drive == null -> stringResource(R.string.netdisk_space_count, drives.size)
+                        else -> stringResource(
+                            R.string.netdisk_path_count,
+                            currentPath.removePrefix("file://").ifBlank { stringResource(R.string.netdisk_root) },
+                            shown.size,
+                        )
                     },
+                    fontSize = 30.sp,
+                    lineHeight = 30.sp,
+                    color = p.label2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        Text(
-            text = if (drive == null) stringResource(R.string.netdisk_add_hint)
-            else currentPath.ifBlank { "/" },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 13.sp,
-        )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(26.dp))
 
-        error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-            Spacer(Modifier.height(8.dp))
+        error?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                text = it,
+                fontSize = 28.sp,
+                color = p.red,
+                modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
+            )
         }
 
         when {
-            drive == null -> DriveList(
+            inForm -> DriveForm(
+                drive = editing,
+                onCancel = { adding = false; editing = null },
+                onSave = { saved ->
+                    runCatching { dataSource.saveDrive(saved) }
+                    drives = dataSource.listDrives()
+                    adding = false
+                    editing = null
+                },
+            )
+
+            drive == null -> SpaceList(
                 drives = drives,
-                onOpen = {
-                    currentDrive = it
+                menuDriveId = menuDrive?.id,
+                onOpen = { item ->
+                    menuDrive = null
+                    currentDrive = item
                     currentPath = ""
                     error = null
                 },
-                onEdit = { editing = it },
-                onDelete = {
-                    dataSource.deleteDrive(it.id)
-                    drives = dataSource.listDrives()
+                onAction = { menuDrive = it },
+                onDismissMenu = { menuDrive = null },
+                onMenuEdit = { item ->
+                    menuDrive = null
+                    editing = item
+                },
+                onMenuDelete = { item ->
+                    menuDrive = null
+                    pendingDelete = item
+                },
+                onAdd = { adding = true },
+                firstFocus = spaceEntryFocus,
+            )
+
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.settings_loading), fontSize = 30.sp, color = p.label2)
+            }
+
+            shown.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.netdisk_empty_dir), fontSize = 30.sp, color = p.label2)
+            }
+
+            else -> FileList(
+                shown = shown,
+                sortKey = sortKey,
+                sortAscending = sortAscending,
+                onSort = { key ->
+                    sortKey = key
+                    dataSource.setSortKey(key)
+                    sortAscending = true
+                    dataSource.setSortAscending(true)
+                },
+                onToggleOrder = {
+                    sortAscending = !sortAscending
+                    dataSource.setSortAscending(sortAscending)
+                },
+                onEntry = { entry ->
+                    if (entry.isDirectory) {
+                        currentPath = entry.path
+                        error = null
+                    } else {
+                        loading = true
+                        error = null
+                        scope.launch {
+                            runCatching { dataSource.resolve(drive, entry) }
+                                .onSuccess { onPlay(it, entry) }
+                                .onFailure { error = it.message ?: context.getString(R.string.netdisk_parse_failed) }
+                            loading = false
+                        }
+                    }
+                },
+                loadMoreVisible = drive.type == 2 && entries.size >= 100,
+                loadingMore = loadingMore,
+                onLoadMore = {
+                    if (!loadingMore) {
+                        loadingMore = true
+                        scope.launch {
+                            runCatching { dataSource.listEntries(drive, currentPath, page + 1) }
+                                .onSuccess {
+                                    entries = entries + it
+                                    page += 1
+                                }
+                                .onFailure { error = it.message ?: context.getString(R.string.netdisk_load_more_failed) }
+                            loadingMore = false
+                        }
+                    }
                 },
             )
-            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                com.onefilm.android.tv.compose.design.component.AppLoadingState()
-            }
-            shown.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.netdisk_empty_dir), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(shown, key = { "${it.path}:${it.name}" }) { entry ->
-                    NetdiskEntryRow(entry) {
-                        if (entry.isDirectory) {
-                            currentPath = entry.path
-                        } else {
-                            loading = true
-                            error = null
-                            scope.launch {
-                                runCatching { dataSource.resolve(drive, entry) }
-                                    .onSuccess { onPlay(it, entry) }
-                                    .onFailure { error = it.message ?: context.getString(R.string.netdisk_parse_failed) }
-                                loading = false
-                            }
-                        }
-                    }
-                }
-                if (drive.type == 2 && entries.size >= 100) {
-                    item {
-                        Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-                            TvTagButton(
-                                text = if (loadingMore) stringResource(R.string.settings_loading) else stringResource(R.string.netdisk_load_more),
-                                enabled = !loadingMore,
-                                onClick = {
-                                    if (!loadingMore) {
-                                        loadingMore = true
-                                        scope.launch {
-                                            runCatching { dataSource.listEntries(drive, currentPath, page + 1) }
-                                                .onSuccess {
-                                                    entries = entries + it
-                                                    page += 1
-                                                }
-                                                .onFailure { error = it.message ?: context.getString(R.string.netdisk_load_more_failed) }
-                                            loadingMore = false
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 
-    if (adding) {
-        DriveDialog(
-            drive = null,
-            onDismiss = { adding = false },
-            onSave = {
-                dataSource.saveDrive(it)
+    val del = pendingDelete
+    if (del != null) {
+        val name = del.name.ifBlank { typeLabel(del.type) }
+        TvosConfirmDialog(
+            title = stringResource(R.string.netdisk_delete_title, name),
+            message = stringResource(R.string.netdisk_delete_message, typeLabel(del.type)),
+            confirmLabel = stringResource(R.string.common_delete),
+            confirmStyle = TvosButtonStyle.Danger,
+            onConfirm = {
+                pendingDelete = null
+                runCatching { dataSource.deleteDrive(del.id) }
                 drives = dataSource.listDrives()
-                adding = false
+                if (currentDrive?.id == del.id) currentDrive = null
             },
-        )
-    }
-    editing?.let { item ->
-        DriveDialog(
-            drive = item,
-            onDismiss = { editing = null },
-            onSave = {
-                dataSource.saveDrive(it)
-                drives = dataSource.listDrives()
-                editing = null
-            },
+            onDismiss = { pendingDelete = null },
         )
     }
 }
 
+/* ----------------------------- 顶栏 ----------------------------- */
+
 @Composable
-private fun SortControls(
-    key: Int,
-    ascending: Boolean,
-    onKeyChange: (Int) -> Unit,
-    onToggleOrder: () -> Unit,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun BackChip(onClick: () -> Unit) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = Modifier.size(56.dp),
+        shape = RoundedCornerShape(14.dp),
+        baseColor = p.card,
+        focusScale = 1.05f,
+        contentAlignment = Alignment.Center,
+        onClick = onClick,
     ) {
-        listOf(
-            0 to stringResource(R.string.netdisk_sort_name),
-            1 to stringResource(R.string.netdisk_sort_date),
-            2 to stringResource(R.string.netdisk_sort_type),
-            3 to stringResource(R.string.netdisk_sort_size),
-        ).forEach { (value, label) ->
-            TvTagButton(text = label, selected = key == value) { onKeyChange(value) }
-        }
-        TvTagButton(text = if (ascending) "↑" else "↓", onClick = onToggleOrder)
+        Icon(
+            imageVector = Icons.Outlined.ArrowBack,
+            contentDescription = stringResource(R.string.common_back),
+            tint = LocalContentColor.current,
+            modifier = Modifier.size(26.dp),
+        )
     }
 }
 
+/* --------------------------- 空间列表 --------------------------- */
+
 @Composable
-private fun DriveList(
+private fun SpaceList(
     drives: List<NetdiskDrive>,
+    menuDriveId: Int?,
     onOpen: (NetdiskDrive) -> Unit,
-    onEdit: (NetdiskDrive) -> Unit,
-    onDelete: (NetdiskDrive) -> Unit,
+    onAction: (NetdiskDrive) -> Unit,
+    onDismissMenu: () -> Unit,
+    onMenuEdit: (NetdiskDrive) -> Unit,
+    onMenuDelete: (NetdiskDrive) -> Unit,
+    onAdd: () -> Unit,
+    firstFocus: FocusRequester,
 ) {
-    if (drives.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.netdisk_no_config), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        return
-    }
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        drives.forEach { drive ->
-            // 主体、编辑、删除是三个同级焦点：遥控器可以直接移到按钮上确认。
-            var bodyFocused by remember(drive.id) { mutableStateOf(false) }
-            val url = remember(drive.configJson) {
-                runCatching { JSONObject(drive.configJson).optString("url") }.getOrDefault("")
-            }
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .height(NetdiskRowHeight)
-                        .onFocusChanged { bodyFocused = it.isFocused }
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                        .border(
-                            if (bodyFocused) 2.dp else 1.dp,
-                            if (bodyFocused) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                            RoundedCornerShape(10.dp),
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { onOpen(drive) }
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = when (drive.type) {
-                            0 -> stringResource(R.string.netdisk_local_dir)
-                            1 -> stringResource(R.string.netdisk_type_webdav)
-                            else -> stringResource(R.string.netdisk_type_alist)
-                        },
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = drive.name.ifBlank { stringResource(R.string.netdisk_unnamed) },
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    // 地址过长时省略显示，不挤掉右侧按钮。
-                    Text(
-                        text = url,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+    val p = LocalTvosPalette.current
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Text(
+            text = stringResource(R.string.netdisk_group_space),
+            fontSize = 28.sp,
+            color = p.label2,
+            modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha)),
+        ) {
+            if (drives.isEmpty()) {
+                EmptySpaceRow()
+                RowSeparator()
+            } else {
+                drives.forEachIndexed { index, item ->
+                    if (index > 0) RowSeparator()
+                    SpaceRow(
+                        drive = item,
+                        menuOpen = menuDriveId == item.id,
+                        onOpen = { onOpen(item) },
+                        onAction = { onAction(item) },
+                        onMenuDismiss = onDismissMenu,
+                        onMenuEdit = { onMenuEdit(item) },
+                        onMenuDelete = { onMenuDelete(item) },
+                        modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
                     )
                 }
+                RowSeparator()
+            }
+            AddSpaceRow(
+                onAdd = onAdd,
+                modifier = if (drives.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = stringResource(R.string.netdisk_list_hint),
+            fontSize = 28.sp,
+            lineHeight = 30.sp,
+            color = p.label2,
+            modifier = Modifier.padding(start = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun RowSeparator() {
+    val p = LocalTvosPalette.current
+    Box(
+        Modifier
+            .padding(start = 24.dp)
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(p.sep),
+    )
+}
+
+@Composable
+private fun SpaceRow(
+    drive: NetdiskDrive,
+    menuOpen: Boolean,
+    onOpen: () -> Unit,
+    onAction: () -> Unit,
+    onMenuDismiss: () -> Unit,
+    onMenuEdit: () -> Unit,
+    onMenuDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalTvosPalette.current
+    val address = remember(drive.configJson) { addressOf(drive) }
+    TvosFocusable(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        focusScale = 1.02f,
+        onClick = onOpen,
+    ) { focused ->
+        val fg = if (focused) p.focusFg else p.label
+        val fg2 = if (focused) p.focusFg.copy(alpha = 0.62f) else p.label2
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = SpaceRowHeight)
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(SpaceTileSize)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (focused) p.focusFg.copy(alpha = 0.07f) else p.icoBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = driveIcon(drive.type),
+                    contentDescription = null,
+                    tint = if (focused) p.focusFg else p.icoFg,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = drive.name.ifBlank { stringResource(R.string.netdisk_unnamed) },
+                    fontSize = 28.sp,
+                    lineHeight = 30.sp,
+                    color = fg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(16.dp))
+                Text(
+                    text = "${typeLabel(drive.type)} · ${address.ifBlank { "—" }}",
+                    fontSize = 20.sp,
+                    lineHeight = 30.sp,
+                    color = fg2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(p.green),
+                )
                 Spacer(Modifier.width(8.dp))
-                TvTagButton(text = stringResource(R.string.netdisk_edit), onClick = { onEdit(drive) })
-                Spacer(Modifier.width(6.dp))
-                TvTagButton(text = stringResource(R.string.common_delete), onClick = { onDelete(drive) })
+                Text(
+                    text = stringResource(R.string.netdisk_status_configured),
+                    fontSize = 20.sp,
+                    lineHeight = 30.sp,
+                    color = fg2,
+                    maxLines = 1,
+                )
+            }
+            SpaceMoreButton(rowFocused = focused, onClick = onAction)
+            if (menuOpen) {
+                DriveMenu(
+                    onOpen = onOpen,
+                    onEdit = onMenuEdit,
+                    onDelete = onMenuDelete,
+                    onDismiss = onMenuDismiss,
+                )
             }
         }
     }
 }
 
-/** 资源管理器式列表行：小图标 + 名称 + 修改时间 + 类型 + 大小。 */
 @Composable
-private fun NetdiskEntryRow(entry: NetdiskEntry, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+private fun SpaceMoreButton(rowFocused: Boolean, onClick: () -> Unit) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = Modifier.size(SpaceMoreSize),
+        shape = CircleShape,
+        baseColor = if (rowFocused) p.focusFg.copy(alpha = 0.08f) else p.sel,
+        baseForeground = if (rowFocused) p.focusFg else p.label2,
+        focusScale = 1.1f,
+        contentAlignment = Alignment.Center,
+        contentDescription = stringResource(R.string.netdisk_more_actions),
+        onClick = onClick,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.MoreHoriz,
+            contentDescription = null,
+            tint = LocalContentColor.current,
+            modifier = Modifier.size(26.dp),
+        )
+    }
+}
+
+@Composable
+private fun EmptySpaceRow() {
+    val p = LocalTvosPalette.current
     Row(
         Modifier
             .fillMaxWidth()
-            .height(NetdiskRowHeight)
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (focused) MaterialTheme.colorScheme.surfaceVariant
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-            )
-            .border(
-                if (focused) 2.dp else 1.dp,
-                if (focused) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                RoundedCornerShape(10.dp),
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .heightIn(min = SpaceRowHeight)
+            .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
     ) {
-        Icon(
-            imageVector = if (entry.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Movie,
-            contentDescription = null,
-            tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = entry.name,
-            fontSize = 13.sp,
-            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = if (entry.modified > 0L) rememberModified(entry.modified) else "—",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier.width(132.dp),
-        )
-        Text(
-            text = netdiskTypeLabel(entry),
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier.width(84.dp),
-        )
-        Text(
-            text = if (entry.isDirectory) "" else NetdiskSort.formatSize(entry.size),
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            textAlign = TextAlign.End,
-            modifier = Modifier.width(92.dp),
-        )
+        Box(
+            Modifier
+                .size(SpaceTileSize)
+                .clip(RoundedCornerShape(16.dp))
+                .background(p.icoBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.Folder, contentDescription = null, tint = p.icoFg, modifier = Modifier.size(32.dp))
+        }
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.netdisk_empty_title),
+                fontSize = 28.sp,
+                color = p.label,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(16.dp))
+            Text(
+                text = stringResource(R.string.netdisk_empty_hint),
+                fontSize = 20.sp,
+                color = p.label2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
 @Composable
-private fun rememberModified(millis: Long): String {
-    val formatter = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
-    return remember(millis) { formatter.format(Date(millis)) }
+private fun AddSpaceRow(onAdd: () -> Unit, modifier: Modifier = Modifier) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        focusScale = 1.02f,
+        onClick = onAdd,
+    ) { focused ->
+        val fg = if (focused) p.focusFg else p.label
+        val fg2 = if (focused) p.focusFg.copy(alpha = 0.62f) else p.label2
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = SpaceRowHeight)
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(SpaceTileSize)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (focused) p.focusFg.copy(alpha = 0.07f) else p.icoBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = null,
+                    tint = if (focused) p.focusFg else p.icoFg,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.netdisk_add),
+                    fontSize = 28.sp,
+                    color = fg,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(16.dp))
+                Text(
+                    text = stringResource(R.string.netdisk_add_types),
+                    fontSize = 20.sp,
+                    color = fg2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = if (focused) p.focusFg.copy(alpha = 0.62f) else p.label3,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
 }
 
-@Composable
-private fun netdiskTypeLabel(entry: NetdiskEntry): String {
-    if (entry.isDirectory) return stringResource(R.string.netdisk_type_folder)
-    val ext = entry.name.substringAfterLast('.', "")
-    return if (ext.isBlank() || ext == entry.name) "—" else ext.uppercase(Locale.getDefault())
-}
+/* ----------------------------- 空间菜单 ----------------------------- */
 
 @Composable
-private fun DriveDialog(
-    drive: NetdiskDrive?,
+private fun DriveMenu(
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
     onDismiss: () -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    val first = remember { FocusRequester() }
+    val offsetY = with(LocalDensity.current) { (SpaceRowHeight + 8.dp).roundToPx() }
+    LaunchedEffect(Unit) {
+        delay(60)
+        runCatching { first.requestFocus() }
+    }
+    Popup(
+        alignment = Alignment.TopEnd,
+        offset = IntOffset(0, offsetY),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(
+            focusable = true,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+        ),
+    ) {
+        val dark = when (com.onefilm.android.tv.compose.design.ThemeController.mode) {
+            0 -> false
+            1 -> true
+            else -> androidx.compose.foundation.isSystemInDarkTheme()
+        }
+        // Popup 是独立窗口：重新进画布，否则菜单会按手机原生密度渲染成大字。
+        com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = dark) {
+        val p = LocalTvosPalette.current
+        Column(
+            Modifier
+                .width(MenuWidth)
+                .clip(RoundedCornerShape(18.dp))
+                .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
+                .border(1.dp, p.sep, RoundedCornerShape(18.dp))
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            MenuItem(
+                label = stringResource(R.string.netdisk_open),
+                danger = false,
+                modifier = Modifier.focusRequester(first),
+                onClick = onOpen,
+            )
+            MenuItem(
+                label = stringResource(R.string.netdisk_edit),
+                danger = false,
+                onClick = onEdit,
+            )
+            MenuItem(
+                label = stringResource(R.string.netdisk_delete_action),
+                danger = true,
+                onClick = onDelete,
+            )
+        }
+        }
+    }
+}
+
+@Composable
+private fun MenuItem(
+    label: String,
+    danger: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        baseColor = Color.Transparent,
+        baseForeground = if (danger) p.red else p.label,
+        focusBackground = if (danger) p.red else null,
+        focusForeground = if (danger) Color.White else null,
+        focusScale = 1f,
+        contentAlignment = Alignment.CenterStart,
+        onClick = onClick,
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(66.dp)
+                .padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, fontSize = 24.sp, color = LocalContentColor.current)
+        }
+    }
+}
+
+/* ----------------------------- 文件列表 ----------------------------- */
+
+@Composable
+private fun FileList(
+    shown: List<NetdiskEntry>,
+    sortKey: Int,
+    sortAscending: Boolean,
+    onSort: (Int) -> Unit,
+    onToggleOrder: () -> Unit,
+    onEntry: (NetdiskEntry) -> Unit,
+    loadMoreVisible: Boolean,
+    loadingMore: Boolean,
+    onLoadMore: () -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    val headName = remember { FocusRequester() }
+    val headDate = remember { FocusRequester() }
+    val headType = remember { FocusRequester() }
+    val headSize = remember { FocusRequester() }
+    val firstRow = remember { FocusRequester() }
+    val heads = remember { listOf(headName, headDate, headType, headSize) }
+    var lastHead by remember { mutableIntStateOf(0) }
+
+    // D-pad：列头 ↔ 文件列表；进入页面时焦点落在第一行，空目录落在「名称」列头。
+    LaunchedEffect(Unit) {
+        delay(150)
+        runCatching {
+            if (shown.isNotEmpty()) firstRow.requestFocus() else headName.requestFocus()
+        }
+    }
+    val downToRow = if (shown.isNotEmpty()) {
+        Modifier.focusProperties { down = firstRow }
+    } else {
+        Modifier
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            SortHeader(
+                label = stringResource(R.string.netdisk_sort_name),
+                active = sortKey == 0,
+                ascending = sortAscending,
+                modifier = Modifier.weight(1f).padding(start = 44.dp),
+                alignStart = true,
+                focusModifier = Modifier.focusRequester(headName).then(downToRow),
+                onFocused = { lastHead = 0 },
+                onClick = { if (sortKey == 0) onToggleOrder() else onSort(0) },
+            )
+            SortHeader(
+                label = stringResource(R.string.netdisk_sort_date),
+                active = sortKey == 1,
+                ascending = sortAscending,
+                modifier = Modifier.width(FileDateWidth),
+                focusModifier = Modifier.focusRequester(headDate).then(downToRow),
+                onFocused = { lastHead = 1 },
+                onClick = { if (sortKey == 1) onToggleOrder() else onSort(1) },
+            )
+            SortHeader(
+                label = stringResource(R.string.netdisk_sort_type),
+                active = sortKey == 2,
+                ascending = sortAscending,
+                modifier = Modifier.width(FileTypeWidth),
+                focusModifier = Modifier.focusRequester(headType).then(downToRow),
+                onFocused = { lastHead = 2 },
+                onClick = { if (sortKey == 2) onToggleOrder() else onSort(2) },
+            )
+            SortHeader(
+                label = stringResource(R.string.netdisk_sort_size),
+                active = sortKey == 3,
+                ascending = sortAscending,
+                modifier = Modifier.width(FileSizeWidth),
+                alignEnd = true,
+                focusModifier = Modifier.focusRequester(headSize).then(downToRow),
+                onFocused = { lastHead = 3 },
+                onClick = { if (sortKey == 3) onToggleOrder() else onSort(3) },
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Column(
+            Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(16.dp))
+                .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha)),
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                itemsIndexed(
+                    items = shown,
+                    key = { _, entry -> "${entry.path}:${entry.name}" },
+                ) { index, entry ->
+                    FileRow(
+                        entry = entry,
+                        modifier = if (index == 0) {
+                            Modifier
+                                .focusRequester(firstRow)
+                                .focusProperties { up = heads[lastHead] }
+                        } else {
+                            Modifier
+                        },
+                        onClick = { onEntry(entry) },
+                    )
+                    if (index < shown.lastIndex) RowSeparator()
+                }
+                if (loadMoreVisible) {
+                    item {
+                        RowSeparator()
+                        LoadMoreRow(loading = loadingMore, onClick = onLoadMore)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortHeader(
+    label: String,
+    active: Boolean,
+    ascending: Boolean,
+    modifier: Modifier = Modifier,
+    alignStart: Boolean = false,
+    alignEnd: Boolean = false,
+    focusModifier: Modifier = Modifier,
+    onFocused: () -> Unit = {},
+    onClick: () -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    // 外层只负责列宽/对齐；焦点块包住文字本身，避免「名称」聚焦时拉成一整条。
+    Box(
+        modifier = modifier.height(48.dp),
+        contentAlignment = when {
+            alignStart -> Alignment.CenterStart
+            alignEnd -> Alignment.CenterEnd
+            else -> Alignment.Center
+        },
+    ) {
+        TvosFocusable(
+            modifier = focusModifier
+                // D-pad 中心键显式排序：不依赖 clickable 的按键分发，避免焦点块变窄后 OK 落到列表首行。
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown &&
+                        (event.key == Key.DirectionCenter || event.key == Key.Enter)
+                    ) {
+                        onClick()
+                        true
+                    } else {
+                        false
+                    }
+                }
+                .onFocusChanged { if (it.isFocused) onFocused() },
+            shape = RoundedCornerShape(10.dp),
+            focusScale = 1.04f,
+            contentAlignment = Alignment.Center,
+            onClick = onClick,
+        ) { focused ->
+            Text(
+                text = if (active) label + if (ascending) " ↑" else " ↓" else label,
+                fontSize = 28.sp,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                color = when {
+                    focused -> LocalContentColor.current
+                    active -> p.label
+                    else -> p.label2
+                },
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FileRow(entry: NetdiskEntry, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        focusScale = 1.02f,
+        onClick = onClick,
+    ) { focused ->
+        val primary = if (focused) p.focusFg else p.label
+        val secondary = if (focused) p.focusFg.copy(alpha = 0.62f) else p.label2
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = FileRowHeight)
+                .padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            Box(Modifier.width(FileIconWidth), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = if (entry.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Movie,
+                    contentDescription = null,
+                    tint = secondary,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Text(
+                text = entry.name,
+                fontSize = 30.sp,
+                lineHeight = 30.sp,
+                fontWeight = if (entry.isDirectory) FontWeight.SemiBold else FontWeight.Normal,
+                color = primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (entry.modified > 0L) modifiedText(entry.modified) else "—",
+                fontSize = 28.sp,
+                color = secondary,
+                maxLines = 1,
+                modifier = Modifier.width(FileDateWidth),
+            )
+            Text(
+                text = entryTypeLabel(entry),
+                fontSize = 28.sp,
+                color = secondary,
+                maxLines = 1,
+                modifier = Modifier.width(FileTypeWidth),
+            )
+            Text(
+                text = if (entry.isDirectory) "—" else NetdiskSort.formatSize(entry.size),
+                fontSize = 28.sp,
+                color = secondary,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(FileSizeWidth),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoadMoreRow(loading: Boolean, onClick: () -> Unit) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        shape = RoundedCornerShape(14.dp),
+        focusScale = 1.02f,
+        enabled = !loading,
+        onClick = onClick,
+    ) { focused ->
+        val color = if (focused) p.focusFg else p.label2
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = FileRowHeight)
+                .padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            Box(Modifier.width(FileIconWidth), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Add, contentDescription = null, tint = color, modifier = Modifier.size(26.dp))
+            }
+            Text(
+                text = if (loading) {
+                    stringResource(R.string.settings_loading)
+                } else {
+                    stringResource(R.string.netdisk_load_more)
+                },
+                fontSize = 30.sp,
+                color = color,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/* ----------------------------- 添加 / 编辑 ----------------------------- */
+
+private enum class NdField { Name, Url, InitPath, Username, Password, Token }
+
+@Composable
+private fun DriveForm(
+    drive: NetdiskDrive?,
+    onCancel: () -> Unit,
     onSave: (NetdiskDrive) -> Unit,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val p = LocalTvosPalette.current
+    val context = LocalContext.current
     var type by remember(drive?.id) { mutableStateOf(drive?.type ?: 1) }
     var name by remember(drive?.id) { mutableStateOf(drive?.name.orEmpty()) }
     var url by remember(drive?.id) { mutableStateOf("") }
@@ -452,11 +1104,32 @@ private fun DriveDialog(
     var username by remember(drive?.id) { mutableStateOf("") }
     var password by remember(drive?.id) { mutableStateOf("") }
     var token by remember(drive?.id) { mutableStateOf("") }
-    var localUri by remember(drive?.id) { mutableStateOf("") }
-    var showFolderPicker by remember(drive?.id) { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var localPath by remember(drive?.id) { mutableStateOf("") }
+    var error by remember(drive?.id) { mutableStateOf<String?>(null) }
+    var showPicker by remember(drive?.id) { mutableStateOf(false) }
 
-    androidx.compose.runtime.LaunchedEffect(drive?.id) {
+    // 表单焦点链：类型 → 空间名称 → 其余字段 → 保存/取消。
+    // 之前是纯几何搜索，按「下」会直接跳到保存按钮、按「上」要先回到本地目录再到名称。
+    val typeFocus = remember { FocusRequester() }
+    val fieldFocus = remember { List(5) { FocusRequester() } }
+    val saveFocus = remember { FocusRequester() }
+    val cancelFocus = remember { FocusRequester() }
+    val fieldCount = if (type == 0) 2 else 5
+    val formScope = rememberCoroutineScope()
+
+    fun fieldModifier(index: Int): Modifier = Modifier
+        .focusRequester(fieldFocus[index])
+        .focusProperties {
+            up = if (index == 0) typeFocus else fieldFocus[index - 1]
+            down = if (index + 1 < fieldCount) fieldFocus[index + 1] else saveFocus
+        }
+
+    LaunchedEffect(Unit) {
+        delay(120)
+        runCatching { fieldFocus[0].requestFocus() }
+    }
+
+    LaunchedEffect(drive?.id) {
         if (drive != null) {
             runCatching {
                 JSONObject(drive.configJson).let { json ->
@@ -465,277 +1138,327 @@ private fun DriveDialog(
                     username = json.optString("username")
                     password = json.optString("password")
                     token = json.optString("token")
-                    localUri = json.optString("uri")
+                    localPath = json.optString("uri").removePrefix("file://")
                 }
             }
         }
     }
 
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        androidx.compose.material3.Surface(
-            modifier = Modifier.fillMaxWidth(0.56f),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 8.dp,
+    fun valueOf(field: NdField): String = when (field) {
+        NdField.Name -> name
+        NdField.Url -> url
+        NdField.InitPath -> initPath
+        NdField.Username -> username
+        NdField.Password -> password
+        NdField.Token -> token
+    }
+
+    fun setValue(field: NdField, value: String) {
+        when (field) {
+            NdField.Name -> name = value
+            NdField.Url -> url = value
+            NdField.InitPath -> initPath = value
+            NdField.Username -> username = value
+            NdField.Password -> password = value
+            NdField.Token -> token = value
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Text(
+                text = stringResource(R.string.netdisk_type_label),
+                fontSize = 28.sp,
+                color = p.label2,
+                modifier = Modifier.width(76.dp),
+            )
+            TypeChip(
+                label = stringResource(R.string.netdisk_local_dir),
+                selected = type == 0,
+                modifier = Modifier.focusRequester(typeFocus),
             ) {
-                // 类型选择：与侧栏导航按钮同一套样式（32dp、10dp 圆角、聚焦高亮），
-                // 左边缘与下面各行的输入框列对齐。
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.width(FieldLabelWidth))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            0 to stringResource(R.string.netdisk_local_dir),
-                            1 to stringResource(R.string.netdisk_type_webdav),
-                            2 to stringResource(R.string.netdisk_type_alist),
-                        ).forEach { (value, label) ->
-                            TvTagButton(
-                                text = label,
-                                selected = type == value,
-                                onClick = { type = value; error = null },
-                            )
-                        }
-                    }
+                type = 0
+                error = null
+                formScope.launch { delay(60); runCatching { fieldFocus[0].requestFocus() } }
+            }
+            TypeChip(
+                label = stringResource(R.string.netdisk_type_webdav),
+                selected = type == 1,
+            ) {
+                type = 1
+                error = null
+                formScope.launch { delay(60); runCatching { fieldFocus[0].requestFocus() } }
+            }
+            TypeChip(
+                label = stringResource(R.string.netdisk_type_alist),
+                selected = type == 2,
+            ) {
+                type = 2
+                error = null
+                formScope.launch { delay(60); runCatching { fieldFocus[0].requestFocus() } }
+            }
+        }
+        Spacer(Modifier.height(26.dp))
+        Text(
+            text = stringResource(R.string.netdisk_group_space),
+            fontSize = 28.sp,
+            color = p.label2,
+            modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha)),
+        ) {
+            InlineFieldRow(
+                label = stringResource(R.string.netdisk_space_name),
+                value = name,
+                onValueChange = { name = it },
+                placeholder = stringResource(R.string.netdisk_name_hint),
+                modifier = fieldModifier(0),
+            )
+            RowSeparator()
+            when (type) {
+                0 -> {
+                    FormRow(
+                        label = stringResource(R.string.netdisk_local_dir),
+                        value = localPath,
+                        placeholder = stringResource(R.string.netdisk_no_dir),
+                        onClick = { showPicker = true },
+                        modifier = fieldModifier(1),
+                    )
                 }
-                FieldRow(stringResource(R.string.netdisk_space_name)) {
-                    SettingsField(name, stringResource(R.string.netdisk_name_hint), { name = it })
+                1 -> {
+                    InlineFieldRow(
+                        label = stringResource(R.string.netdisk_webdav_url),
+                        value = url,
+                        onValueChange = { url = it },
+                        placeholder = "https://example.com/dav/",
+                        modifier = fieldModifier(1),
+                    )
+                    RowSeparator()
+                    InlineFieldRow(
+                        label = stringResource(R.string.netdisk_init_path),
+                        value = initPath,
+                        onValueChange = { initPath = it },
+                        placeholder = stringResource(R.string.netdisk_optional),
+                        modifier = fieldModifier(2),
+                    )
+                    RowSeparator()
+                    InlineFieldRow(
+                        label = stringResource(R.string.netdisk_username),
+                        value = username,
+                        onValueChange = { username = it },
+                        placeholder = stringResource(R.string.netdisk_optional),
+                        modifier = fieldModifier(3),
+                    )
+                    RowSeparator()
+                    InlineFieldRow(
+                        label = stringResource(R.string.netdisk_password),
+                        value = password,
+                        onValueChange = { password = it },
+                        placeholder = stringResource(R.string.netdisk_optional),
+                        masked = true,
+                        modifier = fieldModifier(4),
+                    )
                 }
-                when (type) {
-                    0 -> FieldRow(stringResource(R.string.netdisk_local_dir)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = localUri.ifBlank { stringResource(R.string.netdisk_no_dir) },
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.size(10.dp))
-                            TvTagButton(text = stringResource(R.string.netdisk_select_dir), onClick = { showFolderPicker = true })
-                        }
-                    }
-                    1 -> {
-                        FieldRow(stringResource(R.string.netdisk_webdav_url)) { SettingsField(url, "https://example.com/dav/", { url = it }) }
-                        FieldRow(stringResource(R.string.netdisk_init_path)) { SettingsField(initPath, stringResource(R.string.netdisk_init_path_hint), { initPath = it }) }
-                        FieldRow(stringResource(R.string.netdisk_username)) { SettingsField(username, stringResource(R.string.netdisk_optional), { username = it }) }
-                        FieldRow(stringResource(R.string.netdisk_password)) { SettingsField(password, stringResource(R.string.netdisk_optional), { password = it }) }
-                    }
+                else -> {
+                    InlineFieldRow(
+                        label = stringResource(R.string.netdisk_alist_url),
+                        value = url,
+                        onValueChange = { url = it },
+                        placeholder = "https://alist.example.com/",
+                        modifier = fieldModifier(1),
+                    )
+                    RowSeparator()
+                    InlineFieldRow(
+                        label = stringResource(R.string.netdisk_init_path),
+                        value = initPath,
+                        onValueChange = { initPath = it },
+                        placeholder = stringResource(R.string.netdisk_optional),
+                        modifier = fieldModifier(2),
+                    )
+                    RowSeparator()
+                    InlineFieldRow(
+                        label = stringResource(R.string.netdisk_password),
+                        value = password,
+                        onValueChange = { password = it },
+                        placeholder = stringResource(R.string.netdisk_optional),
+                        masked = true,
+                        modifier = fieldModifier(3),
+                    )
+                    RowSeparator()
+                    InlineFieldRow(
+                        label = stringResource(R.string.netdisk_token_label),
+                        value = token,
+                        onValueChange = { token = it },
+                        placeholder = stringResource(R.string.netdisk_optional),
+                        modifier = fieldModifier(4),
+                    )
+                }
+            }
+        }
+        error?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(it, fontSize = 28.sp, color = p.red)
+        }
+        Spacer(Modifier.height(32.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            NetdiskButton(
+                text = stringResource(R.string.settings_save),
+                primary = true,
+                modifier = Modifier
+                    .focusRequester(saveFocus)
+                    .focusProperties { up = fieldFocus[fieldCount - 1] },
+            ) {
+                when {
+                    name.isBlank() -> error = context.getString(R.string.netdisk_name_required)
+                    type == 0 && localPath.isBlank() -> error = context.getString(R.string.netdisk_dir_required)
+                    type != 0 && url.isBlank() -> error = context.getString(R.string.netdisk_url_required)
                     else -> {
-                        FieldRow(stringResource(R.string.netdisk_alist_url)) { SettingsField(url, "https://alist.example.com/", { url = it }) }
-                        FieldRow(stringResource(R.string.netdisk_init_path)) { SettingsField(initPath, stringResource(R.string.netdisk_init_path_hint), { initPath = it }) }
-                        FieldRow(stringResource(R.string.netdisk_password)) { SettingsField(password, stringResource(R.string.netdisk_optional), { password = it }) }
-                        FieldRow(stringResource(R.string.netdisk_alist_token)) { SettingsField(token, stringResource(R.string.netdisk_alist_token_hint), { token = it }) }
-                    }
-                }
-                error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TvTagButton(text = stringResource(R.string.settings_cancel), onClick = onDismiss)
-                    Spacer(Modifier.size(12.dp))
-                    TvTagButton(text = stringResource(R.string.settings_save), onClick = {
-                        if (name.isBlank()) {
-                            error = context.getString(R.string.netdisk_name_required)
-                        } else if (type == 0 && localUri.isBlank()) {
-                            error = context.getString(R.string.netdisk_dir_required)
-                        } else if (type != 0 && url.isBlank()) {
-                            error = context.getString(R.string.netdisk_url_required)
-                        } else {
-                            val json = JSONObject().apply {
-                                when (type) {
-                                    0 -> put("uri", localUri)
-                                    1 -> {
-                                        put("url", url.trim().trimEnd('/') + "/")
-                                        put("initPath", initPath.trim().trim('/'))
-                                        put("username", username.trim())
-                                        put("password", password)
-                                    }
-                                    else -> {
-                                        put("url", url.trim().trimEnd('/') + "/")
-                                        put("initPath", initPath.trim().trim('/'))
-                                        put("password", password)
-                                        put("token", token.trim())
-                                    }
+                        val json = JSONObject().apply {
+                            when (type) {
+                                0 -> put(
+                                    "uri",
+                                    localPath.trim().let {
+                                        if (it.startsWith("file://")) it else "file://$it"
+                                    },
+                                )
+                                1 -> {
+                                    put("url", url.trim().trimEnd('/') + "/")
+                                    put("initPath", initPath.trim().trim('/'))
+                                    put("username", username.trim())
+                                    put("password", password)
+                                }
+                                else -> {
+                                    put("url", url.trim().trimEnd('/') + "/")
+                                    put("initPath", initPath.trim().trim('/'))
+                                    put("password", password)
+                                    put("token", token.trim())
                                 }
                             }
-                            onSave(
-                                NetdiskDrive(
-                                    id = drive?.id ?: 0,
-                                    name = name.trim(),
-                                    type = type,
-                                    configJson = json.toString(),
-                                ),
-                            )
                         }
-                    })
+                        onSave(
+                            NetdiskDrive(
+                                id = drive?.id ?: 0,
+                                name = name.trim(),
+                                type = type,
+                                configJson = json.toString(),
+                            ),
+                        )
+                    }
                 }
+            }
+            NetdiskButton(
+                text = stringResource(R.string.settings_cancel),
+                primary = false,
+                modifier = Modifier
+                    .focusRequester(cancelFocus)
+                    .focusProperties { up = fieldFocus[fieldCount - 1] },
+            ) {
+                onCancel()
             }
         }
     }
 
-    if (showFolderPicker) {
-        LocalFolderPicker(
-            initial = localUri,
-            onDismiss = { showFolderPicker = false },
-            onPick = { path ->
-                localUri = if (path.startsWith("file://")) path else "file://$path"
-                if (name.isBlank()) name = File(path).name
-                showFolderPicker = false
+    if (showPicker) {
+        TvosFolderPicker(
+            initial = localPath,
+            onDismiss = { showPicker = false },
+            onPick = { picked ->
+                localPath = picked.removePrefix("file://")
+                if (name.isBlank()) {
+                    name = picked.trimEnd('/').substringAfterLast('/')
+                }
+                showPicker = false
             },
+        )
+    }
+
+}
+
+@Composable
+private fun TypeChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = modifier.height(52.dp),
+        shape = RoundedCornerShape(12.dp),
+        selected = selected,
+        selectedColor = p.sel,
+        baseColor = p.card,
+        focusScale = 1.05f,
+        contentAlignment = Alignment.Center,
+        onClick = onClick,
+    ) {
+        Text(
+            text = label,
+            fontSize = 28.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = LocalContentColor.current,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 22.dp),
         )
     }
 }
 
 @Composable
-private fun LocalFolderPicker(
-    initial: String,
-    onDismiss: () -> Unit,
-    onPick: (String) -> Unit,
-) {
-    val startDir = remember(initial) {
-        val raw = initial.removePrefix("file://")
-        val candidate = if (raw.startsWith("/")) File(raw) else null
-        if (candidate != null && candidate.isDirectory) candidate
-        else android.os.Environment.getExternalStorageDirectory() ?: File("/storage")
-    }
-    var dir by remember { mutableStateOf(startDir) }
-    val children = remember(dir) {
-        runCatching {
-            dir.listFiles()
-                ?.filter { it.isDirectory && !it.name.startsWith(".") }
-                ?.sortedBy { it.name.lowercase() }
-                .orEmpty()
-        }.getOrDefault(emptyList())
-    }
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        androidx.compose.material3.Surface(
-            modifier = Modifier.fillMaxWidth(0.5f),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-        ) {
-            Column(
-                Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(stringResource(R.string.netdisk_select_dir), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    dir.absolutePath,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TvTagButton(
-                        text = stringResource(R.string.netdisk_parent_dir),
-                        onClick = { dir.parentFile?.let { parent -> dir = parent } },
-                    )
-                    TvTagButton(
-                        text = stringResource(R.string.netdisk_use_dir),
-                        selected = true,
-                        onClick = { onPick(dir.absolutePath) },
-                    )
-                    TvTagButton(text = stringResource(R.string.settings_cancel), onClick = onDismiss)
-                }
-                LazyColumn(
-                    Modifier.fillMaxWidth().heightIn(max = 380.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    items(children) { file ->
-                        TvTagButton(
-                            text = file.name,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { dir = file },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FieldRow(label: String, content: @Composable () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // 标题与右侧输入框垂直居中对齐，避免字号基线差异造成"标题偏高"。
-        Box(
-            Modifier.width(FieldLabelWidth),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(
-                text = label,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Box(Modifier.weight(1f)) { content() }
-    }
-}
-
-/**
- * 输入框：与设置面板的输入项保持同一套样式
- * （34dp 最小高度、10dp 圆角、surfaceVariant 底色、聚焦 2dp 主色描边）。
- */
-@Composable
-private fun SettingsField(
+private fun InlineFieldRow(
+    label: String,
     value: String,
-    hint: String,
     onValueChange: (String) -> Unit,
+    placeholder: String,
+    singleLine: Boolean = true,
+    masked: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        Modifier
+    val p = LocalTvosPalette.current
+    Row(
+        modifier
             .fillMaxWidth()
-            .heightIn(min = 34.dp)
-            .onFocusChanged { focused = it.hasFocus }
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (focused) MaterialTheme.colorScheme.surfaceVariant
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-            )
-            .border(
-                if (focused) 2.dp else 1.dp,
-                if (focused) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                RoundedCornerShape(10.dp),
-            ),
+            .heightIn(min = FormRowHeight)
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
+        Text(
+            text = label,
+            fontSize = 22.sp,
+            color = p.label2,
+            maxLines = 1,
+            modifier = Modifier.width(FormLabelWidth),
+        )
         androidx.compose.foundation.text.BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-            ),
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+            singleLine = singleLine,
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 24.sp, color = p.label),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(p.label),
+            visualTransformation = if (masked) {
+                androidx.compose.ui.text.input.PasswordVisualTransformation()
+            } else {
+                androidx.compose.ui.text.input.VisualTransformation.None
+            },
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(p.sel)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (value.isBlank()) {
                         Text(
-                            hint,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = placeholder,
+                            fontSize = 20.sp,
+                            color = p.label3,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -746,3 +1469,119 @@ private fun SettingsField(
         )
     }
 }
+
+@Composable
+private fun FormRow(
+    label: String,
+    value: String,
+    placeholder: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        focusScale = 1.02f,
+        onClick = onClick,
+    ) { focused ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = FormRowHeight)
+                .padding(horizontal = 24.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = 28.sp,
+                color = if (focused) p.focusFg.copy(alpha = 0.62f) else p.label2,
+                maxLines = 1,
+                modifier = Modifier.width(FormLabelWidth),
+            )
+            Text(
+                text = value.ifBlank { placeholder },
+                fontSize = 30.sp,
+                color = when {
+                    focused -> p.focusFg.copy(alpha = 0.62f)
+                    value.isBlank() -> p.label3
+                    else -> p.label2
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = if (focused) p.focusFg.copy(alpha = 0.62f) else p.label3,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
+}
+
+/* 预览按钮：高 64、最小宽 232、row2 底、焦点白底黑字。
+ * TvosActionButton 是 60 高 + 焦点环，尺寸与焦点表现都不同，故在本页单独实现。 */
+@Composable
+private fun NetdiskButton(
+    text: String,
+    primary: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val p = LocalTvosPalette.current
+    TvosFocusable(
+        modifier = modifier.height(64.dp).widthIn(min = FormButtonWidth),
+        shape = RoundedCornerShape(12.dp),
+        baseColor = if (primary) p.sel else p.card,
+        baseForeground = p.label,
+        showOutline = true,
+        focusScale = 1.05f,
+        contentAlignment = Alignment.Center,
+        onClick = onClick,
+    ) {
+        Text(
+            text = text,
+            fontSize = 30.sp,
+            fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal,
+            color = LocalContentColor.current,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 38.dp),
+        )
+    }
+}
+
+/* ----------------------------- 工具 ----------------------------- */
+
+@Composable
+private fun typeLabel(type: Int): String = when (type) {
+    0 -> stringResource(R.string.netdisk_local_dir)
+    1 -> stringResource(R.string.netdisk_type_webdav)
+    else -> stringResource(R.string.netdisk_type_alist)
+}
+
+@Composable
+private fun entryTypeLabel(entry: NetdiskEntry): String {
+    if (entry.isDirectory) return stringResource(R.string.netdisk_folder)
+    val ext = entry.name.substringAfterLast('.', "").uppercase(Locale.getDefault())
+    return ext.ifBlank { stringResource(R.string.netdisk_file) }
+}
+
+@Composable
+private fun modifiedText(millis: Long): String {
+    val formatter = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
+    return remember(millis) { formatter.format(Date(millis)) }
+}
+
+private fun driveIcon(type: Int): ImageVector = when (type) {
+    0 -> Icons.Outlined.Storage
+    1 -> Icons.Outlined.Cloud
+    else -> Icons.Outlined.Dns
+}
+
+private fun addressOf(drive: NetdiskDrive): String = runCatching {
+    val json = JSONObject(drive.configJson)
+    json.optString("url").ifBlank { json.optString("uri").removePrefix("file://") }
+}.getOrDefault("")
