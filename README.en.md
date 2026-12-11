@@ -10,7 +10,7 @@ If you already have a legal media source, a TVBOX-compatible config, or live cha
 
 🌐 **Project homepage**: <https://film.onetv.de5.net/>
 
-![OneFilm TV home screen](docs/screenshots/readme/home.png)
+![OneFilm TV home screen](docs/screenshots/readme/tv-home.jpg)
 
 - **AI live subtitle translation**: recognizes foreign speech on-device and translates it into Chinese subtitles, so Japanese and English movies come with synced Chinese subtitles.
 ## At a glance
@@ -50,6 +50,16 @@ While playing foreign films or shows, or watching live TV channels, OneFilm reco
   - If the TV stutters or the app gets killed, switch back to the light model and close background apps;
   - Phones and fast devices can use the standard model for better accuracy;
   - Only Mandarin and English ship both models today; German, French, Spanish, Korean, Russian, Cantonese and Japanese have a single model each (the Japanese one is already the smallest official build).
+
+**Live subtitle samples**
+
+| Chinese channel | English channel |
+|---|---|
+| ![Live Chinese subtitles](docs/screenshots/readme/live-subtitle-zh.jpg) | ![Live English subtitles](docs/screenshots/readme/live-subtitle-en.jpg) |
+
+| French channel | CNA channel |
+|---|---|
+| ![Live French subtitles](docs/screenshots/readme/live-subtitle-fr.jpg) | ![CNA live subtitles](docs/screenshots/readme/live-subtitle-cna.jpg) |
 
 ### Danmaku
 
@@ -142,29 +152,29 @@ The process was never killed, and system available memory stayed above ~677 MB, 
 
 ## Interface preview
 
-| Home | Categories |
+| Portrait home | Landscape home |
 |---|---|
-| ![Home](docs/screenshots/readme/home.png) | ![Categories](docs/screenshots/readme/category.png) |
+| ![Portrait home](docs/screenshots/readme/tv-home-portrait.jpg) | ![Landscape home](docs/screenshots/readme/tv-home-landscape.jpg) |
 
-| Horizontal home | Horizontal search |
+| Categories | History |
 |---|---|
-| ![Horizontal home](docs/screenshots/readme/tv-horizontal-home.jpg) | ![Horizontal search](docs/screenshots/readme/tv-horizontal-search.jpg) |
+| ![Categories](docs/screenshots/readme/tv-category.jpg) | ![History](docs/screenshots/readme/tv-history.jpg) |
+
+| Favorites | Settings |
+|---|---|
+| ![Favorites](docs/screenshots/readme/tv-favorites.jpg) | ![Settings](docs/screenshots/readme/tv-settings.jpg) |
 
 | Search | Search results |
 |---|---|
-| ![Search](docs/screenshots/readme/search.png) | ![Search results](docs/screenshots/readme/search-results.png) |
-
-| History | Settings |
-|---|---|
-| ![History](docs/screenshots/readme/history.png) | ![Settings](docs/screenshots/readme/settings.png) |
+| ![Search](docs/screenshots/readme/tv-search.jpg) | ![Search results](docs/screenshots/readme/tv-search-results.jpg) |
 
 | Details | Playback |
 |---|---|
-| ![Details](docs/screenshots/readme/detail.png) | ![Playback](docs/screenshots/readme/player.png) |
+| ![Details](docs/screenshots/readme/tv-detail.jpg) | ![Playback](docs/screenshots/readme/tv-player.jpg) |
 
 | Danmaku (full screen) | Danmaku (inline) |
 |---|---|
-| ![Danmaku (full screen)](docs/screenshots/readme/danmaku-large.jpg) | ![Danmaku (inline)](docs/screenshots/readme/danmaku-small.jpg) |
+| ![Danmaku (full screen)](docs/screenshots/readme/tv-danmaku-full.jpg) | ![Danmaku (inline)](docs/screenshots/readme/tv-danmaku-window.jpg) |
 
 ### Mobile interface
 
@@ -186,7 +196,7 @@ The process was never killed, and system available memory stayed above ~677 MB, 
 
 | Settings | Categories |
 |---|---|
-| ![Mobile settings](docs/screenshots/readme/mobile-settings.jpg) | ![Mobile categories](docs/screenshots/readme/mobile-category.png) |
+| ![Mobile settings](docs/screenshots/readme/mobile-settings.jpg) | ![Mobile categories](docs/screenshots/readme/mobile-category.jpg) |
 
 > Screenshots are only for showing the interface and for development testing. Movies, posters, and source addresses are all demo content; the official release does not include any media resources or working sources.
 

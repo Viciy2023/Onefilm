@@ -10,7 +10,7 @@ OneFilm คือโปรแกรมเล่นวิดีโอที่ส
 
 🌐 **หน้าแรกของโปรเจกต์**: <https://film.onetv.de5.net/>
 
-![หน้าแรก OneFilm TV](docs/screenshots/readme/home.png)
+![หน้าแรก OneFilm TV](docs/screenshots/readme/tv-home.jpg)
 
 - **แปลซับ AI แบบเรียลไทม์**: รู้จำเสียงภาษาต่างประเทศบนเครื่องและแปลเป็นซับภาษาจีน ดูหนังญี่ปุ่น หนังฝรั่งก็มีซับสองภาษาซิงก์กับเสียง
 ## สรุปสั้น ๆ
@@ -50,6 +50,16 @@ OneFilm คือโปรแกรมเล่นวิดีโอที่ส
   - หากทีวีกระตุกหรือแอปถูก kill ให้กลับไปใช้โมเดลลดขนาดและปิดแอปเบื้องหลัง
   - มือถือ/อุปกรณ์แรงสามารถใช้โมเดลมาตรฐานเพื่อความแม่นยำที่สูงขึ้น
   - ปัจจุบันมีสองโมเดลเฉพาะจีนกลางและอังกฤษ ส่วนเยอรมัน ฝรั่งเศส สเปน เกาหลี รัสเซีย กวางตุ้ง และญี่ปุ่นมีโมเดลเดียว (ญี่ปุ่นเป็นรุ่นเล็กที่สุดที่มีให้แล้ว)
+
+**ตัวอย่างคำบรรยายสด**
+
+| ช่องจีน | ช่องอังกฤษ |
+|---|---|
+| ![คำบรรยายสดจีน](docs/screenshots/readme/live-subtitle-zh.jpg) | ![คำบรรยายสดอังกฤษ](docs/screenshots/readme/live-subtitle-en.jpg) |
+
+| ช่องฝรั่งเศส | ช่อง CNA |
+|---|---|
+| ![คำบรรยายสดฝรั่งเศส](docs/screenshots/readme/live-subtitle-fr.jpg) | ![คำบรรยายสด CNA](docs/screenshots/readme/live-subtitle-cna.jpg) |
 
 ### ดานมากุ
 
@@ -142,29 +152,29 @@ OneFilm คือโปรแกรมเล่นวิดีโอที่ส
 
 ## ตัวอย่างอินเทอร์เฟซ
 
-| หน้าแรก | หมวดหมู่ |
+| หน้าแรกแนวตั้ง | หน้าแรกแนวนอน |
 |---|---|
-| ![หน้าแรก](docs/screenshots/readme/home.png) | ![หมวดหมู่](docs/screenshots/readme/category.png) |
+| ![หน้าแรกแนวตั้ง](docs/screenshots/readme/tv-home-portrait.jpg) | ![หน้าแรกแนวนอน](docs/screenshots/readme/tv-home-landscape.jpg) |
 
-| หน้าแรกแนวนอน | ค้นหาแนวนอน |
+| หมวดหมู่ | ประวัติ |
 |---|---|
-| ![หน้าแรกแนวนอน](docs/screenshots/readme/tv-horizontal-home.jpg) | ![ค้นหาแนวนอน](docs/screenshots/readme/tv-horizontal-search.jpg) |
+| ![หมวดหมู่](docs/screenshots/readme/tv-category.jpg) | ![ประวัติ](docs/screenshots/readme/tv-history.jpg) |
+
+| รายการโปรด | ตั้งค่า |
+|---|---|
+| ![รายการโปรด](docs/screenshots/readme/tv-favorites.jpg) | ![ตั้งค่า](docs/screenshots/readme/tv-settings.jpg) |
 
 | ค้นหา | ผลการค้นหา |
 |---|---|
-| ![ค้นหา](docs/screenshots/readme/search.png) | ![ผลการค้นหา](docs/screenshots/readme/search-results.png) |
-
-| ประวัติ | ตั้งค่า |
-|---|---|
-| ![ประวัติ](docs/screenshots/readme/history.png) | ![ตั้งค่า](docs/screenshots/readme/settings.png) |
+| ![ค้นหา](docs/screenshots/readme/tv-search.jpg) | ![ผลการค้นหา](docs/screenshots/readme/tv-search-results.jpg) |
 
 | รายละเอียด | เล่น |
 |---|---|
-| ![รายละเอียด](docs/screenshots/readme/detail.png) | ![เล่น](docs/screenshots/readme/player.png) |
+| ![รายละเอียด](docs/screenshots/readme/tv-detail.jpg) | ![เล่น](docs/screenshots/readme/tv-player.jpg) |
 
 | ดานมากุเต็มจอ | ดานมากุหน้าต่างเล็ก |
 |---|---|
-| ![ดานมากุเต็มจอ](docs/screenshots/readme/danmaku-large.jpg) | ![ดานมากุหน้าต่างเล็ก](docs/screenshots/readme/danmaku-small.jpg) |
+| ![ดานมากุเต็มจอ](docs/screenshots/readme/tv-danmaku-full.jpg) | ![ดานมากุหน้าต่างเล็ก](docs/screenshots/readme/tv-danmaku-window.jpg) |
 
 ### อินเทอร์เฟซเวอร์ชันมือถือ
 
@@ -186,7 +196,7 @@ OneFilm คือโปรแกรมเล่นวิดีโอที่ส
 
 | ตั้งค่า | หมวดหมู่ |
 |---|---|
-| ![ตั้งค่าบนมือถือ](docs/screenshots/readme/mobile-settings.jpg) | ![หมวดหมู่บนมือถือ](docs/screenshots/readme/mobile-category.png) |
+| ![ตั้งค่าบนมือถือ](docs/screenshots/readme/mobile-settings.jpg) | ![หมวดหมู่บนมือถือ](docs/screenshots/readme/mobile-category.jpg) |
 
 > ภาพหน้าจอใช้เพื่อแสดงอินเทอร์เฟซและทดสอบการพัฒนาเท่านั้น หนัง โปสเตอร์ และที่อยู่ของแหล่งเป็นเนื้อหาสาธิต เวอร์ชันเผยแพร่อย่างเป็นทางการไม่มีทรัพยากรหนังหรือแหล่งที่ใช้งานได้ฝังอยู่
 

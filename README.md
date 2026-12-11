@@ -10,7 +10,7 @@
 
 🌐 **项目主页**：<https://film.onetv.de5.net/>
 
-![OneFilm TV 首页](docs/screenshots/readme/home.png)
+![OneFilm TV 首页](docs/screenshots/readme/tv-home.jpg)
 
 - **AI 实时字幕同步翻译**：本地识别外语语音并自动翻译成中文字幕，点播与电视直播都支持，看日剧、美剧或境外直播也能同步显示双语字幕。
 ## 一眼看懂
@@ -50,6 +50,16 @@
   - 若播放中电视变卡或 App 被杀，先降到精简模型，并关闭其他后台应用；
   - 手机/高性能设备再切回标准模型以换取更高识别精度；
   - 各语言目前仅普通话、英语提供两套模型，德语、法语、西班牙语、韩语、俄语、粤语、日语官方只有一套（日语已是官方最小体积）。
+
+**直播实测**
+
+| 中文频道 | 英文频道 |
+|---|---|
+| ![直播中文字幕](docs/screenshots/readme/live-subtitle-zh.jpg) | ![直播英文字幕](docs/screenshots/readme/live-subtitle-en.jpg) |
+
+| 法语频道 | CNA 频道 |
+|---|---|
+| ![直播法语字幕](docs/screenshots/readme/live-subtitle-fr.jpg) | ![CNA 直播字幕](docs/screenshots/readme/live-subtitle-cna.jpg) |
 
 ### 弹幕
 
@@ -142,29 +152,29 @@
 
 ## 界面预览
 
-| 首页 | 分类 |
+| 竖版首页 | 横版首页 |
 |---|---|
-| ![首页](docs/screenshots/readme/home.png) | ![分类](docs/screenshots/readme/category.png) |
+| ![竖版首页](docs/screenshots/readme/tv-home-portrait.jpg) | ![横版首页](docs/screenshots/readme/tv-home-landscape.jpg) |
 
-| 横版首页 | 横版搜索 |
+| 分类 | 历史 |
 |---|---|
-| ![横版首页](docs/screenshots/readme/tv-horizontal-home.jpg) | ![横版搜索](docs/screenshots/readme/tv-horizontal-search.jpg) |
+| ![分类](docs/screenshots/readme/tv-category.jpg) | ![历史](docs/screenshots/readme/tv-history.jpg) |
+
+| 收藏 | 设置 |
+|---|---|
+| ![收藏](docs/screenshots/readme/tv-favorites.jpg) | ![设置](docs/screenshots/readme/tv-settings.jpg) |
 
 | 搜索 | 搜索结果 |
 |---|---|
-| ![搜索](docs/screenshots/readme/search.png) | ![搜索结果](docs/screenshots/readme/search-results.png) |
-
-| 历史 | 设置 |
-|---|---|
-| ![历史](docs/screenshots/readme/history.png) | ![设置](docs/screenshots/readme/settings.png) |
+| ![搜索](docs/screenshots/readme/tv-search.jpg) | ![搜索结果](docs/screenshots/readme/tv-search-results.jpg) |
 
 | 详情 | 播放 |
 |---|---|
-| ![详情](docs/screenshots/readme/detail.png) | ![播放](docs/screenshots/readme/player.png) |
+| ![详情](docs/screenshots/readme/tv-detail.jpg) | ![播放](docs/screenshots/readme/tv-player.jpg) |
 
 | 大屏弹幕 | 小窗弹幕 |
 |---|---|
-| ![大屏弹幕](docs/screenshots/readme/danmaku-large.jpg) | ![小窗弹幕](docs/screenshots/readme/danmaku-small.jpg) |
+| ![大屏弹幕](docs/screenshots/readme/tv-danmaku-full.jpg) | ![小窗弹幕](docs/screenshots/readme/tv-danmaku-window.jpg) |
 
 ### 手机版界面
 
@@ -186,7 +196,7 @@
 
 | 设置 | 分类 |
 |---|---|
-| ![手机设置](docs/screenshots/readme/mobile-settings.jpg) | ![手机分类](docs/screenshots/readme/mobile-category.png) |
+| ![手机设置](docs/screenshots/readme/mobile-settings.jpg) | ![手机分类](docs/screenshots/readme/mobile-category.jpg) |
 
 > 截图仅用于展示界面和开发测试，影片、海报和接口地址均为演示内容；正式发布版不内置任何影视资源或可用接口。
 

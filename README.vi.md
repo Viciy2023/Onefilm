@@ -10,7 +10,7 @@ Nếu bạn đã có nguồn phim hợp pháp, cấu hình tương thích TVBOX 
 
 🌐 **Trang chủ dự án**: <https://film.onetv.de5.net/>
 
-![Trang chủ OneFilm TV](docs/screenshots/readme/home.png)
+![Trang chủ OneFilm TV](docs/screenshots/readme/tv-home.jpg)
 
 - **Dịch phụ đề AI thời gian thực**: nhận dạng giọng nói ngoại ngữ ngay trên thiết bị và dịch thành phụ đề tiếng Trung, xem phim Nhật, phim Âu Mỹ cũng có phụ đề song ngữ đồng bộ.
 ## Nhìn qua là hiểu
@@ -50,6 +50,16 @@ Khi phát phim hoặc series ngoại ngữ, hoặc xem kênh truyền hình tr�
   - Nếu TV giật hoặc ứng dụng bị kill, hãy chuyển về mô hình rút gọn và đóng ứng dụng nền;
   - Điện thoại/thiết bị mạnh có thể dùng mô hình tiêu chuẩn để có độ chính xác cao hơn;
   - Hiện chỉ tiếng Quan Thoại và tiếng Anh có cả hai bộ; tiếng Đức, Pháp, Tây Ban Nha, Hàn, Nga, Quảng Đông và Nhật chỉ có một bộ (bản tiếng Nhật đã là bản nhỏ nhất chính thức).
+
+**Mẫu phụ đề trực tiếp**
+
+| Kênh tiếng Trung | Kênh tiếng Anh |
+|---|---|
+| ![Phụ đề trực tiếp tiếng Trung](docs/screenshots/readme/live-subtitle-zh.jpg) | ![Phụ đề trực tiếp tiếng Anh](docs/screenshots/readme/live-subtitle-en.jpg) |
+
+| Kênh tiếng Pháp | Kênh CNA |
+|---|---|
+| ![Phụ đề trực tiếp tiếng Pháp](docs/screenshots/readme/live-subtitle-fr.jpg) | ![Phụ đề trực tiếp CNA](docs/screenshots/readme/live-subtitle-cna.jpg) |
 
 ### Bình luận bay
 
@@ -142,29 +152,29 @@ Tiến trình không bị hệ thống kill, bộ nhớ trống thấp nhất kh
 
 ## Xem trước giao diện
 
-| Trang chủ | Phân loại |
+| Trang chủ dọc | Trang chủ ngang |
 |---|---|
-| ![Trang chủ](docs/screenshots/readme/home.png) | ![Phân loại](docs/screenshots/readme/category.png) |
+| ![Trang chủ dọc](docs/screenshots/readme/tv-home-portrait.jpg) | ![Trang chủ ngang](docs/screenshots/readme/tv-home-landscape.jpg) |
 
-| Trang chủ ngang | Tìm kiếm ngang |
+| Phân loại | Lịch sử |
 |---|---|
-| ![Trang chủ ngang](docs/screenshots/readme/tv-horizontal-home.jpg) | ![Tìm kiếm ngang](docs/screenshots/readme/tv-horizontal-search.jpg) |
+| ![Phân loại](docs/screenshots/readme/tv-category.jpg) | ![Lịch sử](docs/screenshots/readme/tv-history.jpg) |
+
+| Yêu thích | Cài đặt |
+|---|---|
+| ![Yêu thích](docs/screenshots/readme/tv-favorites.jpg) | ![Cài đặt](docs/screenshots/readme/tv-settings.jpg) |
 
 | Tìm kiếm | Kết quả tìm kiếm |
 |---|---|
-| ![Tìm kiếm](docs/screenshots/readme/search.png) | ![Kết quả tìm kiếm](docs/screenshots/readme/search-results.png) |
-
-| Lịch sử | Cài đặt |
-|---|---|
-| ![Lịch sử](docs/screenshots/readme/history.png) | ![Cài đặt](docs/screenshots/readme/settings.png) |
+| ![Tìm kiếm](docs/screenshots/readme/tv-search.jpg) | ![Kết quả tìm kiếm](docs/screenshots/readme/tv-search-results.jpg) |
 
 | Chi tiết | Phát |
 |---|---|
-| ![Chi tiết](docs/screenshots/readme/detail.png) | ![Phát](docs/screenshots/readme/player.png) |
+| ![Chi tiết](docs/screenshots/readme/tv-detail.jpg) | ![Phát](docs/screenshots/readme/tv-player.jpg) |
 
 | Bình luận bay toàn màn hình | Bình luận bay cửa sổ nhỏ |
 |---|---|
-| ![Bình luận bay toàn màn hình](docs/screenshots/readme/danmaku-large.jpg) | ![Bình luận bay cửa sổ nhỏ](docs/screenshots/readme/danmaku-small.jpg) |
+| ![Bình luận bay toàn màn hình](docs/screenshots/readme/tv-danmaku-full.jpg) | ![Bình luận bay cửa sổ nhỏ](docs/screenshots/readme/tv-danmaku-window.jpg) |
 
 ### Giao diện trên điện thoại
 
@@ -186,7 +196,7 @@ Tiến trình không bị hệ thống kill, bộ nhớ trống thấp nhất kh
 
 | Cài đặt | Phân loại |
 |---|---|
-| ![Cài đặt trên điện thoại](docs/screenshots/readme/mobile-settings.jpg) | ![Phân loại trên điện thoại](docs/screenshots/readme/mobile-category.png) |
+| ![Cài đặt trên điện thoại](docs/screenshots/readme/mobile-settings.jpg) | ![Phân loại trên điện thoại](docs/screenshots/readme/mobile-category.jpg) |
 
 > Ảnh chụp chỉ dùng để minh hoạ giao diện và kiểm thử trong quá trình phát triển; phim, poster và địa chỉ nguồn đều là nội dung demo; bản phát hành chính thức không tích hợp sẵn bất kỳ tài nguyên phim hay nguồn khả dụng nào.
 
