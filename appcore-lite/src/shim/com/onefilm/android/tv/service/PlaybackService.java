@@ -1,5 +1,5 @@
 // LITE 鍏煎鍓湰锛堟簮鑷?app/src/main/java/com/onefilm/android/tv/service/PlaybackService.java锛夛細浠呬负 minSdk 21 澧炲姞 SDK_INT 瀹堝崼锛屽叾浣欓€昏緫涓?:app 瀹屽叏涓€鑷淬€俙r
-// 涓嶈鐩存帴淇敼 :app 鐨勫搴旀枃浠舵潵銆屽悓姝ャ€嶆湰鏂囦欢锛涙敼 :app 鍚庨渶閲嶆柊鐢熸垚鏈壇鏈€俙r
+// 鐢?tools/lite-compat/make-shims.ps1 鐢熸垚锛涗笉瑕佹墜鏀癸紝涔熶笉瑕佺敤瀹冨弽鍚戜慨鏀?:app銆俙r
 package com.onefilm.android.tv.service;
 
 import android.app.Notification;
@@ -230,9 +230,14 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     public void shutdown() {
-        if (!running) return;
+        // 直播退出时这里必须无条件执行：只要 stopAndClear 抛异常就不再 stopSelf，
+        // 服务会保持前台播放，回到点播页后声音还在响。
         running = false;
-        stopAndClear();
+        try {
+            stopAndClear();
+        } catch (Throwable ignored) {
+        }
+        removeForeground();
         stopSelf();
     }
 

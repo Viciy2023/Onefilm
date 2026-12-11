@@ -1,5 +1,5 @@
 // LITE 鍏煎鍓湰锛堟簮鑷?app/src/leanback/java/com/onefilm/android/tv/dlna/DLNARenderingControlImpl.java锛夛細浠呬负 minSdk 21 澧炲姞 SDK_INT 瀹堝崼锛屽叾浣欓€昏緫涓?:app 瀹屽叏涓€鑷淬€俙r
-// 涓嶈鐩存帴淇敼 :app 鐨勫搴旀枃浠舵潵銆屽悓姝ャ€嶆湰鏂囦欢锛涙敼 :app 鍚庨渶閲嶆柊鐢熸垚鏈壇鏈€俙r
+// 鐢?tools/lite-compat/make-shims.ps1 鐢熸垚锛涗笉瑕佹墜鏀癸紝涔熶笉瑕佺敤瀹冨弽鍚戜慨鏀?:app銆俙r
 package com.onefilm.android.tv.dlna;
 
 import android.content.Context;
