@@ -30,6 +30,7 @@
     <string name="search_hint">输入要搜索的影片、剧集、演员</string>
     <string name="search_action">搜索</string>
     <string name="search_remote">远程搜索</string>
+    <string name="search_remote_hint">用手机扫描二维码，在打开的页面输入关键词后确认，结果会推送到电视。</string>
     <string name="search_delete">删除</string>
     <string name="search_keyboard_hint">字母只填入搜索框；输入完整关键字后点「搜索」。</string>
     <string name="search_hot">热门搜索</string>

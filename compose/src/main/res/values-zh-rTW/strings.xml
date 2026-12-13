@@ -30,6 +30,7 @@
     <string name="search_hint">輸入要搜尋的影片、劇集、演員</string>
     <string name="search_action">搜尋</string>
     <string name="search_remote">遠端搜尋</string>
+    <string name="search_remote_hint">用手機掃描二維碼，在開啟的頁面輸入關鍵詞後確認，結果會推送到電視。</string>
     <string name="search_delete">刪除</string>
     <string name="search_keyboard_hint">字母只填入搜尋框；輸入完整關鍵字後點「搜尋」。</string>
     <string name="search_hot">熱門搜尋</string>

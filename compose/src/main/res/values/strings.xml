@@ -30,6 +30,7 @@
     <string name="search_hint">Movie, series or actor</string>
     <string name="search_action">Search</string>
     <string name="search_remote">Remote search</string>
+    <string name="search_remote_hint">Scan the QR code, type a keyword on the page that opens, then confirm — the results are pushed to your TV.</string>
     <string name="search_delete">Delete</string>
     <string name="search_keyboard_hint">Letters only fill the search box; press Search after entering the full keyword.</string>
     <string name="search_hot">Trending</string>

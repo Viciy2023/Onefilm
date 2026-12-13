@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import android.widget.EditText
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,6 +66,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -73,10 +75,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -93,11 +98,15 @@ import androidx.compose.material3.LocalContentColor
 import com.onefilm.android.tv.compose.design.ThemeController
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.design.tvos.TvosOpacity
 import com.onefilm.android.tv.compose.design.tvos.TvosTheme
+import com.onefilm.android.tv.compose.design.tvos.TvosType
 import com.onefilm.android.tv.compose.R
+import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.bridge.MediaCard
 import com.onefilm.android.tv.compose.bridge.SearchRank
 import com.onefilm.android.tv.compose.design.PosterStyleController
+import com.onefilm.android.tv.compose.design.component.AppDialogAction
 import com.onefilm.android.tv.compose.design.component.PosterCard
 import com.onefilm.android.tv.compose.design.component.TvTagButton
 import com.onefilm.android.tv.compose.navigation.TvBrandRow
@@ -126,6 +135,7 @@ fun SearchScreen(
     onClearHistory: () -> Unit = {},
 ) {
     var query by remember(initialQuery) { mutableStateOf(initialQuery.orEmpty()) }
+    var showRemote by remember { mutableStateOf(false) }
     val hasInitialQuery = !initialQuery.isNullOrBlank()
     // 原版判定：Idle 且无外部关键词才是搜索落地页。
     val landing = state is SearchUiState.Idle && !hasInitialQuery
@@ -133,6 +143,10 @@ fun SearchScreen(
         0 -> false
         1 -> true
         else -> isSystemInDarkTheme()
+    }
+    // 手机推送触发搜索后，state 不再 Idle，自动收起远程搜索弹层。
+    LaunchedEffect(state) {
+        if (state !is SearchUiState.Idle) showRemote = false
     }
 
     if (landing) {
@@ -164,7 +178,7 @@ fun SearchScreen(
                     Spacer(Modifier.height(12.dp))
                     ActionRow(
                         onSearch = { if (query.isNotBlank()) onSearch(query) },
-                        onRemote = { if (query.isNotBlank()) onSearch(query) },
+                        onRemote = { showRemote = true },
                         onClear = {
                             query = ""
                             onQueryChange("")
@@ -225,6 +239,104 @@ fun SearchScreen(
                     onCardClick = onCardClick,
                     onRetry = onRetry,
                 )
+            }
+        }
+    }
+
+    if (showRemote) {
+        RemoteSearchDialog(onDismiss = { showRemote = false })
+    }
+}
+
+/**
+ * 远程搜索：显示 9978 网页搜索页（tab=1）的二维码，手机扫码输入关键词后
+ * 通过 `/action?do=search` 推送，SearchRoute 订阅 ServerEvent 后直接发起搜索。
+ */
+@Composable
+private fun RemoteSearchDialog(onDismiss: () -> Unit) {
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
+    }
+    val url = remember { runCatching { ComposeDependencies.settingsDataSource.searchPushUrl() }.getOrDefault("") }
+    val qr = remember(url) {
+        if (url.isBlank()) null
+        else runCatching { ComposeDependencies.settingsDataSource.qrBitmap(url, 720) }.getOrNull()
+    }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+    ) {
+        TvosTheme(darkTheme = dark) {
+            val p = LocalTvosPalette.current
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f)).padding(12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    Modifier
+                        .width(760.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(p.panel.copy(alpha = TvosOpacity.alpha))
+                        .border(1.dp, p.ring, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 32.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = stringResource(R.string.search_remote),
+                        style = TvosType.heading,
+                        color = p.label,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.search_remote_hint),
+                        style = TvosType.value,
+                        color = p.label2,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    if (qr != null) {
+                        Box(
+                            Modifier
+                                .size(300.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White)
+                                .padding(14.dp),
+                        ) {
+                            Image(
+                                bitmap = qr.asImageBitmap(),
+                                contentDescription = stringResource(R.string.search_remote),
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = url.ifBlank { "-" },
+                            style = TvosType.small,
+                            color = p.label2,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        AppDialogAction(
+                            label = stringResource(R.string.common_close),
+                            primary = true,
+                            autoFocus = true,
+                            modifier = Modifier.width(220.dp),
+                            onClick = onDismiss,
+                        )
+                    }
+                }
             }
         }
     }

@@ -16,6 +16,7 @@ import com.onefilm.android.tv.compose.bridge.MediaCard
 import com.onefilm.android.tv.compose.bridge.SearchDataSource
 import com.onefilm.android.tv.compose.bridge.SearchMetaDataSource
 import com.onefilm.android.tv.compose.bridge.SearchRank
+import com.onefilm.android.tv.compose.bridge.ServerEventBridge
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -41,6 +42,17 @@ fun SearchRoute(
     LaunchedEffect(Unit) {
         hot = metaDataSource.refreshHot()
         rankings = metaDataSource.refreshRankings()
+    }
+    // 手机网页「远程搜索」推送：收到关键词后按本地搜索同一路径处理。
+    LaunchedEffect(Unit) {
+        ServerEventBridge.search.collect { pushed ->
+            val keyword = pushed.trim()
+            if (keyword.isNotEmpty()) {
+                metaDataSource.record(keyword)
+                history = metaDataSource.history()
+                viewModel.search(keyword)
+            }
+        }
     }
     LaunchedEffect(initialQuery) {
         val keyword = initialQuery?.trim().orEmpty()

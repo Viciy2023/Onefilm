@@ -246,6 +246,8 @@ interface SettingsDataSource {
     /** 「检查更新」总开关：关掉后彻底不再检查版本。 */
     fun setUpdateCheck(enabled: Boolean) {}
     fun configPushUrl(): String
+    /** 远程搜索推送地址（9978 网页的搜索页，tab=1）；空字符串表示不可用。 */
+    fun searchPushUrl(): String = ""
     fun qrBitmap(content: String, size: Int): Bitmap?
     fun setThemeMode(mode: Int)
     fun setPosterStyle(style: Int)

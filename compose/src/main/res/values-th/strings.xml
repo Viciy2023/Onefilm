@@ -28,6 +28,7 @@
     <string name="search_hint">ป้อนชื่อหนัง ซีรีส์ หรือนักแสดง</string>
     <string name="search_action">ค้นหา</string>
     <string name="search_remote">ค้นหาทางไกล</string>
+    <string name="search_remote_hint">สแกนคิวอาร์โค้ด กรอกคำค้นหาในหน้าที่เปิดขึ้นแล้วยืนยัน ผลลัพธ์จะถูกส่งไปยังทีวี</string>
     <string name="search_delete">ลบ</string>
     <string name="search_keyboard_hint">ตัวอักษรจะถูกใส่ในช่องค้นหาเท่านั้น กดค้นหาหลังป้อนคำค้นครบ</string>
     <string name="search_hot">ค้นยอดนิยม</string>

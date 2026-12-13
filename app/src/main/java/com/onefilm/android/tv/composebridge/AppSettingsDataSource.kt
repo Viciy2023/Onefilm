@@ -180,8 +180,10 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onServerEvent(event: ServerEvent) {
-        if (event.type() == ServerEvent.Type.SETTING) {
-            ServerEventBridge.pushSetting(event.text(), event.name())
+        when (event.type()) {
+            ServerEvent.Type.SETTING -> ServerEventBridge.pushSetting(event.text(), event.name())
+            ServerEvent.Type.SEARCH -> ServerEventBridge.pushSearch(event.text())
+            else -> Unit
         }
     }
 
@@ -857,6 +859,10 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun configPushUrl(): String = runCatching {
         com.onefilm.android.tv.server.Server.get().getAddress(4)
+    }.getOrDefault("")
+
+    override fun searchPushUrl(): String = runCatching {
+        com.onefilm.android.tv.server.Server.get().getAddress(1)
     }.getOrDefault("")
 
     override fun qrBitmap(content: String, size: Int): android.graphics.Bitmap? = runCatching {

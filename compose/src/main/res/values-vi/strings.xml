@@ -28,6 +28,7 @@
     <string name="search_hint">Nhập phim, series hoặc diễn viên</string>
     <string name="search_action">Tìm kiếm</string>
     <string name="search_remote">Tìm từ xa</string>
+    <string name="search_remote_hint">Quét mã QR, nhập từ khóa trên trang mở ra rồi xác nhận — kết quả sẽ được đẩy lên TV.</string>
     <string name="search_delete">Xoá</string>
     <string name="search_keyboard_hint">Chữ cái chỉ điền vào ô tìm kiếm; nhấn Tìm kiếm sau khi nhập đủ từ khoá.</string>
     <string name="search_hot">Tìm kiếm phổ biến</string>
