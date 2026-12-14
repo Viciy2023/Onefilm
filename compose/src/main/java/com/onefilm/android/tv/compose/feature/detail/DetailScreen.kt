@@ -171,9 +171,10 @@ private fun DetailContent(
     var reversed by remember(info.title) { mutableStateOf(false) }
     var inlineReady by remember(info.title) { mutableStateOf(false) }
     val firstActionFocus = remember { FocusRequester() }
-    LaunchedEffect(info.title) {
-        delay(120)
-        runCatching { firstActionFocus.requestFocus() }
+    // 进入详情页默认焦点放在左侧小屏播放器上：按一次确认键即全屏（InlinePlayer 自带提示）。
+    // 播放器要等自动起播 + 250ms（inlineReady）才组合，太早请求焦点会落空。
+    LaunchedEffect(info.title, inlineReady) {
+        if (inlineReady) runCatching { firstActionFocus.requestFocus() }
     }
     LaunchedEffect(playingUrl, info.title) {
         inlineReady = false
@@ -234,7 +235,11 @@ private fun DetailContent(
                 } else if (playingUrl != null) {
                     if (inlineReady) {
                         KeepScreenOn(PlaybackSession.isPlaying || PlaybackSession.isBuffering)
-                        InlinePlayer(onExpand = onExpandPlayer, modifier = Modifier.fillMaxSize())
+                        InlinePlayer(
+                            onExpand = onExpandPlayer,
+                            modifier = Modifier.fillMaxSize(),
+                            focusRequester = firstActionFocus,
+                        )
                     } else {
                         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                             AppLogoLoading(size = 72.dp)
@@ -351,7 +356,6 @@ private fun DetailContent(
                             stringResource(R.string.detail_add_favorite)
                         },
                         active = favorite,
-                        modifier = Modifier.focusRequester(firstActionFocus),
                         onClick = onToggleFavorite,
                     )
                     DetailAction(

@@ -1436,11 +1436,14 @@ private fun trackLabel(track: com.onefilm.android.tv.compose.bridge.LegacyTrack)
 fun InlinePlayer(
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
+    // 供详情页把默认焦点直接放到小屏播放器上（进入详情页按一次确认即全屏）。
+    focusRequester: FocusRequester? = null,
     video: @Composable () -> Unit = { VideoSurface(Modifier.fillMaxSize()) },
 ) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .background(Color.Black)
             .clipToBounds()
             .border(
