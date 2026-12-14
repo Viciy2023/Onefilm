@@ -743,10 +743,12 @@ private fun MatchContent(
 
 /** 短焦点块的 D-pad 中心键显式处理，避免 OK 落到别的节点。 */
 private fun Modifier.tvKeyClick(onClick: () -> Unit): Modifier = onPreviewKeyEvent { event ->
-    if (event.type == KeyEventType.KeyDown &&
-        (event.key == Key.DirectionCenter || event.key == Key.Enter)
-    ) {
-        onClick()
+    if (event.key == Key.DirectionCenter || event.key == Key.Enter) {
+        // 只在这里触发一次；KeyUp 也必须消费。Compose 1.6.8（LITE）的 clickable
+        // 收到 KeyUp 就触发 onClick、不检查自己有没有收到 KeyDown，KeyDown 被这里
+        // 吃掉后放行 KeyUp 会再触发一次（按一次输入两个字符）。1.12（TV）无此问题，
+        // 两端一致：KeyDown 执行，KeyUp 只消费。
+        if (event.type == KeyEventType.KeyDown) onClick()
         true
     } else {
         false
