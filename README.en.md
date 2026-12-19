@@ -12,7 +12,7 @@ If you already have a legal media source, a TVBOX-compatible config, or live cha
 
 ![OneFilm TV home screen](docs/screenshots/readme/tv-home.jpg)
 
-- **AI live subtitle translation**: recognizes foreign speech on-device and translates it into Chinese subtitles, so Japanese and English movies come with synced Chinese subtitles.
+- **AI live subtitle translation**: recognizes speech in 52 languages on-device and translates it into Chinese subtitles, for both on-demand playback and live TV — Japanese and English movies or overseas live channels come with synced bilingual subtitles.
 ## At a glance
 
 - **One place for everything you want to watch**: movies, series, variety shows, anime, and live TV, all in the same TV interface.
@@ -33,23 +33,24 @@ If you already have a legal media source, a TVBOX-compatible config, or live cha
 
 While playing foreign films or shows, or watching live TV channels, OneFilm recognizes speech on the device and translates it into Chinese subtitles in sync with the dialogue — Japanese and English movies, or overseas live channels, now come with our own Chinese subtitles.
 
-- **On-device recognition**: Mandarin, Cantonese, English, Japanese, Korean, German, French, Spanish and Russian models run locally; audio is never uploaded.
-- **Optional translation**: Youdao (no setup), self-hosted MTranServer, or any OpenAI-compatible LLM; switch between bilingual and translation-only.
+- **On-device recognition**: supports 52 languages — Asia (39): Mandarin, Cantonese, Japanese, Korean, Thai, Vietnamese, Indonesian, Malay, Filipino, Hindi, Urdu, Bengali, Persian, Turkish, Arabic, Hebrew, Burmese, Khmer, Lao, Tamil, Telugu, Gujarati, Marathi, Punjabi, Nepali, Sinhala, Odia, Kashmiri, Javanese, Sundanese, Pashto, Uyghur, Kazakh, Uzbek, Kyrgyz, Mongolian, Tajik, Azerbaijani, Bashkir; Europe (13): English, German, French, Spanish, Portuguese, Italian, Russian, Dutch, Swedish, Polish, Ukrainian, Belarusian, Croatian. Models run locally; audio is never uploaded.
+- **Optional translation**: Youdao, Tencent and Bing (public endpoints, no API keys required), self-hosted MTranServer, or any OpenAI-compatible LLM; each translation service in Settings lists its supported languages; switch between bilingual and translation-only.
 - **Adjustable style**: position, color (white/red/green/yellow/random), size, stroke, bold and font — the settings panel and the in-player dialog share the same parameters.
-- **Per-language packs**: download only the languages you need; Cantonese and Japanese use offline segmentation, so they lag slightly behind streaming models.
+- **Per-language packs**: every language model is downloaded from R2 on demand — download only what you need; each language uses a streaming or offline model, and offline models add a little latency.
+- **Grouped picker**: the recognition-language picker in Settings and the in-player AI panel groups languages into Asia / Europe / Other inside a single-screen, scrollable selection box.
 - **Works for live TV too**: on-demand playback and live TV share the same recognition and translation engine, and subtitles re-align automatically after switching channels.
 
 **Performance and model choice**
 
 - **Real-time subtitles depend on device performance**: the faster the device, the smoother and lower-latency the recognition and translation; on modest hardware the light model is strongly recommended.
-- Every language offers a **standard** and a **light** model: the standard one is more accurate and suits phones, tablets and capable boxes; the light one is far smaller and needs much less CPU, which suits 4-core / 2 GB TVs.
+- Most languages offer both a **standard** and a **light** model (33 languages have a light option); the rest ship a single standard model: the standard one is more accurate and suits phones, tablets and capable boxes; the light one is far smaller and needs much less CPU, which suits 4-core / 2 GB TVs.
 - **Avoid the standard model on low-end TVs.** On a 4-core Amlogic TV with 2 GB RAM, the 162 MB Mandarin standard model ran at RTF ≈ 2.3 (less than half of real time): the audio queue stayed full, frames were dropped, subtitles lagged by more than ten seconds and stopped matching the picture, and the system eventually killed the app under memory pressure.
 - Recommendations:
   - On TV, pick "Mandarin (light)" (≈26 MB) or "English (light)";
   - Download the light model before enabling live recognition;
   - If the TV stutters or the app gets killed, switch back to the light model and close background apps;
   - Phones and fast devices can use the standard model for better accuracy;
-  - Only Mandarin and English ship both models today; German, French, Spanish, Korean, Russian, Cantonese and Japanese have a single model each (the Japanese one is already the smallest official build).
+  - 33 languages currently offer both standard and light models (including Mandarin, English, Vietnamese, Hindi, Bengali, Persian and the Dolphin multi-language set); the other 19 have a single model.
 
 **Live subtitle samples**
 

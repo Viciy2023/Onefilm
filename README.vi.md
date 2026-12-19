@@ -12,7 +12,7 @@ Nếu bạn đã có nguồn phim hợp pháp, cấu hình tương thích TVBOX 
 
 ![Trang chủ OneFilm TV](docs/screenshots/readme/tv-home.jpg)
 
-- **Dịch phụ đề AI thời gian thực**: nhận dạng giọng nói ngoại ngữ ngay trên thiết bị và dịch thành phụ đề tiếng Trung, xem phim Nhật, phim Âu Mỹ cũng có phụ đề song ngữ đồng bộ.
+- **Dịch phụ đề AI thời gian thực**: nhận dạng 52 ngôn ngữ ngay trên thiết bị và tự động dịch thành phụ đề tiếng Trung, hỗ trợ cả phát theo yêu cầu và truyền hình trực tiếp, xem phim Nhật, phim Âu Mỹ hay kênh trực tiếp nước ngoài cũng có phụ đề song ngữ đồng bộ.
 ## Nhìn qua là hiểu
 
 - **Một nơi cho mọi thứ bạn muốn xem**: phim lẻ, phim bộ, show giải trí, anime và truyền hình trực tiếp, tất cả trong cùng một giao diện TV.
@@ -33,23 +33,24 @@ Nếu bạn đã có nguồn phim hợp pháp, cấu hình tương thích TVBOX 
 
 Khi phát phim hoặc series ngoại ngữ, hoặc xem kênh truyền hình trực tiếp, OneFilm nhận dạng giọng nói ngay trên thiết bị và dịch thành phụ đề tiếng Trung đồng bộ với lời thoại — phim Nhật, phim Âu Mỹ hay kênh trực tiếp nước ngoài đều có phụ đề tiếng Trung của chúng ta.
 
-- **Nhận dạng trên thiết bị**: các mô hình Quan Thoại, Quảng Đông, Anh, Nhật, Hàn, Đức, Pháp, Tây Ban Nha, Nga chạy cục bộ; âm thanh không được tải lên.
-- **Dịch tùy chọn**: Youdao (không cần cấu hình), MTranServer tự dựng, hoặc LLM tương thích OpenAI; chọn song ngữ hoặc chỉ bản dịch.
+- **Nhận dạng trên thiết bị**: hỗ trợ 52 ngôn ngữ (Châu Á 39: Tiếng Phổ thông, Tiếng Quảng Đông, Tiếng Nhật, Tiếng Hàn, Tiếng Thái, Tiếng Việt, Tiếng Indonesia, Tiếng Mã Lai, Tiếng Philippines, Tiếng Hindi, Tiếng Urdu, Tiếng Bengal, Tiếng Ba Tư, Tiếng Thổ Nhĩ Kỳ, Tiếng Ả Rập, Tiếng Do Thái, Tiếng Miến Điện, Tiếng Khmer, Tiếng Lào, Tiếng Tamil, Tiếng Telugu, Tiếng Gujarat, Tiếng Marathi, Tiếng Punjab, Tiếng Nepal, Tiếng Sinhala, Tiếng Odia, Tiếng Kashmir, Tiếng Java, Tiếng Sunda, Tiếng Pashto, Tiếng Duy Ngô Nhĩ, Tiếng Kazakhstan, Tiếng Uzbekistan, Tiếng Kyrgyz, Tiếng Mông Cổ, Tiếng Tajikistan, Tiếng Azerbaijan, Tiếng Bashkir; Châu Âu 13: Tiếng Anh, Tiếng Đức, Tiếng Pháp, Tiếng Tây Ban Nha, Tiếng Bồ Đào Nha, Tiếng Ý, Tiếng Nga, Tiếng Hà Lan, Tiếng Thụy Điển, Tiếng Ba Lan, Tiếng Ukraine, Tiếng Belarus, Tiếng Croatia). Mô hình tải về chạy cục bộ; âm thanh không được tải lên.
+- **Dịch tùy chọn**: Youdao, Tencent, Bing (đều là endpoint công khai, không cần khóa), MTranServer tự dựng, hoặc LLM tương thích OpenAI; mỗi dịch vụ dịch trong Cài đặt hiển thị danh sách ngôn ngữ hỗ trợ; chọn song ngữ hoặc chỉ bản dịch.
 - **Tùy chỉnh hiển thị**: vị trí, màu (trắng/đỏ/xanh lá/vàng/ngẫu nhiên), cỡ chữ, viền, in đậm, phông — bảng cài đặt và hộp thoại trong trình phát dùng chung tham số.
-- **Tải theo ngôn ngữ**: mỗi ngôn ngữ một gói mô hình; tiếng Quảng Đông/Nhật dùng nhận dạng ngoại tuyến nên chậm hơn mô hình streaming một chút.
-- **Dùng được cho truyền hình trực tiếp**: phát lại và truyền hình trực tiếp dùng chung một bộ máy nhận dạng và dịch; phụ đề tự căn lại theo kênh mới khi chuyển kênh.
+- **Tải theo ngôn ngữ**: mỗi gói mô hình được tải từ R2 khi cần, dùng ngôn ngữ nào tải ngôn ngữ đó; mỗi ngôn ngữ dùng mô hình streaming hoặc ngoại tuyến, mô hình ngoại tuyến chậm hơn một chút.
+- **Chọn ngôn ngữ theo nhóm**: bảng chọn ngôn ngữ nhận dạng trong Cài đặt và bảng AI trong trình phát được nhóm theo Châu Á / Châu Âu / Khác trong một khung chọn một màn hình có thể cuộn.
+- **Dùng được cho truyền hình trực tiếp**: phát theo yêu cầu và truyền hình trực tiếp dùng chung một bộ máy nhận dạng và dịch; phụ đề tự căn lại theo kênh mới khi chuyển kênh.
 
 **Hiệu năng và lựa chọn mô hình**
 
 - **Phụ đề thời gian thực phụ thuộc hiệu năng thiết bị**: thiết bị càng mạnh thì nhận dạng và dịch càng mượt, độ trễ càng thấp; thiết bị phổ thông nên dùng mô hình rút gọn.
-- Mỗi ngôn ngữ có hai bộ mô hình: **tiêu chuẩn** (chính xác hơn, hợp với điện thoại, máy tính bảng và box mạnh) và **rút gọn** (nhỏ hơn nhiều, cần ít CPU, hợp với TV 4 nhân / 2GB RAM).
+- Phần lớn ngôn ngữ có hai bộ mô hình: **tiêu chuẩn** (chính xác hơn, hợp với điện thoại, máy tính bảng và box mạnh) và **rút gọn** (nhỏ hơn nhiều, cần ít CPU, hợp với TV 4 nhân / 2GB RAM); 33 ngôn ngữ có bản rút gọn, số còn lại có một bộ tiêu chuẩn.
 - **Không nên dùng mô hình tiêu chuẩn trên TV yếu.** Thử nghiệm trên TV Amlogic 4 nhân, 2GB RAM với mô hình tiếng Quan Thoại 162MB cho RTF ≈ 2.3 (chỉ bằng một nửa thời gian thực): hàng đợi âm thanh luôn đầy, bắt đầu mất khung, phụ đề chậm hơn mười giây và không khớp hình; khi áp lực bộ nhớ tăng, hệ thống có thể kill ứng dụng.
 - Khuyến nghị:
   - Trên TV nên chọn "Tiếng Quan Thoại (rút gọn)" (≈26 MB) hoặc "Tiếng Anh (rút gọn)";
   - Tải mô hình rút gọn trước khi bật nhận dạng trực tiếp;
   - Nếu TV giật hoặc ứng dụng bị kill, hãy chuyển về mô hình rút gọn và đóng ứng dụng nền;
   - Điện thoại/thiết bị mạnh có thể dùng mô hình tiêu chuẩn để có độ chính xác cao hơn;
-  - Hiện chỉ tiếng Quan Thoại và tiếng Anh có cả hai bộ; tiếng Đức, Pháp, Tây Ban Nha, Hàn, Nga, Quảng Đông và Nhật chỉ có một bộ (bản tiếng Nhật đã là bản nhỏ nhất chính thức).
+  - Hiện 33 ngôn ngữ có cả hai bộ tiêu chuẩn + rút gọn (gồm tiếng Quan Thoại, tiếng Anh, tiếng Việt, tiếng Hindi, tiếng Bengal, tiếng Ba Tư và nhóm đa ngôn ngữ Dolphin...), 19 ngôn ngữ còn lại chỉ có một bộ.
 
 **Mẫu phụ đề trực tiếp**
 
