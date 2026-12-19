@@ -296,10 +296,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val aiModelOptions = remember { ComposeDependencies.tvosCatalog?.aiModelOptions().orEmpty() }
         var aiEnabled by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.isEnabled() ?: false) }
         var aiLanguage by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.languageCode().orEmpty()) }
-        // 设计只列 9 种语言（5+4），「精简」是独立小模型变体，不作为语言项展示。
-        val aiLanguages = remember {
-            aiBridge?.languageOptions().orEmpty().filterNot { it.label.contains("精简") }
-        }
+        // 精简模型是独立小模型变体（label 本地化后不再含“精简”字样），按 code 的后缀过滤。
+        val aiLanguages = aiBridge?.languageOptions().orEmpty().filterNot { it.code.endsWith("_small") }
         var aiConfig by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.translationConfig()) }
         var aiStyle by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.subtitleStyle() ?: AiSubtitleStyle()) }
         var aiInstalled by remember { androidx.compose.runtime.mutableStateOf(aiModelBridge?.isInstalled() ?: false) }
@@ -358,7 +356,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     categoryIndex == 2 -> when (item.label) {
                         "实时识别" -> item.copy(on = aiEnabled)
                         "识别语言" -> item.copy(
-                            value = aiLanguages.firstOrNull { it.code == aiLanguage }?.label ?: "普通话",
+                            value = aiLanguages.firstOrNull { it.code == aiLanguage }?.label ?: stringResource(R.string.ai_lang_zh),
                             options = aiLanguages.map { it.label },
                         )
                         "识别模型" -> item.copy(value = if (aiInstalled) "已安装" else "未安装")

@@ -38,6 +38,18 @@ class AppTvosCatalog(private val context: Context) : TvosCatalog {
         "ru" to "100 MB",
         "yue" to "120 MB",
         "ja" to "10 MB",
+        "th" to "157 MB",
+        "vi" to "77 MB",
+        "vi_small" to "34 MB",
+        "pt" to "156 MB",
+        "it" to "156 MB",
+        "ar" to "141 MB",
+        "hi" to "250 MB",
+        "hi_small" to "104 MB",
+        "tr" to "156 MB",
+        "nl" to "156 MB",
+        "he" to "156 MB",
+        "sv" to "156 MB",
     )
 
     override fun dohOptions(): List<TvosOption> = runCatching {
@@ -71,7 +83,7 @@ class AppTvosCatalog(private val context: Context) : TvosCatalog {
             AsrCatalog.all().map { model ->
                 TvosAiModelOption(
                     code = model.code,
-                    label = model.label,
+                    label = aiLanguageLabel(context, model),
                     sizeLabel = modelSizes[model.code].orEmpty(),
                     installed = installed && model.code == currentCode,
                 )

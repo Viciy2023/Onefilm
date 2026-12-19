@@ -809,4 +809,27 @@
     <string name="settings_saved_lines_empty">No saved lines yet</string>
     <string name="settings_load_timeout">Loading timed out. Check the network or the interface address.</string>
     <string name="settings_delete_line_confirm">Delete this line?</string>
+  <string name="ai_lang_zh">Mandarin</string>
+  <string name="ai_lang_zh_small">Mandarin (Lite)</string>
+  <string name="ai_lang_yue">Cantonese</string>
+  <string name="ai_lang_en">English</string>
+  <string name="ai_lang_en_small">English (Lite)</string>
+  <string name="ai_lang_ja">Japanese</string>
+  <string name="ai_lang_ko">Korean</string>
+  <string name="ai_lang_th">Thai</string>
+  <string name="ai_lang_vi">Vietnamese</string>
+  <string name="ai_lang_vi_small">Vietnamese (Lite)</string>
+  <string name="ai_lang_es">Spanish</string>
+  <string name="ai_lang_fr">French</string>
+  <string name="ai_lang_de">German</string>
+  <string name="ai_lang_ru">Russian</string>
+  <string name="ai_lang_pt">Portuguese</string>
+  <string name="ai_lang_it">Italian</string>
+  <string name="ai_lang_ar">Arabic</string>
+  <string name="ai_lang_hi">Hindi</string>
+  <string name="ai_lang_hi_small">Hindi (Lite)</string>
+  <string name="ai_lang_tr">Turkish</string>
+  <string name="ai_lang_nl">Dutch</string>
+  <string name="ai_lang_he">Hebrew</string>
+  <string name="ai_lang_sv">Swedish</string>
 </resources>

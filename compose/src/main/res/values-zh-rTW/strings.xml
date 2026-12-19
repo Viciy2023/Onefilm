@@ -796,4 +796,27 @@
     <string name="settings_saved_lines_empty">還沒有已儲存線路</string>
     <string name="settings_load_timeout">載入逾時，請檢查網路或介面位址。</string>
     <string name="settings_delete_line_confirm">刪除這條線路？</string>
+  <string name="ai_lang_zh">國語</string>
+  <string name="ai_lang_zh_small">國語（精簡）</string>
+  <string name="ai_lang_yue">粵語</string>
+  <string name="ai_lang_en">英語</string>
+  <string name="ai_lang_en_small">英語（精簡）</string>
+  <string name="ai_lang_ja">日語</string>
+  <string name="ai_lang_ko">韓語</string>
+  <string name="ai_lang_th">泰語</string>
+  <string name="ai_lang_vi">越南語</string>
+  <string name="ai_lang_vi_small">越南語（精簡）</string>
+  <string name="ai_lang_es">西班牙語</string>
+  <string name="ai_lang_fr">法語</string>
+  <string name="ai_lang_de">德語</string>
+  <string name="ai_lang_ru">俄語</string>
+  <string name="ai_lang_pt">葡萄牙語</string>
+  <string name="ai_lang_it">義大利語</string>
+  <string name="ai_lang_ar">阿拉伯語</string>
+  <string name="ai_lang_hi">印地語</string>
+  <string name="ai_lang_hi_small">印地語（精簡）</string>
+  <string name="ai_lang_tr">土耳其語</string>
+  <string name="ai_lang_nl">荷蘭語</string>
+  <string name="ai_lang_he">希伯來語</string>
+  <string name="ai_lang_sv">瑞典語</string>
 </resources>

@@ -796,4 +796,27 @@
     <string name="settings_saved_lines_empty">ยังไม่มีเส้นที่บันทึก</string>
     <string name="settings_load_timeout">โหลดหมดเวลา ตรวจสอบเครือข่ายหรือที่อยู่</string>
     <string name="settings_delete_line_confirm">ลบเส้นนี้หรือไม่</string>
+  <string name="ai_lang_zh">ภาษาจีนกลาง</string>
+  <string name="ai_lang_zh_small">ภาษาจีนกลาง (แบบย่อ)</string>
+  <string name="ai_lang_yue">ภาษากวางตุ้ง</string>
+  <string name="ai_lang_en">ภาษาอังกฤษ</string>
+  <string name="ai_lang_en_small">ภาษาอังกฤษ (แบบย่อ)</string>
+  <string name="ai_lang_ja">ภาษาญี่ปุ่น</string>
+  <string name="ai_lang_ko">ภาษาเกาหลี</string>
+  <string name="ai_lang_th">ภาษาไทย</string>
+  <string name="ai_lang_vi">ภาษาเวียดนาม</string>
+  <string name="ai_lang_vi_small">ภาษาเวียดนาม (แบบย่อ)</string>
+  <string name="ai_lang_es">ภาษาสเปน</string>
+  <string name="ai_lang_fr">ภาษาฝรั่งเศส</string>
+  <string name="ai_lang_de">ภาษาเยอรมัน</string>
+  <string name="ai_lang_ru">ภาษารัสเซีย</string>
+  <string name="ai_lang_pt">ภาษาโปรตุเกส</string>
+  <string name="ai_lang_it">ภาษาอิตาลี</string>
+  <string name="ai_lang_ar">ภาษาอาหรับ</string>
+  <string name="ai_lang_hi">ภาษาฮินดี</string>
+  <string name="ai_lang_hi_small">ภาษาฮินดี (แบบย่อ)</string>
+  <string name="ai_lang_tr">ภาษาตุรกี</string>
+  <string name="ai_lang_nl">ภาษาดัตช์</string>
+  <string name="ai_lang_he">ภาษาฮีบรู</string>
+  <string name="ai_lang_sv">ภาษาสวีเดน</string>
 </resources>

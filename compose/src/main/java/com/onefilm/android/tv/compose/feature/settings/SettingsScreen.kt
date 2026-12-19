@@ -172,10 +172,10 @@ fun SettingsScreen(
     var aiDownloadError by remember { mutableStateOf<String?>(null) }
     /** 设置分组展开状态：默认全部收起（key = 组序号）。 */
     val settingsExpanded = remember { mutableStateMapOf<Int, Boolean>() }
-    // 识别语种（P6）：zh/en/de/fr/es，切换后按新语种加载模型
+    // 识别语种：列表由 AsrCatalog 驱动（含精简变体的独立条目）
     var aiLanguage by remember { mutableStateOf(aiBridge?.languageCode() ?: "zh") }
     val aiLanguageOptions = remember { runCatching { aiBridge?.languageOptions() }.getOrNull().orEmpty() }
-    val aiLanguageLabel = aiLanguageOptions.firstOrNull { it.code == aiLanguage }?.label ?: "普通话"
+    val aiLanguageLabel = aiLanguageOptions.firstOrNull { it.code == aiLanguage }?.label ?: stringResource(R.string.ai_lang_zh)
     // AI 字幕显示样式（设置面板与播放器弹窗共用 subtitleStyleState）
     val aiStyle = aiBridge?.subtitleStyleState?.value ?: com.onefilm.android.tv.compose.bridge.AiSubtitleStyle()
     fun applyAiStyle(block: (com.onefilm.android.tv.compose.bridge.AiSubtitleStyle) -> com.onefilm.android.tv.compose.bridge.AiSubtitleStyle) {

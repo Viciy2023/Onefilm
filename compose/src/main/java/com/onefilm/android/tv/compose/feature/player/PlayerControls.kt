@@ -273,7 +273,11 @@ fun PlayerControls(
     var dragging by remember { mutableStateOf(false) }
     var showEpisodes by remember { mutableStateOf(false) }
     var showAiPanel by remember { mutableStateOf(false) }
+    var showAiLanguage by remember { mutableStateOf(false) }
+    var showAiProvider by remember { mutableStateOf(false) }
     val aiPanelFirstFocus = remember { FocusRequester() }
+    val aiLanguageFirstFocus = remember { FocusRequester() }
+    val aiProviderFirstFocus = remember { FocusRequester() }
     var showMore by remember { mutableStateOf(false) }
     var showDlna by remember { mutableStateOf(false) }
     var showParse by remember { mutableStateOf(false) }
@@ -341,7 +345,8 @@ fun PlayerControls(
     // 任一弹层打开时，底层播放器控件不再参与焦点遍历（避免焦点跑到左上/中间/右上）。
     val internalOverlayOpen = showEpisodes || showMore || showDlna || showParse || showQuality ||
         showTracks || showAudio || showDanmakuPanel || showSubtitleSearch || showSubtitleSettings || showEngine ||
-        showChapters || showEditions || showDescription || showSpeed || showAiPanel
+        showChapters || showEditions || showDescription || showSpeed || showAiPanel ||
+        showAiLanguage || showAiProvider
     val overlayOpen = internalOverlayOpen || extraOverlayOpen
 
     val resContext = LocalContext.current
@@ -392,6 +397,8 @@ fun PlayerControls(
                 }
                 true
             }
+            showAiLanguage -> { showAiLanguage = false; showAiPanel = true; true }
+            showAiProvider -> { showAiProvider = false; showAiPanel = true; true }
             showAiPanel -> { showAiPanel = false; restoreMore(); true }
             showSubtitleSearch -> { showSubtitleSearch = false; restoreMore(); true }
             showSubtitleSettings -> { showSubtitleSettings = false; restoreMore(); true }
@@ -604,6 +611,8 @@ fun PlayerControls(
                 showDanmakuPanel -> danmakuFirstFocus
                 showQuality -> qualityFirstFocus
                 showParse -> parseFirstFocus
+                showAiLanguage -> aiLanguageFirstFocus
+                showAiProvider -> aiProviderFirstFocus
                 showAiPanel -> aiPanelFirstFocus
                 showMore -> moreFirstFocus
                 else -> null
@@ -633,6 +642,20 @@ fun PlayerControls(
         if (showAiPanel) {
             delay(80)
             runCatching { aiPanelFirstFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(showAiLanguage) {
+        if (!useFocus) return@LaunchedEffect
+        if (showAiLanguage) {
+            delay(80)
+            runCatching { aiLanguageFirstFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(showAiProvider) {
+        if (!useFocus) return@LaunchedEffect
+        if (showAiProvider) {
+            delay(80)
+            runCatching { aiProviderFirstFocus.requestFocus() }
         }
     }
     // 「更多」是从菜单行点开的，必须显式把焦点送进面板的第一项。
@@ -697,6 +720,8 @@ fun PlayerControls(
                     onTap = {
                         lastInteractionAt = SystemClock.uptimeMillis()
                         when {
+                            showAiLanguage -> { showAiLanguage = false; showAiPanel = true }
+                            showAiProvider -> { showAiProvider = false; showAiPanel = true }
                             showAiPanel -> showAiPanel = false
                             showEpisodes -> showEpisodes = false
                             showMore -> showMore = false
@@ -918,6 +943,14 @@ fun PlayerControls(
                     onModelTap = {
                         TvosToast.show(context, resContext.getString(R.string.ai_model_download_hint))
                     },
+                    onPickLanguage = {
+                        showAiPanel = false
+                        showAiLanguage = true
+                    },
+                    onPickProvider = {
+                        showAiPanel = false
+                        showAiProvider = true
+                    },
                     onChanged = { aiVersion++ },
                 )
             } else {
@@ -932,6 +965,72 @@ fun PlayerControls(
                         firstFocus = aiPanelFirstFocus,
                         columns = aiColumns,
                     ) { index -> aiItems.getOrNull(index)?.onClick?.invoke() }
+                }
+            }
+        }
+        // 识别语言选择面板：复用播放器统一面板样式（与清晰度/选集一致），列全部语种与精简变体。
+        if (showAiLanguage) {
+            val aiBridge = com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSubtitle
+            val options = runCatching { aiBridge?.languageOptions() }.getOrNull().orEmpty()
+            val currentCode = aiBridge?.languageCode().orEmpty()
+            val langColumns = panelColumns(options.size.coerceAtLeast(1))
+            PanelScrim(onDismiss = { showAiLanguage = false; showAiPanel = true }, width = panelWidth(langColumns)) {
+                PlayerPanelTitle(stringResource(R.string.settings_ai_language))
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(langColumns),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
+                ) {
+                    itemsIndexed(options) { index, option ->
+                        FlatTile(
+                            text = option.label,
+                            emphasis = option.code == currentCode,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (index == 0) Modifier.focusRequester(aiLanguageFirstFocus) else Modifier),
+                        ) {
+                            aiBridge?.setLanguage(option.code)
+                            showAiLanguage = false
+                            showAiPanel = true
+                        }
+                    }
+                }
+            }
+        }
+        // 翻译服务选择面板：同样复用统一面板样式。
+        if (showAiProvider) {
+            val aiBridge = com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSubtitle
+            val currentProvider = aiBridge?.translationConfig()?.provider ?: 0
+            val providers = listOf(
+                0 to stringResource(R.string.settings_ai_subtitle_provider_default),
+                1 to stringResource(R.string.settings_ai_subtitle_provider_mtran),
+                2 to stringResource(R.string.settings_ai_subtitle_provider_openai),
+                3 to stringResource(R.string.settings_ai_subtitle_provider_tencent),
+                4 to stringResource(R.string.settings_ai_subtitle_provider_bing),
+            )
+            val providerColumns = panelColumns(providers.size)
+            PanelScrim(onDismiss = { showAiProvider = false; showAiPanel = true }, width = panelWidth(providerColumns)) {
+                PlayerPanelTitle(stringResource(R.string.settings_ai_subtitle_provider))
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(providerColumns),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
+                ) {
+                    itemsIndexed(providers) { index, entry ->
+                        FlatTile(
+                            text = entry.second,
+                            emphasis = entry.first == currentProvider,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (index == 0) Modifier.focusRequester(aiProviderFirstFocus) else Modifier),
+                        ) {
+                            aiBridge?.setTranslationProvider(entry.first)
+                            showAiProvider = false
+                            showAiPanel = true
+                        }
+                    }
                 }
             }
         }

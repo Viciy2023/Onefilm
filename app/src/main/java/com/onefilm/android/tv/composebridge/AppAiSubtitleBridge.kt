@@ -163,7 +163,7 @@ class AppAiSubtitleBridge(private val context: Context) : AiSubtitleBridge {
     override fun languageOptions(): List<com.onefilm.android.tv.compose.bridge.AiLanguageOption> =
         runCatching {
             com.onefilm.android.tv.aisubtitle.AsrCatalog.all()
-                .map { com.onefilm.android.tv.compose.bridge.AiLanguageOption(it.code, it.label) }
+                .map { com.onefilm.android.tv.compose.bridge.AiLanguageOption(it.code, aiLanguageLabel(context, it)) }
         }.getOrDefault(emptyList())
 
     override fun setLanguage(code: String) {

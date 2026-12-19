@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -159,10 +160,17 @@ fun AiSubtitleOverlay(
         val lineHeight = (fontSize.value * 1.30f).sp
         val textColor = aiSubtitleColor(style.color, cue)
         val weight = if (style.bold) FontWeight.Bold else FontWeight.Normal
-        val family = when (style.font) {
-            1 -> FontFamily.SansSerif
-            2 -> FontFamily.Serif
-            else -> FontFamily.Default
+        // ar/hi use bundled Noto fonts (old TV boxes may lack Arabic/Devanagari glyphs);
+        // other languages keep the existing 3 font-family options.
+        val langCode = ComposeDependencies.aiSubtitle?.languageCode().orEmpty()
+        val family = when (langCode) {
+            "ar" -> FontFamily(Font(R.font.noto_sans_arabic))
+            "hi" -> FontFamily(Font(R.font.noto_sans_devanagari))
+            else -> when (style.font) {
+                1 -> FontFamily.SansSerif
+                2 -> FontFamily.Serif
+                else -> FontFamily.Default
+            }
         }
         val shadow = when (style.stroke) {
             1 -> Shadow(color = Color.Black, offset = Offset.Zero, blurRadius = 14f)

@@ -796,4 +796,27 @@
     <string name="settings_saved_lines_empty">Chưa có tuyến đã lưu</string>
     <string name="settings_load_timeout">Tải quá thời gian. Kiểm tra mạng hoặc địa chỉ giao diện.</string>
     <string name="settings_delete_line_confirm">Xóa tuyến này?</string>
+  <string name="ai_lang_zh">Tiếng Phổ thông</string>
+  <string name="ai_lang_zh_small">Tiếng Phổ thông (gọn)</string>
+  <string name="ai_lang_yue">Tiếng Quảng Đông</string>
+  <string name="ai_lang_en">Tiếng Anh</string>
+  <string name="ai_lang_en_small">Tiếng Anh (gọn)</string>
+  <string name="ai_lang_ja">Tiếng Nhật</string>
+  <string name="ai_lang_ko">Tiếng Hàn</string>
+  <string name="ai_lang_th">Tiếng Thái</string>
+  <string name="ai_lang_vi">Tiếng Việt</string>
+  <string name="ai_lang_vi_small">Tiếng Việt (gọn)</string>
+  <string name="ai_lang_es">Tiếng Tây Ban Nha</string>
+  <string name="ai_lang_fr">Tiếng Pháp</string>
+  <string name="ai_lang_de">Tiếng Đức</string>
+  <string name="ai_lang_ru">Tiếng Nga</string>
+  <string name="ai_lang_pt">Tiếng Bồ Đào Nha</string>
+  <string name="ai_lang_it">Tiếng Ý</string>
+  <string name="ai_lang_ar">Tiếng Ả Rập</string>
+  <string name="ai_lang_hi">Tiếng Hindi</string>
+  <string name="ai_lang_hi_small">Tiếng Hindi (gọn)</string>
+  <string name="ai_lang_tr">Tiếng Thổ Nhĩ Kỳ</string>
+  <string name="ai_lang_nl">Tiếng Hà Lan</string>
+  <string name="ai_lang_he">Tiếng Do Thái</string>
+  <string name="ai_lang_sv">Tiếng Thụy Điển</string>
 </resources>

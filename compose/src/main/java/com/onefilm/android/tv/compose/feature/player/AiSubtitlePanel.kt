@@ -20,6 +20,8 @@ internal fun buildAiSubtitleItems(
     style: AiSubtitleStyle,
     onStyleChange: (AiSubtitleStyle) -> Unit,
     onModelTap: () -> Unit,
+    onPickLanguage: () -> Unit,
+    onPickProvider: () -> Unit,
     onChanged: () -> Unit,
 ): List<DanmakuItem> {
     val context = LocalContext.current
@@ -38,7 +40,6 @@ internal fun buildAiSubtitleItems(
     val languages = bridge.languageOptions()
     val langCode = bridge.languageCode()
     val langLabel = languages.firstOrNull { it.code == langCode }?.label ?: langCode
-    val languagesList = languages.map { it.code }
 
     val providerLabels = listOf(
         0 to s(R.string.settings_ai_subtitle_provider_default),
@@ -76,10 +77,7 @@ internal fun buildAiSubtitleItems(
         ),
         DanmakuItem(
             label = "${s(R.string.settings_ai_language)} $langLabel",
-            onClick = cycle(languagesList, langCode) {
-                bridge.setLanguage(it)
-                onChanged()
-            },
+            onClick = onPickLanguage,
         ),
         DanmakuItem(
             label = "${s(R.string.settings_ai_subtitle_model)} " +
@@ -95,10 +93,7 @@ internal fun buildAiSubtitleItems(
         ),
         DanmakuItem(
             label = "${s(R.string.settings_ai_subtitle_provider)} $providerText",
-            onClick = cycle(listOf(0, 1, 2, 3, 4), cfg.provider) {
-                bridge.setTranslationProvider(it)
-                onChanged()
-            },
+            onClick = onPickProvider,
         ),
         DanmakuItem(
             label = "${s(R.string.settings_ai_subtitle_mode)} $modeText",
