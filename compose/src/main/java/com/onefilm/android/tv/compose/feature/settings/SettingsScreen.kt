@@ -3617,9 +3617,10 @@ private fun SettingsDialog(
     onDismiss: () -> Unit,
     width: Dp,
     padding: Dp = 18.dp,
+    maxWidth: Dp = 340.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // 统一弹窗：卡片圆角 20 / 内距 18 / 描边 / 最大宽 340（与 MOBILE 其它弹窗一致）
+    // 统一弹窗：卡片圆角 20 / 内距 18 / 描边 / 默认最大宽 340（与 MOBILE 其它弹窗一致）
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -3635,7 +3636,7 @@ private fun SettingsDialog(
                     1.dp,
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                 ),
-                modifier = Modifier.fillMaxWidth().widthIn(max = width.coerceAtMost(340.dp)),
+                modifier = Modifier.fillMaxWidth().widthIn(max = width.coerceAtMost(maxWidth)),
             ) {
                 Column(
                     Modifier.padding(padding),
@@ -3750,9 +3751,12 @@ private fun ChoiceRow(
     }
 
     if (dialogVisible) {
+        val longList = options.size > 8
         SettingsDialog(
             onDismiss = { dialogVisible = false },
-            width = 340.dp,
+            width = if (longList) 380.dp else 340.dp,
+            padding = if (longList) 16.dp else 18.dp,
+            maxWidth = if (longList) 380.dp else 340.dp,
         ) {
             Text(
                 text = title,
@@ -3766,42 +3770,101 @@ private fun ChoiceRow(
                 SettingsDialogMessage(subtitle)
             }
             Spacer(Modifier.height(14.dp))
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                options.forEachIndexed { index, (label, _) ->
-                    val selected = draftIndex == index
-                    Box(
-                        Modifier
-                            .height(32.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.surfaceVariant,
-                            )
-                            .then(
-                                if (index == 0) {
-                                    Modifier.focusRequester(firstOptionFocus)
-                                } else Modifier,
-                            )
-                            // 只改草稿，点「完成」才真正写入设置
-                            .clickable { draftIndex = index }
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center,
+            if (longList) {
+                // 语种很多：按可用宽度自适应 4 列或 3 列，列表区域可上下滑动，底部按钮始终可见。
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val gap = 6.dp
+                    val chipPadding = 3.dp
+                    val maxLabelLen = options.maxOfOrNull { it.first.length } ?: 0
+                    val labelWidth = (maxLabelLen * 10.5f).dp
+                    val columns = if (labelWidth + chipPadding * 2 <= (maxWidth - gap * 3) / 4) 4 else 3
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 400.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(gap),
                     ) {
-                        Text(
-                            text = label,
-                            fontSize = 12.5.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) MaterialTheme.colorScheme.background
-                            else MaterialTheme.colorScheme.onSurface,
-                        )
+                        options.chunked(columns).forEachIndexed { rowIndex, row ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(gap),
+                            ) {
+                                row.forEachIndexed { colIndex, (label, _) ->
+                                    val index = rowIndex * columns + colIndex
+                                    val selected = draftIndex == index
+                                    Box(
+                                        Modifier
+                                            .weight(1f)
+                                            .height(34.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                if (selected) MaterialTheme.colorScheme.onSurface
+                                                else MaterialTheme.colorScheme.surfaceVariant,
+                                            )
+                                            .then(
+                                                if (index == 0) Modifier.focusRequester(firstOptionFocus)
+                                                else Modifier,
+                                            )
+                                            .clickable { draftIndex = index }
+                                            .padding(horizontal = chipPadding),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (selected) MaterialTheme.colorScheme.background
+                                            else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                }
+            } else {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    options.forEachIndexed { index, (label, _) ->
+                        val selected = draftIndex == index
+                        Box(
+                            Modifier
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                )
+                                .then(
+                                    if (index == 0) {
+                                        Modifier.focusRequester(firstOptionFocus)
+                                    } else Modifier,
+                                )
+                                // 只改草稿，点「完成」才真正写入设置
+                                .clickable { draftIndex = index }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.background
+                                else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
             SettingsDialogActions {
                 SettingsButton(
                     text = stringResource(R.string.settings_cancel),

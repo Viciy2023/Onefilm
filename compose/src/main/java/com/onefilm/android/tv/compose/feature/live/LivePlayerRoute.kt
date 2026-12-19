@@ -123,6 +123,8 @@ fun LivePlayerRoute(
     onCast: () -> Unit = {},
     /** 频道面板显隐回调：手机手势需要据此让出触摸，避免面板被亮度/音量手势拦截。 */
     onBrowseVisibleChange: (Boolean) -> Unit = {},
+    /** 播放器内部面板（AI 字幕/识别语言等）显隐回调：手机端面板打开时同样让出亮度/音量手势。 */
+    onPlayerOverlayChange: (Boolean) -> Unit = {},
     /** 当前频道是否真的支持回放（已通过探测），只有为 true 时节目单才显示「回放」。 */
     canReplay: Boolean = false,
     /** 正在回放的节目名；非空时右上角显示「正在回放：xxx」。 */
@@ -193,6 +195,10 @@ fun LivePlayerRoute(
         object : PlayerChromeHost {
             override fun onControlsVisible(visible: Boolean) {
                 controlsVisible = visible
+            }
+
+            override fun onMenuOpen(open: Boolean) {
+                onPlayerOverlayChange(open)
             }
         }
     }

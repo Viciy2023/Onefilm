@@ -267,6 +267,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private val lockedState = mutableStateOf(false)
     /** 频道面板是否打开：打开时手势不接管触摸，交给 Compose 面板。 */
     @Volatile private var browseOpen = false
+    /** 播放器内部面板（AI 字幕、识别语言、线路等）是否打开；打开时手机手势全部让给 Compose。 */
+    @Volatile private var playerOverlayOpen = false
     private var gestureStartX = 0f
     private var gestureStartY = 0f
     private var gestureMode = 0 // 0 无 / 1 亮度 / 2 音量 / 3 切台
@@ -507,6 +509,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 brightnessHint = brightnessHint.value,
                 volumeHint = volumeHint.value,
                 onBrowseVisibleChange = { browseOpen = it },
+                onPlayerOverlayChange = { playerOverlayOpen = it },
                 onCast = {
                     val manager = legacy.playerManager
                     if (manager != null) {
@@ -847,8 +850,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         if (!isMobile) return super.dispatchTouchEvent(ev)
         val h = window.decorView.height.toFloat().coerceAtLeast(1f)
         val w = window.decorView.width.toFloat().coerceAtLeast(1f)
-        // 频道面板打开时手势全部让出，否则上下滑会被亮度/音量吃掉
-        if (browseOpen) return super.dispatchTouchEvent(ev)
+        // 频道面板或播放器内部面板打开时手势全部让出，否则上下滑会被亮度/音量吃掉
+        if (browseOpen || playerOverlayOpen) return super.dispatchTouchEvent(ev)
         if (lockedState.value) {
             // 锁屏：只放行右侧「解锁」按钮区域，其余触摸吞掉
             return if (ev.x > w * 0.85f) super.dispatchTouchEvent(ev) else true
