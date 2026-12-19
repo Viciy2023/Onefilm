@@ -8,12 +8,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -84,116 +87,125 @@ fun TvosAiModelLibrary(
     actionModifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
-    Column(modifier = modifier.fillMaxWidth().widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Column(
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // 选择框占满「第三栏顶标题与下方说明行之间」的全部剩余高度（同网络接口的已保存线路框），
+        // 模型行超出时只在框内上下滑动，由遥控器上下移动焦点自动带入。
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f)
                 .clip(RoundedCornerShape(12.dp))
                 .background(p.sel),
         ) {
-            options.forEachIndexed { index, model ->
-                val isCurrent = model.code == currentCode
-                val installed = model.code in installedCodes
-                val isDownloading = model.code == downloadingCode
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 18.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = model.label,
-                        style = TvosType.value.copy(fontSize = 28.sp),
-                        // 暗色主题下这里没有 TvosFocusable 提供 LocalContentColor，必须显式给白色。
-                        color = p.label,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = model.sizeLabel.ifBlank { "—" },
-                        style = TvosType.hint.copy(fontSize = 25.sp),
-                        color = p.label2,
-                    )
-                    if (isCurrent) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                options.forEachIndexed { index, model ->
+                    val isCurrent = model.code == currentCode
+                    val installed = model.code in installedCodes
+                    val isDownloading = model.code == downloadingCode
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 18.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         Text(
-                            text = "当前",
+                            text = model.label,
+                            style = TvosType.value.copy(fontSize = 28.sp),
+                            // 暗色主题下这里没有 TvosFocusable 提供 LocalContentColor，必须显式给白色。
+                            color = p.label,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = model.sizeLabel.ifBlank { "—" },
                             style = TvosType.hint.copy(fontSize = 25.sp),
                             color = p.label2,
-                            modifier = Modifier
-                                .border(1.dp, p.label3, RoundedCornerShape(9.dp))
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
                         )
-                    }
-                    Text(
-                        text = when {
-                            isDownloading -> "$progressPct%"
-                            installed -> "已安装"
-                            else -> "未安装"
-                        },
-                        style = TvosType.hint.copy(fontSize = 25.sp),
-                        color = when {
-                            isDownloading -> p.label
-                            installed -> p.green
-                            else -> p.label3
-                        },
-                        modifier = Modifier.widthIn(min = 44.dp),
-                    )
-                    // 每行一个独立按钮：未安装 → 下载；已安装 → 删除；下载中 → 进度。
-                    TvosFocusable(
-                        enabled = !isDownloading,
-                        shape = RoundedCornerShape(9.dp),
-                        baseColor = if (installed) Color.Transparent else p.card,
-                        onClick = {
-                            if (isDownloading) return@TvosFocusable
-                            if (installed) onDelete(model.code) else onDownload(model.code)
-                        },
-                        modifier = if (index == 0) actionModifier else Modifier,
-                    ) { focused ->
+                        if (isCurrent) {
+                            Text(
+                                text = "当前",
+                                style = TvosType.hint.copy(fontSize = 25.sp),
+                                color = p.label2,
+                                modifier = Modifier
+                                    .border(1.dp, p.label3, RoundedCornerShape(9.dp))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                        }
                         Text(
                             text = when {
                                 isDownloading -> "$progressPct%"
-                                installed -> "删除"
-                                else -> "下载"
+                                installed -> "已安装"
+                                else -> "未安装"
                             },
                             style = TvosType.hint.copy(fontSize = 25.sp),
                             color = when {
-                                isDownloading -> p.label2
-                                installed -> Color(0xFFFF453A)
-                                // 聚焦时底色反白，文字必须用反色，否则下载按钮会白字白底看不见。
-                                focused -> p.focusFg
-                                else -> p.label
+                                isDownloading -> p.label
+                                installed -> p.green
+                                else -> p.label3
                             },
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.widthIn(min = 44.dp),
                         )
+                        // 每行一个独立按钮：未安装 → 下载；已安装 → 删除；下载中 → 进度。
+                        TvosFocusable(
+                            enabled = !isDownloading,
+                            shape = RoundedCornerShape(9.dp),
+                            baseColor = if (installed) Color.Transparent else p.card,
+                            onClick = {
+                                if (isDownloading) return@TvosFocusable
+                                if (installed) onDelete(model.code) else onDownload(model.code)
+                            },
+                            modifier = if (index == 0) actionModifier else Modifier,
+                        ) { focused ->
+                            Text(
+                                text = when {
+                                    isDownloading -> "$progressPct%"
+                                    installed -> "删除"
+                                    else -> "下载"
+                                },
+                                style = TvosType.hint.copy(fontSize = 25.sp),
+                                color = when {
+                                    isDownloading -> p.label2
+                                    installed -> Color(0xFFFF453A)
+                                    // 聚焦时底色反白，文字必须用反色，否则下载按钮会白字白底看不见。
+                                    focused -> p.focusFg
+                                    else -> p.label
+                                },
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
                     }
-                }
-                if (isDownloading) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 2.dp)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(p.track),
-                    ) {
+                    if (isDownloading) {
                         Box(
                             Modifier
-                                .fillMaxWidth((progressPct.coerceIn(0, 100) / 100f))
-                                .fillMaxHeight()
-                                .background(p.focus),
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 2.dp)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(p.track),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth((progressPct.coerceIn(0, 100) / 100f))
+                                    .fillMaxHeight()
+                                    .background(p.focus),
+                            )
+                        }
+                    }
+                    if (index != options.lastIndex) {
+                        Spacer(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp)
+                                .height(1.dp)
+                                .background(p.track),
                         )
                     }
-                }
-                if (index != options.lastIndex) {
-                    Spacer(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp)
-                            .height(1.dp)
-                            .background(p.track),
-                    )
                 }
             }
         }

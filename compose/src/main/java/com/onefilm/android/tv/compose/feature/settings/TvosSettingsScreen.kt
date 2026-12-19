@@ -552,6 +552,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val key = "$categoryIndex/$itemIndex"
         // 「参与搜索的站点」直接在右栏内嵌站点列表，不再弹窗。
         val inlineSearchSites = current.label == "参与搜索的站点"
+        // 「识别模型」右栏选择框占满一屏高度（标题与下方说明行之间），列表在框内滚动。
+        val inlineModelBox = categoryIndex == 2 && current.type == TvosSettingType.Model
 
         fun applyChoice(label: String, optionIndex: Int, option: String) {
             values[key] = option
@@ -1180,7 +1182,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .then(
-                                    if (inlineSearchSites || categoryIndex == 0) {
+                                    if (inlineSearchSites || categoryIndex == 0 || inlineModelBox) {
                                         Modifier
                                     } else {
                                         Modifier.verticalScroll(rememberScrollState())
@@ -1720,6 +1722,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 aiModelsRevision++
                                             }
                                         },
+                                        modifier = Modifier.weight(1f),
                                         actionModifier = Modifier.focusRequester(detailFocus),
                                     )
                                 }
