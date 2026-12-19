@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +71,7 @@ import com.onefilm.android.tv.compose.design.tvos.TvosTextEditDialog
 import com.onefilm.android.tv.compose.design.tvos.TvosSearchSitesInline
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.bridge.AiLanguageGroups
 import com.onefilm.android.tv.compose.bridge.AiSubtitleStyle
 import com.onefilm.android.tv.compose.bridge.NetdiskDrive
 import com.onefilm.android.tv.compose.design.tvos.TvosAboutPreview
@@ -296,8 +298,11 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val aiModelOptions = remember { ComposeDependencies.tvosCatalog?.aiModelOptions().orEmpty() }
         var aiEnabled by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.isEnabled() ?: false) }
         var aiLanguage by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.languageCode().orEmpty()) }
-        // 精简模型是独立小模型变体（label 本地化后不再含“精简”字样），按 code 的后缀过滤。
-        val aiLanguages = aiBridge?.languageOptions().orEmpty().filterNot { it.code.endsWith("_small") }
+        // 精简模型是独立小模型变体（label 本地化后不再含“精简”字样），按 code 的后缀过滤；
+        // 再按大洲分组与人工顺序排列，空洲不显示。
+        val aiAllLanguages = aiBridge?.languageOptions().orEmpty()
+        val aiLanguageDisplayGroups = AiLanguageGroups.groupedForSettings(aiAllLanguages)
+        val aiLanguages = aiLanguageDisplayGroups.flatMap { it.options }
         var aiConfig by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.translationConfig()) }
         var aiStyle by remember { androidx.compose.runtime.mutableStateOf(aiBridge?.subtitleStyle() ?: AiSubtitleStyle()) }
         var aiInstalled by remember { androidx.compose.runtime.mutableStateOf(aiModelBridge?.isInstalled() ?: false) }
@@ -554,6 +559,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val inlineSearchSites = current.label == "参与搜索的站点"
         // 「识别模型」右栏选择框占满一屏高度（标题与下方说明行之间），列表在框内滚动。
         val inlineModelBox = categoryIndex == 2 && current.type == TvosSettingType.Model
+        // 「识别语言」同样用占满一屏的选择框（亚洲/欧洲/其他都在框内滚动）。
+        val inlineLanguageBox = categoryIndex == 2 && current.label == "识别语言"
 
         fun applyChoice(label: String, optionIndex: Int, option: String) {
             values[key] = option
@@ -1182,7 +1189,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .then(
-                                    if (inlineSearchSites || categoryIndex == 0 || inlineModelBox) {
+                                    if (inlineSearchSites || categoryIndex == 0 || inlineModelBox || inlineLanguageBox) {
                                         Modifier
                                     } else {
                                         Modifier.verticalScroll(rememberScrollState())
@@ -1483,14 +1490,78 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                             firstFocus = detailFocus,
                                         )
                                     } else if (current.label == "识别语言" && current.options.isNotEmpty()) {
-                                        // 用户 2026-12-05 指定：9 种语言按分段样式排 5 + 4。
-                                        TvosSegmentedWrap(
-                                            options = current.options,
-                                            selectedIndex = current.options.indexOf(selectedValue).coerceAtLeast(0),
-                                            onSelect = { applyChoice(current.label, it, current.options[it]) },
-                                            columns = 5,
-                                            firstFocus = detailFocus,
-                                        )
+                                        // 一个选择框占满一屏：亚洲/欧洲/其他都在框内，遥控器上下移动滚动带入；
+                                        // 亚洲/欧洲 5 列，其他（精简档）4 列，长标签不再截断。
+                                        val pSeg = com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette.current
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(pSeg.sel),
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .verticalScroll(rememberScrollState())
+                                                    .padding(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                            ) {
+                                                aiLanguageDisplayGroups.forEach { group ->
+                                                    val groupOptions = group.options
+                                                    Text(
+                                                        text = group.title,
+                                                        style = TvosType.value.copy(fontSize = 26.sp),
+                                                        color = pSeg.label2,
+                                                        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                                                    )
+                                                    groupOptions.chunked(group.columns).forEach { rowItems ->
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                        ) {
+                                                            rowItems.forEach { option ->
+                                                                val globalIndex = aiLanguages.indexOfFirst { it.code == option.code }
+                                                                val selected = option.label == selectedValue
+                                                                TvosFocusable(
+                                                                    modifier = Modifier
+                                                                        .weight(1f)
+                                                                        .then(
+                                                                            if (selected) Modifier.focusRequester(detailFocus) else Modifier,
+                                                                        ),
+                                                                    selected = selected,
+                                                                    shape = RoundedCornerShape(8.dp),
+                                                                    focusScale = 1f,
+                                                                    selectedColor = pSeg.segOn,
+                                                                    contentDescription = option.label,
+                                                                    onClick = {
+                                                                        if (globalIndex >= 0) {
+                                                                            applyChoice(current.label, globalIndex, option.label)
+                                                                        }
+                                                                    },
+                                                                ) {
+                                                                    Box(
+                                                                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                                                                        contentAlignment = Alignment.Center,
+                                                                    ) {
+                                                                        Text(
+                                                                            text = option.label,
+                                                                            style = TvosType.body.copy(fontSize = 28.sp),
+                                                                            maxLines = 1,
+                                                                            overflow = TextOverflow.Ellipsis,
+                                                                            color = LocalContentColor.current,
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                            repeat(group.columns - rowItems.size) {
+                                                                Spacer(Modifier.weight(1f))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     } else if (current.options.isEmpty()) {
                                         Text(tvosText(current.value), style = TvosType.value, color = p.label2)
                                     } else if (current.options.size <= 6) {

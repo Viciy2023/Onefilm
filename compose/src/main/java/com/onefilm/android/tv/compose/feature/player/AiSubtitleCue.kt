@@ -160,13 +160,29 @@ fun AiSubtitleOverlay(
         val lineHeight = (fontSize.value * 1.30f).sp
         val textColor = aiSubtitleColor(style.color, cue)
         val weight = if (style.bold) FontWeight.Bold else FontWeight.Normal
-        // ar/hi use bundled Noto fonts (old TV boxes may lack Arabic/Devanagari glyphs);
-        // other languages keep the existing 3 font-family options.
+        // Bundled Noto fonts cover non-Latin scripts that may be missing on old TV boxes;
+        // Latin/Cyrillic keep the existing 3 user-selectable font families.
         val langCode = ComposeDependencies.aiSubtitle?.languageCode().orEmpty()
-        val family = when (langCode) {
-            "ar" -> FontFamily(Font(R.font.noto_sans_arabic))
-            "hi" -> FontFamily(Font(R.font.noto_sans_devanagari))
-            else -> when (style.font) {
+            .removeSuffix("_small")
+        val bundledFont = when (langCode) {
+            "ar", "fa", "ur", "ps", "ug", "ks" -> R.font.noto_sans_arabic
+            "hi", "mr", "ne" -> R.font.noto_sans_devanagari
+            "bn" -> R.font.noto_sans_bengali
+            "ta" -> R.font.noto_sans_tamil
+            "te" -> R.font.noto_sans_telugu
+            "gu" -> R.font.noto_sans_gujarati
+            "pa" -> R.font.noto_sans_gurmukhi
+            "or" -> R.font.noto_sans_oriya
+            "si" -> R.font.noto_sans_sinhala
+            "km" -> R.font.noto_sans_khmer
+            "lo" -> R.font.noto_sans_lao
+            "my" -> R.font.noto_sans_myanmar
+            else -> null
+        }
+        val family = if (bundledFont != null) {
+            FontFamily(Font(bundledFont))
+        } else {
+            when (style.font) {
                 1 -> FontFamily.SansSerif
                 2 -> FontFamily.Serif
                 else -> FontFamily.Default

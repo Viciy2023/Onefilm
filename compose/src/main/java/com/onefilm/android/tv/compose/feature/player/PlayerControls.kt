@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -108,6 +109,7 @@ import androidx.media3.common.C
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.danmaku.DanmakuView
+import com.onefilm.android.tv.compose.bridge.AiLanguageGroups
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.bridge.DlnaDevice
 import com.onefilm.android.tv.compose.bridge.SettingsSnapshot
@@ -968,11 +970,12 @@ fun PlayerControls(
                 }
             }
         }
-        // 识别语言选择面板：复用播放器统一面板样式（与清晰度/选集一致），列全部语种与精简变体。
+        // 识别语言选择面板：复用播放器统一面板样式（与清晰度/选集一致），按大洲分组、洲内按人工顺序排列。
         if (showAiLanguage) {
             val aiBridge = com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSubtitle
             val options = runCatching { aiBridge?.languageOptions() }.getOrNull().orEmpty()
             val currentCode = aiBridge?.languageCode().orEmpty()
+            val grouped = AiLanguageGroups.grouped(options, includeSmall = true)
             val langColumns = panelColumns(options.size.coerceAtLeast(1))
             PanelScrim(onDismiss = { showAiLanguage = false; showAiPanel = true }, width = panelWidth(langColumns)) {
                 PlayerPanelTitle(stringResource(R.string.settings_ai_language))
@@ -982,17 +985,35 @@ fun PlayerControls(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
                 ) {
-                    itemsIndexed(options) { index, option ->
-                        FlatTile(
-                            text = option.label,
-                            emphasis = option.code == currentCode,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .then(if (index == 0) Modifier.focusRequester(aiLanguageFirstFocus) else Modifier),
+                    grouped.forEachIndexed { groupIndex, group ->
+                        val groupTitle = group.first
+                        val groupOptions = group.second
+                        item(
+                            key = "ai-lang-header-$groupTitle",
+                            span = { GridItemSpan(maxLineSpan) },
                         ) {
-                            aiBridge?.setLanguage(option.code)
-                            showAiLanguage = false
-                            showAiPanel = true
+                            Text(
+                                text = groupTitle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                            )
+                        }
+                        itemsIndexed(groupOptions, key = { _, option -> option.code }) { index, option ->
+                            FlatTile(
+                                text = option.label,
+                                emphasis = option.code == currentCode,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (groupIndex == 0 && index == 0) Modifier.focusRequester(aiLanguageFirstFocus) else Modifier,
+                                    ),
+                            ) {
+                                aiBridge?.setLanguage(option.code)
+                                showAiLanguage = false
+                                showAiPanel = true
+                            }
                         }
                     }
                 }

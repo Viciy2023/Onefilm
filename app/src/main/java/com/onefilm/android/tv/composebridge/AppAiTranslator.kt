@@ -352,7 +352,7 @@ object AppAiTranslator {
             .add("client", "fanyideskweb").add("product", "webfanyi").add("appVersion", "1.0.0")
             .add("vendor", "web").add("pointParam", "client,mysticTime,product").add("keyfrom", "fanyi.web")
             .add("keyid", "webfanyi").add("sign", sign).add("mysticTime", time).add("i", source)
-            .add("from", "auto").add("to", TARGET).add("dictResult", "false").build()
+            .add("from", youdaoSourceLang()).add("to", TARGET).add("dictResult", "false").build()
         val call = client.newCall(
             youdaoBase(Request.Builder().url("https://dict.youdao.com/webtranslate")).post(body).build()
         )
@@ -697,12 +697,19 @@ object AppAiTranslator {
         })
     }
 
-    /** 腾讯 Hy 的源语言码：与 App 的 ASR 语种一致（zh/yue/en/ja/... 都在支持列表内）。 */
-    private fun hySourceLang(): String = when (val code = sourceLanguage()) {
-        "zh" -> "zh"
-        "yue" -> "yue"
+    /** ASR 语种代码去掉精简档后缀。 */
+    private fun baseSourceLang(): String = sourceLanguage().removeSuffix("_small")
+
+    /** 有道翻译的源语言码（精简档映射回标准语种，中文 zh-CHS，爪哇 jw，菲律宾 tl）。 */
+    private fun youdaoSourceLang(): String = when (val code = baseSourceLang()) {
+        "zh" -> "zh-CHS"
+        "jv" -> "jw"
+        "fil" -> "tl"
         else -> code
     }
+
+    /** 腾讯 Hy 的源语言码：与 App 的 ASR 语种一致。 */
+    private fun hySourceLang(): String = baseSourceLang()
 
     // ---------------------------------------------------------------------
     // 通道 5：Bing 翻译（免部署，移植自发布版 rk/qk）
@@ -865,10 +872,10 @@ object AppAiTranslator {
         })
     }
 
-    /** Bing 的语种代码（简体中文用 zh-Hans）。 */
-    private fun bingSourceLang(): String = when (val code = sourceLanguage()) {
+    /** Bing 的语种代码（简体中文 zh-Hans；蒙古语用西里尔 mn-Cyrl）。 */
+    private fun bingSourceLang(): String = when (val code = baseSourceLang()) {
         "zh" -> "zh-Hans"
-        "yue" -> "yue"
+        "mn" -> "mn-Cyrl"
         else -> code
     }
 

@@ -217,6 +217,11 @@ fun TvosAiModelLibrary(
             style = TvosType.hint.copy(fontSize = 25.sp),
             color = p.label3,
         )
+        Text(
+            text = "各翻译服务支持的语种不同，具体支持列表请查看「翻译服务」设置项。",
+            style = TvosType.hint.copy(fontSize = 22.sp, lineHeight = 28.sp),
+            color = p.label3,
+        )
     }
 }
 
@@ -225,10 +230,24 @@ private data class AiProviderInfo(
     val badge: String,
     val color: Color,
     val note: String,
+    val languages: String,
 )
 
+/** 当前 App 支持翻译的 52 个语种（不含精简档；随语种目录同步维护）。 */
+private val AiTranslationAllLanguages = listOf(
+    "普通话", "粤语", "英语", "德语", "法语", "西班牙语", "葡萄牙语", "意大利语", "俄语", "韩语", "日语", "泰语", "越南语",
+    "阿拉伯语", "印地语", "希伯来语", "土耳其语", "荷兰语", "瑞典语",
+    "印尼语", "马来语", "菲律宾语", "乌尔都语", "孟加拉语", "波斯语", "缅甸语", "高棉语", "老挝语",
+    "泰米尔语", "泰卢固语", "古吉拉特语", "马拉地语", "旁遮普语", "尼泊尔语", "僧伽罗语", "奥里亚语", "克什米尔语",
+    "爪哇语", "巽他语", "普什图语", "维吾尔语", "哈萨克语", "乌兹别克语", "吉尔吉斯语", "蒙古语", "塔吉克语",
+    "阿塞拜疆语", "巴什基尔语", "乌克兰语", "波兰语", "白俄罗斯语", "克罗地亚语",
+)
+
+private fun aiLanguageNames(excluded: Set<String> = emptySet()): String =
+    AiTranslationAllLanguages.filterNot { it in excluded }.joinToString("、")
+
 /**
- * 翻译服务供应商预览：品牌色卡 + 名称 + 端点说明。
+ * 翻译服务供应商预览：品牌色卡 + 名称 + 端点说明 + 当前语种支持列表。
  *
  * 仓库里没有各家的官方 LOGO 素材，这里用品牌色 + 缩写徽章，避免伪造商标；
  * 拿到 LOGO 后只需替换徽章内容。
@@ -240,22 +259,35 @@ fun TvosAiProviderPreview(provider: Int, modifier: Modifier = Modifier) {
         1 -> AiProviderInfo(
             "MTranServer", "MT", Color(0xFF1E6FFF),
             "自建/局域网翻译服务，地址在「网络接口」里配置",
+            "支持：" + aiLanguageNames(setOf("克什米尔语")) +
+                "（Hy-MT3 大模型档共支持 102 种语言，当前除克什米尔语外均支持；Firefox 机器翻译档取决于服务端已下载的语言方向）",
         )
         2 -> AiProviderInfo(
             "大模型", "AI", Color(0xFF6B4DFF),
             "OpenAI 兼容接口，需要地址、密钥与模型名",
+            "支持：无固定语种限制，取决于所配置的大模型；主流模型通常支持普通话、粤语、英语、德语、法语、西班牙语、葡萄牙语、意大利语、俄语、韩语、日语、泰语、越南语、阿拉伯语、印地语等常见语种，小语种效果以实际模型为准",
         )
         3 -> AiProviderInfo(
             "腾讯翻译", "腾", Color(0xFF0052D9),
-            "需要腾讯云翻译服务的密钥",
+            "公共端点，无需密钥",
+            "支持：" + aiLanguageNames(
+                setOf(
+                    "瑞典语", "白俄罗斯语", "克罗地亚语", "尼泊尔语", "僧伽罗语", "旁遮普语", "奥里亚语",
+                    "克什米尔语", "老挝语", "爪哇语", "巽他语", "普什图语", "乌兹别克语", "吉尔吉斯语",
+                    "塔吉克语", "阿塞拜疆语", "巴什基尔语",
+                ),
+            ) + "（暂不支持上述其余语种）",
         )
         4 -> AiProviderInfo(
             "Bing 翻译", "Bing", Color(0xFF0F6CBD),
-            "需要 Azure 翻译订阅密钥",
+            "公共端点，无需密钥",
+            "支持当前全部语种：" + aiLanguageNames(),
         )
         else -> AiProviderInfo(
             "有道翻译", "道", Color(0xFFE01F22),
             "公共端点，无需密钥；适合快速验证",
+            "支持：" + aiLanguageNames(setOf("奥里亚语", "维吾尔语", "克什米尔语", "巴什基尔语")) +
+                "（奥里亚语、维吾尔语、克什米尔语、巴什基尔语暂不支持）",
         )
     }
     Row(
@@ -265,7 +297,7 @@ fun TvosAiProviderPreview(provider: Int, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(12.dp))
             .background(p.sel)
             .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
@@ -284,12 +316,23 @@ fun TvosAiProviderPreview(provider: Int, modifier: Modifier = Modifier) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(info.name, style = TvosType.value.copy(fontSize = 30.sp), color = p.label)
             Text(info.note, style = TvosType.hint.copy(fontSize = 25.sp), color = p.label2)
+            Text(
+                text = "支持翻译语言",
+                style = TvosType.hint.copy(fontSize = 21.sp, lineHeight = 26.sp),
+                color = p.label3,
+            )
+            Text(
+                text = info.languages,
+                style = TvosType.hint.copy(fontSize = 21.sp, lineHeight = 27.sp),
+                color = p.label2,
+            )
         }
         Text(
             "当前",
             style = TvosType.hint.copy(fontSize = 25.sp),
             color = p.label2,
             modifier = Modifier
+                .padding(top = 4.dp)
                 .border(1.dp, p.label3, RoundedCornerShape(9.dp))
                 .padding(horizontal = 8.dp, vertical = 2.dp),
         )
