@@ -7,3 +7,6 @@
 [submodule "third_party/media3"]
 	path = third_party/media3
 	url = https://github.com/Viciy2023/OneFilm-player.git
+[submodule "desktop"]
+	path = desktop
+	url = https://github.com/Viciy2023/OneFilm-Desktop.git
