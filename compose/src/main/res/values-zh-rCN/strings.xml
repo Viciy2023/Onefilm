@@ -245,6 +245,7 @@
     <string name="player_prev_ep">上集</string>
     <string name="player_replay">重播</string>
     <string name="player_refresh">刷新</string>
+    <string name="player_exit_live">退出直播</string>
     <string name="player_select_episode">选集</string>
     <string name="player_opening">片头 %1$s</string>
     <string name="player_ending">片尾 %1$s</string>

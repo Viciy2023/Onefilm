@@ -239,6 +239,7 @@
     <string name="player_prev_ep">Trước</string>
     <string name="player_replay">Phát lại</string>
     <string name="player_refresh">Làm mới</string>
+    <string name="player_exit_live">Thoát trực tiếp</string>
     <string name="player_select_episode">Tập phim</string>
     <string name="player_opening">Đang mở %1$s</string>
     <string name="player_ending">Đang kết thúc %1$s</string>

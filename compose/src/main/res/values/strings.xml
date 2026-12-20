@@ -245,6 +245,7 @@
     <string name="player_prev_ep">Previous</string>
     <string name="player_replay">Replay</string>
     <string name="player_refresh">Refresh</string>
+    <string name="player_exit_live">Exit Live</string>
     <string name="player_select_episode">Episodes</string>
     <string name="player_opening">Opening %1$s</string>
     <string name="player_ending">Ending %1$s</string>

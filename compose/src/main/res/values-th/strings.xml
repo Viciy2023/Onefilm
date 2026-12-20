@@ -239,6 +239,7 @@
     <string name="player_prev_ep">ก่อนหน้า</string>
     <string name="player_replay">เล่นซ้ำ</string>
     <string name="player_refresh">รีเฟรช</string>
+    <string name="player_exit_live">ออกจากถ่ายทอดสด</string>
     <string name="player_select_episode">ตอน</string>
     <string name="player_opening">กำลังเปิด %1$s</string>
     <string name="player_ending">กำลังจบ %1$s</string>
