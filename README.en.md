@@ -4,11 +4,13 @@
 
 > **Turn your TV into a private cinema for the whole family.**
 
-OneFilm is a video player built for **Android TV, TV boxes, and large phone screens**. It brings video-on-demand, live TV, aggregated search, favorites and resume playback, subtitles, danmaku, and remote-control navigation into one clean big-screen interface, so you don't have to switch back and forth between apps.
+OneFilm is a video player built for **Android TV, TV boxes, large phone screens, and Windows 10/11 desktop PCs**. It brings video-on-demand, live TV, aggregated search, favorites and resume playback, subtitles, danmaku, and remote-control or mouse/keyboard navigation into one clean big-screen interface, so you don't have to switch back and forth between apps.
 
 If you already have a legal media source, a TVBOX-compatible config, or live channel sources, OneFilm is the player that presents that content properly: poster walls big enough, search fast enough, a remote that feels natural, and an interface that grandparents and kids can use with ease.
 
 🌐 **Project homepage**: <https://film.onetv.de5.net/>
+
+🖥️ **Windows desktop version**: see the [OneFilm Desktop README](README.desktop.md) (Windows 10/11 x64).
 
 ![OneFilm TV home screen](docs/screenshots/readme/tv-home.jpg)
 
@@ -92,26 +94,28 @@ Theme, wallpaper, sources, and playback preferences can all be adjusted to your 
 
 ### Five interface languages
 
-Menus, settings, player controls, network storage, and messages all support **Simplified Chinese, Traditional Chinese, English, Tiếng Việt, and ไทย**. Switching in "Settings → Language" takes effect immediately, and TV and mobile share the same strings; changing the language does not affect your source configuration, favorites, or watch history.
+Menus, settings, player controls, network storage, and messages all support **Simplified Chinese, Traditional Chinese, English, Tiếng Việt, and ไทย**. Switching in "Settings → Language" takes effect immediately, and TV, mobile, and desktop share the same strings; changing the language does not affect your source configuration, favorites, or watch history.
 
 ## Made for these situations
 
 - You have an Android TV or TV box at home and want one unified place for movies, series, and live TV.
+- You use a Windows 10/11 PC and want the same player features and viewing experience as on your TV.
 - You already have legal TVBOX / media sources but want a nicer, easier player.
 - You don't want to study complex settings — just install, import a source, and sit down to watch.
 - You like big poster walls, remote-control focus, and the "open it and keep watching" experience.
 
 ## Getting started
 
-1. Download the latest APK from [GitHub Releases](https://github.com/Viciy2023/Onefilm/releases/latest):
+1. Download the latest package from [GitHub Releases](https://github.com/Viciy2023/Onefilm/releases/latest):
    - TV / box: `OneFilm-TV-*.apk`
    - Phone / tablet: `OneFilm-Mobile-*.apk`
    - Older TV / projector (Android 5.0+): `OneFilm-LITE-*.apk`
-2. Open OneFilm after installing it.
+   - Windows desktop (Windows 10/11 x64): `OneFilm Desktop-*.exe` (installer) or `OneFilm-Desktop-v*-windows-x64.zip` (portable)
+2. Open OneFilm after installing it (for the portable build, extract it and run `OneFilm Desktop.exe`).
 3. Import your own legal media/live sources in "Config" or "Settings".
 4. Go back to the home screen and search or browse for what you want to watch.
 
-> System requirement: TV / Mobile **Android 7.0 or later**; **LITE Android 5.0 or later** (API 21).
+> System requirement: TV / Mobile **Android 7.0 or later**; **LITE Android 5.0 or later** (API 21); **Desktop Windows 10/11 x64** (desktop uses its own update manifest, `onefilm-desktop.json`).
 >
 > About LITE: it shares the same UI and business logic as the TV build, and uses a separate package name so it can coexist with the TV build. To support Android 5.x, LITE excludes the Python plugin, Thunder downloads, the TVBus casting engine and the AV1/FFmpeg/IAMF decoder extensions. Home, search, detail, playback, favorites/history and live TV are the same as the TV build. It is shipped as a single `armeabi-v7a` APK (~18 MB).
 

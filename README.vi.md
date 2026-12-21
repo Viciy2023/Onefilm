@@ -4,11 +4,13 @@
 
 > **Biến chiếc TV thành rạp phim riêng của cả gia đình.**
 
-OneFilm là trình phát video dành cho **Android TV, TV box và màn hình lớn trên điện thoại**. Ứng dụng gom video theo yêu cầu, truyền hình trực tiếp, tìm kiếm tổng hợp, yêu thích và xem tiếp, phụ đề, danmaku cùng thao tác bằng điều khiển vào một giao diện màn hình lớn gọn gàng, để bạn không phải chuyển qua lại giữa nhiều ứng dụng.
+OneFilm là trình phát video dành cho **Android TV, TV box, màn hình lớn trên điện thoại và máy tính để bàn Windows 10/11**. Ứng dụng gom video theo yêu cầu, truyền hình trực tiếp, tìm kiếm tổng hợp, yêu thích và xem tiếp, phụ đề, danmaku cùng thao tác bằng điều khiển hoặc chuột/bàn phím vào một giao diện màn hình lớn gọn gàng, để bạn không phải chuyển qua lại giữa nhiều ứng dụng.
 
 Nếu bạn đã có nguồn phim hợp pháp, cấu hình tương thích TVBOX hoặc nguồn kênh trực tiếp, OneFilm chính là trình phát lo phần "trình bày nội dung cho tử tế": tường poster đủ lớn, tìm kiếm đủ nhanh, điều khiển đủ thuận tay, người lớn tuổi và trẻ nhỏ cũng dùng dễ dàng.
 
 🌐 **Trang chủ dự án**: <https://film.onetv.de5.net/>
+
+🖥️ **Bản máy tính Windows**: xem [giới thiệu riêng OneFilm Desktop](README.desktop.md) (Windows 10/11 x64).
 
 ![Trang chủ OneFilm TV](docs/screenshots/readme/tv-home.jpg)
 
@@ -92,26 +94,28 @@ Giao diện, hình nền, nguồn và tuỳ chọn phát đều có thể chỉn
 
 ### Năm ngôn ngữ giao diện
 
-Menu, cài đặt, điều khiển trình phát, ổ đĩa mạng và thông báo đều đã hỗ trợ **简体中文, 繁體中文, English, Tiếng Việt, ไทย**. Chuyển trong "Cài đặt → Ngôn ngữ" là có hiệu lực ngay, TV và điện thoại dùng chung một bộ nội dung; đổi ngôn ngữ không ảnh hưởng tới cấu hình nguồn, yêu thích và lịch sử xem.
+Menu, cài đặt, điều khiển trình phát, ổ đĩa mạng và thông báo đều đã hỗ trợ **简体中文, 繁體中文, English, Tiếng Việt, ไทย**. Chuyển trong "Cài đặt → Ngôn ngữ" là có hiệu lực ngay, TV, điện thoại và máy tính dùng chung một bộ nội dung; đổi ngôn ngữ không ảnh hưởng tới cấu hình nguồn, yêu thích và lịch sử xem.
 
 ## Phù hợp với những trường hợp này
 
 - Nhà có Android TV hoặc TV box, muốn một nơi thống nhất để xem phim, xem bộ, xem trực tiếp.
+- Bạn dùng máy tính Windows 10/11 và muốn có trải nghiệm trình phát cùng khả năng xem phim/truyền hình trực tiếp tương tự bản TV.
 - Đã có nguồn TVBOX / nguồn phim hợp pháp nhưng muốn một trình phát đẹp hơn, thuận tiện hơn.
 - Không muốn tìm hiểu cài đặt phức tạp, chỉ muốn cài, nhập nguồn rồi ngồi xem.
 - Thích tường poster lớn, tiêu điểm bằng điều khiển và kiểu "mở lên là xem tiếp".
 
 ## Bắt đầu sử dụng
 
-1. Tải xuống APK mới nhất từ [GitHub Releases](https://github.com/Viciy2023/Onefilm/releases/latest):
+1. Tải xuống gói cài đặt mới nhất từ [GitHub Releases](https://github.com/Viciy2023/Onefilm/releases/latest):
    - TV/TV box: `OneFilm-TV-*.apk`
    - Điện thoại/máy tính bảng: `OneFilm-Mobile-*.apk`
    - TV/máy chiếu đời cũ (Android 5.0+): `OneFilm-LITE-*.apk`
-2. Mở OneFilm sau khi cài đặt.
+   - Máy tính Windows (Windows 10/11 x64): `OneFilm Desktop-*.exe` (bản cài đặt) hoặc `OneFilm-Desktop-v*-windows-x64.zip` (bản di động)
+2. Mở OneFilm sau khi cài đặt (bản di động giải nén rồi chạy `OneFilm Desktop.exe`).
 3. Nhập nguồn phim/trực tiếp hợp pháp của bạn trong "Cấu hình" hoặc "Cài đặt".
 4. Quay lại trang chủ, tìm kiếm hoặc duyệt nội dung muốn xem.
 
-> Yêu cầu hệ thống: bản TV/điện thoại cần **Android 7.0 trở lên**; **bản LITE cần Android 5.0 trở lên** (API 21).
+> Yêu cầu hệ thống: bản TV/điện thoại cần **Android 7.0 trở lên**; **bản LITE cần Android 5.0 trở lên** (API 21); **bản Desktop cần Windows 10/11 x64** (dùng danh sách cập nhật riêng `onefilm-desktop.json`).
 >
 > Về bản LITE: dùng chung giao diện và nghiệp vụ với bản TV, có tên gói riêng nên cài song song được. Để tương thích Android 5.x, bản LITE không gồm plugin Python, tải xuống Thunder, lõi truyền màn hình (TVBus) và phần giải mã AV1/FFmpeg/IAMF; trang chủ, tìm kiếm, chi tiết, phát lại, yêu thích/lịch sử và truyền hình trực tiếp vẫn giữ nguyên. Bản LITE chỉ phát hành một gói `armeabi-v7a` (khoảng 18 MB).
 

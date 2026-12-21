@@ -4,11 +4,13 @@
 
 > **把電視，變成全家人的私人影院。**
 
-壹影 OneFilm 是一款為 **Android TV、電視盒子和手機大螢幕** 打造的影視播放器。它把隨選影片、直播、聚合搜尋、收藏續播、字幕、彈幕和遙控器操作收進一個清爽的大螢幕介面裡，讓你不必在多個 App 之間來回切換。
+壹影 OneFilm 是一款為 **Android TV、電視盒子、手機大螢幕以及 Windows 10/11 桌面電腦** 打造的影視播放器。它把隨選影片、直播、聚合搜尋、收藏續播、字幕、彈幕和遙控器／滑鼠操作收進一個清爽的大螢幕介面裡，讓你不必在多個 App 之間來回切換。
 
 如果你手上有合法的影視介面、TVBOX 相容設定或直播源，壹影就是那個負責把內容「好好呈現出來」的播放器：海報牆夠大、搜尋夠快、遙控器夠順手，長輩和孩子也能輕鬆使用。
 
 🌐 **專案主頁**：<https://film.onetv.de5.net/>
+
+🖥️ **Windows 桌面版**：[OneFilm Desktop 專屬介紹](README.desktop.md)（支援 Windows 10/11 x64）
 
 ![OneFilm TV 首頁](docs/screenshots/readme/tv-home.jpg)
 
@@ -92,26 +94,28 @@
 
 ### 五種介面語言
 
-選單、設定、播放器控制、網路硬碟與提示訊息均已支援 **简体中文、繁體中文、English、Tiếng Việt、ไทย**。在「設定 → 語言」中切換後立即生效，TV 端與手機端使用同一套文案；切換語言不會影響介面設定、收藏和觀看紀錄。
+選單、設定、播放器控制、網路硬碟與提示訊息均已支援 **简体中文、繁體中文、English、Tiếng Việt、ไทย**。在「設定 → 語言」中切換後立即生效，TV 端、手機端與桌面端使用同一套文案；切換語言不會影響介面設定、收藏和觀看紀錄。
 
 ## 適合這些情境
 
 - 家裡有 Android TV 或電視盒子，希望用一個統一入口看電影、追劇、看直播。
+- 在 Windows 10/11 電腦上使用，希望獲得和電視端一致的播放器體驗與直播/點播能力。
 - 已經有合法的 TVBOX / 影視介面，但想要一個更漂亮、更順手的播放器。
 - 不想研究複雜設定，只想安裝、匯入介面，然後坐下來看。
 - 喜歡大螢幕海報牆、遙控器焦點和「打開就能繼續看」的體驗。
 
 ## 開始使用
 
-1. 從 [GitHub Releases](https://github.com/Viciy2023/Onefilm/releases/latest) 下載最新版 APK：
+1. 從 [GitHub Releases](https://github.com/Viciy2023/Onefilm/releases/latest) 下載最新版安裝包：
    - 電視/盒子：`OneFilm-TV-*.apk`
    - 手機/平板：`OneFilm-Mobile-*.apk`
    - 舊款電視/投影機（Android 5.0+）：`OneFilm-LITE-*.apk`
-2. 安裝後打開壹影。
+   - Windows 桌面（Windows 10/11 x64）：`OneFilm Desktop-*.exe`（安裝版）或 `OneFilm-Desktop-v*-windows-x64.zip`（可攜版）
+2. 安裝後打開壹影（桌面版可攜版解壓後執行 `OneFilm Desktop.exe`）。
 3. 在「介面設定」或「設定」中匯入你自己的合法影視/直播介面。
 4. 回到首頁，搜尋或瀏覽想看的內容。
 
-> 系統需求：TV / 手機版 **Android 7.0 以上**；**LITE 版 Android 5.0 以上**（API 21）。
+> 系統需求：TV / 手機版 **Android 7.0 以上**；**LITE 版 Android 5.0 以上**（API 21）；**Desktop 版 Windows 10 / 11 x64**（桌面版使用獨立清單 `onefilm-desktop.json`）。
 >
 > LITE 版說明：介面與業務和 TV 版同源，使用獨立套件名稱，可與 TV 版並存。為相容 Android 5.x，LITE 不含 Python 外掛、迅雷下載、投屏核心（TVBus）與 AV1/FFmpeg/IAMF 解碼擴充；首頁、搜尋、詳情、播放、收藏/歷史、直播等其餘功能與 TV 版一致，僅提供 `armeabi-v7a` 單一打包（約 18 MB）。
 
