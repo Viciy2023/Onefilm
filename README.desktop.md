@@ -1,7 +1,7 @@
 # OneFilm Desktop — 壹影 Windows 桌面版
 
 > **把电视上的私人影院，搬进你的 Windows 电脑。**  
-> 支持 **Windows 10 / 11 x64** · 当前版本 `0.1.63-desktop`
+> 支持 **Windows 10 / 11 x64** · 当前版本 `0.1.70-desktop`
 
 [返回主项目 README](README.md) · [项目主页](https://film.onetv.de5.net/) · [GitHub 项目](https://github.com/Viciy2023/Onefilm)
 
@@ -61,7 +61,7 @@ OneFilm Desktop 是壹影 OneFilm 为 Windows 电脑打造的视频播放器。�
 | 项目 | 说明 |
 |---|---|
 | 支持系统 | **Windows 10 / 11 x64** |
-| 当前版本 | `0.1.63-desktop` |
+| 当前版本 | `0.1.70-desktop` |
 | 安装版 | `OneFilm Desktop-*.exe`：按用户安装，自动创建桌面和开始菜单快捷方式 |
 | 便携版 | `OneFilm-Desktop-v*-windows-x64.zip`：解压即用，无需安装 |
 | 更新方式 | 桌面版使用独立更新通道，不影响电视/手机版 |
