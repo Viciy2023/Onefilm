@@ -30,6 +30,18 @@ OneFilm Desktop 是壹影 OneFilm 为 Windows 电脑打造的视频播放器。�
 |---|---|
 | ![Desktop 主页](docs/screenshots/readme/desktop-home.jpg) | ![Desktop 电影分类](docs/screenshots/readme/desktop-category.jpg) |
 
+| 搜索结果：多源海报墙快速比选 | 搜索页：搜索历史与热门推荐 |
+|---|---|
+| ![Desktop 搜索结果](docs/screenshots/readme/desktop-search-results.jpg) | ![Desktop 搜索页](docs/screenshots/readme/desktop-search.jpg) |
+
+| 历史：继续观看一键续播 | 片源：点播 / 直播线路与手机扫码配置 |
+|---|---|
+| ![Desktop 历史](docs/screenshots/readme/desktop-history.jpg) | ![Desktop 片源管理](docs/screenshots/readme/desktop-sources.jpg) |
+
+| 点播播放器：轻量底栏 + 贴栏片名集数 | 直播播放器：频道节目信息与紧凑底栏 |
+|---|---|
+| ![Desktop 点播播放器](docs/screenshots/readme/desktop-vod-player.jpg) | ![Desktop 直播播放器](docs/screenshots/readme/desktop-live-player.jpg) |
+
 | 设置：常用功能一目了然 | 直播频道：分组、频道、节目单三栏切换 |
 |---|---|
 | ![Desktop 设置](docs/screenshots/readme/desktop-settings.jpg) | ![Desktop 直播频道面板](docs/screenshots/readme/desktop-live-channels.jpg) |
@@ -59,7 +71,7 @@ OneFilm Desktop 是壹影 OneFilm 为 Windows 电脑打造的视频播放器。�
 第一次使用：
 
 1. 启动 OneFilm Desktop；
-2. 打开「配置」，导入你自己的合法影视或直播接口（也可以在网盘/本地文件中添加自己的视频）；
+2. 打开「片源」，导入你自己的合法影视或直播接口（也可以在网盘/本地文件中添加自己的视频）；
 3. 回到主页搜索、浏览或打开直播；
 4. 播放时在底栏按需开启弹幕、AI 字幕、线路、画面和播放速度。
 
