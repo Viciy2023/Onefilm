@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -55,8 +54,8 @@ fun MobileLandscapeCard(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
-    // 与 TV 横版海报一致：优先用横版剧照；没有横版图、或加载到的其实是竖图时，
-    // 改为「放大压暗的竖版海报做背景 + 居中完整显示竖版海报」，避免直接把竖版海报裁成 16:9。
+    // 横版剧照优先用横图 Crop 居中满幅；没有横图（或加载到的其实是竖图）时，
+    // 用竖版海报铺满 16:9 卡片并顶部对齐裁切，优先保留海报上部人物。
     val landscapeUrl = card.landscapeUrl?.takeIf { it.isNotBlank() && it != card.posterUrl }
     var landscapeOk by remember(card.landscapeUrl, card.posterUrl) {
         mutableStateOf(landscapeUrl != null)
@@ -185,7 +184,7 @@ fun MobileLandscapeGrid(
 }
 
 
-/** 没有横版剧照时的兜底：竖版海报放大压暗做背景 + 居中完整显示竖版海报（与 TV 一致）。 */
+/** 没有横版剧照时的回退：用竖版海报铺满 16:9 卡片，顶部对齐裁切，优先保留海报上部人物。 */
 @Composable
 private fun MobileLandscapeFallback(posterUrl: String?, title: String) {
     if (posterUrl.isNullOrBlank()) {
@@ -200,23 +199,9 @@ private fun MobileLandscapeFallback(posterUrl: String?, title: String) {
     }
     MobileRemoteImage(
         rawUrl = posterUrl,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        showBackground = false,
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                scaleX = 1.25f
-                scaleY = 1.25f
-                alpha = 0.5f
-            },
-    )
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
-    MobileRemoteImage(
-        rawUrl = posterUrl,
         contentDescription = title,
-        contentScale = ContentScale.Fit,
-        showBackground = false,
-        modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
+        contentScale = ContentScale.Crop,
+        alignment = Alignment.TopCenter,
+        modifier = Modifier.fillMaxSize(),
     )
 }
