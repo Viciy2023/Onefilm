@@ -541,6 +541,12 @@
     <string name="settings_official_site">官方网址</string>
     <string name="settings_github_project">GitHub 项目</string>
     <string name="settings_channel">渠道</string>
+    <string name="settings_update_notes">更新说明</string>
+    <string name="settings_update_found">发现新版本 %1$s</string>
+    <string name="settings_update_expand">展开全部更新说明</string>
+    <string name="settings_update_collapse">收起更新说明</string>
+    <string name="settings_update_notes_scroll_hint">▲▼ 在说明区域上下滑动查看全部内容</string>
+    <string name="settings_update_notes_source">内容来自更新清单的版本说明</string>
     <string name="settings_epg_url">EPG 接口</string>
     <string name="settings_epg_name">EPG 名称</string>
     <string name="settings_push_received">已收到推送：%1$s</string>

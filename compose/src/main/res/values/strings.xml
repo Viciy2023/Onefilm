@@ -541,6 +541,12 @@
     <string name="settings_official_site">Official site</string>
     <string name="settings_github_project">GitHub project</string>
     <string name="settings_channel">Channel</string>
+    <string name="settings_update_notes">Update notes</string>
+    <string name="settings_update_found">New version %1$s available</string>
+    <string name="settings_update_expand">Show full update notes</string>
+    <string name="settings_update_collapse">Collapse update notes</string>
+    <string name="settings_update_notes_scroll_hint">Swipe up/down in the notes to view all</string>
+    <string name="settings_update_notes_source">Version notes from the update manifest</string>
     <string name="settings_epg_url">EPG source</string>
     <string name="settings_epg_name">EPG name</string>
     <string name="settings_push_received">Received: %1$s</string>

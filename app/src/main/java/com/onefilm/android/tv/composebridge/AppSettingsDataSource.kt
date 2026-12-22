@@ -55,15 +55,26 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     @Volatile
     private var cachedLatestVersion: String? = null
 
+    @Volatile
+    private var cachedLatestNotes: String? = null
+
     override suspend fun latestVersion(): String {
         cachedLatestVersion?.let { return it }
-        val version = withContext(Dispatchers.IO) {
-            runCatching { com.onefilm.android.tv.utils.UpdateManifest.fetch().version }
-                .getOrNull()
-                .orEmpty()
+        val info = withContext(Dispatchers.IO) {
+            runCatching { com.onefilm.android.tv.utils.UpdateManifest.fetch() }.getOrNull()
         }
-        if (version.isNotBlank()) cachedLatestVersion = version
+        val version = info?.version.orEmpty()
+        if (version.isNotBlank()) {
+            cachedLatestVersion = version
+            cachedLatestNotes = info?.notes.orEmpty()
+        }
         return version
+    }
+
+    override suspend fun latestVersionNotes(): String {
+        cachedLatestNotes?.let { return it }
+        if (cachedLatestVersion.isNullOrBlank()) latestVersion()
+        return cachedLatestNotes.orEmpty()
     }
 
     override fun epgUrlNow(): String = com.github.catvod.utils.Prefers.getString(EPG_KEY, "")

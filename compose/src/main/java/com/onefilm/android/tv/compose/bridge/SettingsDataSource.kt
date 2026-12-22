@@ -110,6 +110,9 @@ interface SettingsDataSource {
     /** 服务端最新版本号；失败返回空串。 */
     suspend fun latestVersion(): String = ""
 
+    /** 服务端最新版本更新说明（更新清单 body）；失败返回空串。 */
+    suspend fun latestVersionNotes(): String = ""
+
     /** 当前生效的 EPG 地址；空串表示跟随直播接口。 */
     fun epgUrlNow(): String = ""
 

@@ -5,6 +5,8 @@ import com.onefilm.android.tv.compose.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -17,30 +19,48 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
+import com.onefilm.android.tv.compose.bridge.ReleaseNoteKind
 import com.onefilm.android.tv.compose.bridge.TvosWallpaperOption
+import com.onefilm.android.tv.compose.bridge.parseReleaseNotes
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
@@ -1007,6 +1027,144 @@ fun TvosChannelPreview(
                 color = if (hasUpdate) p.green else p.label3,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * 关于-更新说明卡（TV / LITE）：检测到新版本时显示在「最新版本」右侧面板。
+ * 内容过长时卡片内上下滚动；焦点在卡片上时遥控器上下键滚动，
+ * 滚到边界或按左键回调 [onExit] 把焦点交回中栏。
+ */
+@Composable
+fun TvosUpdateNotesCard(
+    version: String,
+    notes: String,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    onExit: (() -> Unit)? = null,
+) {
+    val p = LocalTvosPalette.current
+    val blocks = remember(notes) { parseReleaseNotes(notes) }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 720.dp)
+            .clip(shape)
+            .background(p.sel)
+            .border(
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused) p.focus else p.ring,
+                shape = shape,
+            )
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionUp -> {
+                        if (scroll.value > 0) {
+                            scope.launch { scroll.scrollBy(-90f) }
+                            true
+                        } else {
+                            onExit?.invoke()
+                            onExit != null
+                        }
+                    }
+                    Key.DirectionDown -> {
+                        if (scroll.value < scroll.maxValue) {
+                            scope.launch { scroll.scrollBy(90f) }
+                            true
+                        } else {
+                            onExit?.invoke()
+                            onExit != null
+                        }
+                    }
+                    Key.DirectionLeft -> {
+                        onExit?.invoke()
+                        onExit != null
+                    }
+                    else -> false
+                }
+            }
+            .padding(horizontal = 22.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "更新说明 · v$version",
+                style = TvosType.value.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold),
+                color = p.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(p.green.copy(alpha = 0.16f))
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            ) {
+                Text(text = "新版本", style = TvosType.hint.copy(fontSize = 20.sp), color = p.green)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 290.dp)
+                .verticalScroll(scroll),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (blocks.isEmpty()) {
+                    Text(
+                        text = "新版本 $version 已发布",
+                        style = TvosType.body.copy(fontSize = 23.sp, lineHeight = 32.sp),
+                        color = p.label2,
+                    )
+                } else {
+                    blocks.forEach { block ->
+                        when (block.kind) {
+                            ReleaseNoteKind.HEADING -> Text(
+                                text = block.text,
+                                style = TvosType.value.copy(fontSize = 25.sp, fontWeight = FontWeight.Bold),
+                                color = p.label,
+                            )
+                            ReleaseNoteKind.PARAGRAPH -> Text(
+                                text = block.text,
+                                style = TvosType.body.copy(fontSize = 23.sp, lineHeight = 32.sp),
+                                color = p.label2,
+                            )
+                            ReleaseNoteKind.BULLET -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "·",
+                                    style = TvosType.body.copy(fontSize = 23.sp, lineHeight = 32.sp),
+                                    color = p.label3,
+                                )
+                                Text(
+                                    text = block.text,
+                                    style = TvosType.body.copy(fontSize = 23.sp, lineHeight = 32.sp),
+                                    color = p.label2,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (scroll.maxValue > 0) {
+            Text(
+                text = stringResource(R.string.update_scroll_hint),
+                style = TvosType.tiny,
+                color = p.label3,
             )
         }
     }

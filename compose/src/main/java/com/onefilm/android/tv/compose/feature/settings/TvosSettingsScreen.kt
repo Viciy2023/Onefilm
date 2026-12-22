@@ -76,6 +76,8 @@ import com.onefilm.android.tv.compose.bridge.AiSubtitleStyle
 import com.onefilm.android.tv.compose.bridge.NetdiskDrive
 import com.onefilm.android.tv.compose.design.tvos.TvosAboutPreview
 import com.onefilm.android.tv.compose.design.tvos.TvosChannelPreview
+import com.onefilm.android.tv.compose.design.tvos.TvosUpdateNotesCard
+import com.onefilm.android.tv.compose.bridge.releaseVersionNewer
 import com.onefilm.android.tv.compose.design.component.PanTextField
 import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
@@ -323,6 +325,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         var pendingModelDelete by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         // ---- S4.5 其余分类（字幕 / 弹幕 / 播放 / 音频 / 搜索 / 存储 / 关于）----
         var latestVersion by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var latestVersionNotes by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var pendingCacheClear by remember { androidx.compose.runtime.mutableStateOf(false) }
         var pendingResetUa by remember { androidx.compose.runtime.mutableStateOf(false) }
         var textEditLabel by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -566,6 +569,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val items = if (categoryIndex == 3) netdiskItems else catalogItems
         val current = items[itemIndex.coerceIn(0, items.lastIndex)]
         val key = "$categoryIndex/$itemIndex"
+        // 关于-最新版本：检测到新版本且清单带说明时，右栏展示可上下滚动的更新说明。
+        val aboutLatestHasUpdate = categoryIndex == 10 && current.label == "最新版本" &&
+            releaseVersionNewer(latestVersion.orEmpty(), snapshot?.version.orEmpty())
         // 「参与搜索的站点」直接在右栏内嵌站点列表，不再弹窗。
         val inlineSearchSites = current.label == "参与搜索的站点"
         // 「识别模型」右栏选择框占满一屏高度（标题与下方说明行之间），列表在框内滚动。
@@ -962,6 +968,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             latestVersion = runCatching {
                 ComposeDependencies.settingsDataSource.latestVersion()
             }.getOrNull()?.takeIf { it.isNotBlank() }
+            latestVersionNotes = runCatching {
+                ComposeDependencies.settingsDataSource.latestVersionNotes()
+            }.getOrNull()
         }
 
         // 清除缓存后重新统计目录大小，再刷新快照，避免中栏继续显示清除前的体积。
@@ -1116,12 +1125,22 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                     current.type == TvosSettingType.Url ||
                                     current.type == TvosSettingType.Model ||
                                     current.type == TvosSettingType.Space ||
-                                    current.type == TvosSettingType.Action
+                                    current.type == TvosSettingType.Action ||
+                                    aboutLatestHasUpdate
                                 ) {
                                     // 先把焦点交给右栏，再切换 zone：先禁用左/中栏会让当前焦点节点失效，
                                     // 焦点会回落到左栏，导致右键看起来没生效。
                                     runCatching { detailFocus.requestFocus() }
                                     android.util.Log.d("TvosFocus", "detail requested for ${current.label}")
+                                    zone = "detail"
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            Key.Enter, Key.DirectionCenter -> {
+                                if (aboutLatestHasUpdate) {
+                                    runCatching { detailFocus.requestFocus() }
                                     zone = "detail"
                                     true
                                 } else {
@@ -1210,8 +1229,13 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                     focusScale = 1.015f,
                                     onClick = {
                                         itemIndex = index
-                                        // 信息类没有可聚焦控件，不进入右栏，避免焦点无处可落。
-                                        if (item.type != TvosSettingType.Info) zone = "detail"
+                                        // 信息类默认没有可聚焦控件；「最新版本」有更新说明卡时可进入右栏滚动。
+                                        if (
+                                            item.type != TvosSettingType.Info ||
+                                            (categoryIndex == 10 && item.label == "最新版本" && aboutLatestHasUpdate)
+                                        ) {
+                                            zone = "detail"
+                                        }
                                     },
                                 ) {
                                     Row(
@@ -1236,7 +1260,12 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        if (item.type == TvosSettingType.Choice || item.type == TvosSettingType.Url || item.type == TvosSettingType.Action) {
+                                        if (
+                                            item.type == TvosSettingType.Choice ||
+                                            item.type == TvosSettingType.Url ||
+                                            item.type == TvosSettingType.Action ||
+                                            (categoryIndex == 10 && item.label == "最新版本" && aboutLatestHasUpdate)
+                                        ) {
                                             Text("›", style = TvosType.value, color = p.label3)
                                         }
                                     }
@@ -2146,14 +2175,24 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 version = snapshot?.version ?: "—",
                                                 latest = latestVersion.orEmpty(),
                                             )
-                                            Spacer(Modifier.height(18.dp))
-                                            TvosInfoCard(
-                                                title = "检查更新",
-                                                lines = listOf(
-                                                    "最新版本来自更新清单，启动时自动读取",
-                                                    "可在「存储与维护 → 检查更新」彻底关闭",
-                                                ),
-                                            )
+                                            if (aboutLatestHasUpdate) {
+                                                Spacer(Modifier.height(18.dp))
+                                                TvosUpdateNotesCard(
+                                                    version = latestVersion.orEmpty(),
+                                                    notes = latestVersionNotes.orEmpty(),
+                                                    focusRequester = detailFocus,
+                                                    onExit = { zone = "items" },
+                                                )
+                                            } else {
+                                                Spacer(Modifier.height(18.dp))
+                                                TvosInfoCard(
+                                                    title = "检查更新",
+                                                    lines = listOf(
+                                                        "最新版本来自更新清单，启动时自动读取",
+                                                        "可在「存储与维护 → 检查更新」彻底关闭",
+                                                    ),
+                                                )
+                                            }
                                         }
                                         "官方网址" -> {
                                             // 直接显示二维码，2 倍尺寸并水平居中；不再叠一层按钮或说明。
