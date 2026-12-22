@@ -20,9 +20,11 @@ function push() {
 }
 
 // 接口推送：一次可推多个字段，统一给出成功/失败提示
-function pushSettings(pairs) {
+function pushSettings(pairs, target) {
     const reqs = pairs.map(function (pair) {
-        return $.post('/action', { do: 'setting', name: pair[0], text: pair[1] });
+        const payload = { do: 'setting', name: pair[0], text: pair[1] };
+        if (target) payload.target = target;
+        return $.post('/action', payload);
     });
     $.when.apply($, reqs)
         .done(function () { warnToast(t('push.ok')); })
@@ -30,7 +32,7 @@ function pushSettings(pairs) {
 }
 
 function setting() {
-    pushSettings([[$('#setting_name').val(), $('#setting_text').val()]]);
+    pushSettings([[$('#setting_name').val(), $('#setting_text').val()]], pushTarget);
 }
 
 
@@ -300,7 +302,9 @@ function showPanel(id) {
     if (id === 5 && document.getElementById('file_list').innerHTML === '') listFile('');
 }
 
-const tab = parseInt(new URLSearchParams(window.location.search).get('tab')) || 1;
+const pageParams = new URLSearchParams(window.location.search);
+const pushTarget = pageParams.get('target') || '';
+const tab = pushTarget ? 4 : (parseInt(pageParams.get('tab')) || 1);
 history.replaceState(null, '');
 showPanel(tab);
 
