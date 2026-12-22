@@ -66,6 +66,8 @@ data class SettingsSnapshot(
     val danmakuBottomLines: Int = 3,
     val danmakuTimeOffsetMs: Long = 0L,
     val danmakuMaxOnScreen: Int = 100,
+    /** 当前安装渠道（TV / LITE / Mobile / Windows · ABI 或架构）。 */
+    val channel: String = "",
 )
 
 /** 搜索线程候选值，设置页与搜索实现共用。 */

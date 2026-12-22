@@ -539,6 +539,8 @@
     <string name="settings_ai_endpoint_hint">Configure the address and key in Network; QR push is supported</string>
     <string name="live_splash_loading">Starting live TV, please wait…</string>
     <string name="settings_official_site">Official site</string>
+    <string name="settings_github_project">GitHub project</string>
+    <string name="settings_channel">Channel</string>
     <string name="settings_epg_url">EPG source</string>
     <string name="settings_epg_name">EPG name</string>
     <string name="settings_push_received">Received: %1$s</string>

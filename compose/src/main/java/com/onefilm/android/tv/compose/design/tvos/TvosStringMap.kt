@@ -430,6 +430,8 @@ internal val TvosStringTable: Map<String, Int> = mapOf(
     "地址与密钥在「网络接口」里配置，可扫码推送" to R.string.settings_ai_endpoint_hint,
     "正在启动直播，请稍候" to R.string.live_splash_loading,
     "官方网址" to R.string.settings_official_site,
+    "GitHub 项目" to R.string.settings_github_project,
+    "渠道" to R.string.settings_channel,
     "EPG 接口" to R.string.settings_epg_url,
     "EPG 名称" to R.string.settings_epg_name,
     "跟随直播接口" to R.string.settings_epg_follow,

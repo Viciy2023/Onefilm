@@ -939,6 +939,79 @@ fun TvosAboutPreview(
     }
 }
 
+/** 关于-渠道卡：当前安装渠道（TV/LITE/Mobile · ABI，桌面为 Windows · 架构）。 */
+@Composable
+fun TvosChannelPreview(
+    channel: String,
+    version: String,
+    latest: String,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalTvosPalette.current
+    val cleanChannel = channel.ifBlank { "—" }
+    val prefix = cleanChannel.substringBefore(" · ").trim()
+    val title = when (prefix) {
+        "TV" -> "TV 版"
+        "LITE" -> "LITE 版"
+        "Mobile" -> "Mobile 版"
+        else -> if (prefix.isBlank() || prefix == "—") "当前渠道" else "$prefix 版"
+    }
+    val iconText = when (prefix) {
+        "LITE" -> "LITE"
+        "Mobile" -> "MOB"
+        "TV" -> "TV"
+        else -> prefix.take(4).ifBlank { "?" }
+    }
+    val currentNumber = version.substringBefore("-")
+    val hasUpdate = latest.isNotBlank() && latest != "—" && tvosVersionNewer(latest, currentNumber)
+    val updateText = when {
+        latest.isBlank() -> "最新版本获取中…"
+        hasUpdate -> "发现新版本 $latest"
+        else -> "已是最新版本"
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 720.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(p.sel)
+            .padding(horizontal = 22.dp, vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(p.focus),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = iconText,
+                style = TvosType.heading.copy(fontSize = if (iconText.length > 2) 20.sp else 30.sp),
+                color = p.focusFg,
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = TvosType.value.copy(fontSize = 30.sp), color = p.label)
+            Text(
+                "当前渠道　$cleanChannel",
+                style = TvosType.hint.copy(fontSize = 25.sp),
+                color = p.label2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "当前版本 $version · $updateText",
+                style = TvosType.hint.copy(fontSize = 25.sp),
+                color = if (hasUpdate) p.green else p.label3,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 /** 二维码卡：官方网址 / 联系我们；bitmap 为空时显示占位文案。 */
 @Composable
 fun TvosQrPreview(

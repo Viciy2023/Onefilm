@@ -197,6 +197,18 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         context.getString(R.string.player_color_orange) to SubtitleSetting.SUBTITLE_COLOR_ORANGE,
     )
 
+    /** 当前安装包选中的 ABI：优先按 nativeLibraryDir 目录名映射（拆分 APK 才能看出实际安装架构）。 */
+    private fun installedAbi(): String {
+        val dir = context.applicationInfo.nativeLibraryDir.orEmpty().trimEnd('/').substringAfterLast('/')
+        return when (dir) {
+            "arm64" -> "arm64-v8a"
+            "arm" -> "armeabi-v7a"
+            "x86_64" -> "x86_64"
+            "x86" -> "x86"
+            else -> android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "—"
+        }
+    }
+
     override fun load(): SettingsSnapshot {        ensureWallpaperLoadedIfNeeded()
         return SettingsSnapshot(
         engineMpv = PlayerSetting.isMpv(),
@@ -238,6 +250,11 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         preloadSizeMb = PreloadSetting.getSizeMb(),
         ua = Setting.getUa(),
         version = BuildConfig.VERSION_NAME,
+        channel = AppChannel.label(
+            context.packageName,
+            installedAbi(),
+            android.os.Build.SUPPORTED_ABIS.toList(),
+        ),
         configUrl = VodConfig.getUrl().orEmpty(),
         liveConfigUrl = LiveConfig.getUrl().orEmpty(),
         wallConfigUrl = WallConfig.getUrl().orEmpty(),

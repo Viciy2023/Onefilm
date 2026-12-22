@@ -75,6 +75,7 @@ import com.onefilm.android.tv.compose.bridge.AiLanguageGroups
 import com.onefilm.android.tv.compose.bridge.AiSubtitleStyle
 import com.onefilm.android.tv.compose.bridge.NetdiskDrive
 import com.onefilm.android.tv.compose.design.tvos.TvosAboutPreview
+import com.onefilm.android.tv.compose.design.tvos.TvosChannelPreview
 import com.onefilm.android.tv.compose.design.component.PanTextField
 import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
@@ -222,7 +223,9 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
     TvosSettingCategory("关于", Icons.Outlined.Info, listOf(
         TvosSettingItem("版本", TvosSettingType.Info, "0.1.57 (58)"),
         TvosSettingItem("最新版本", TvosSettingType.Info, "0.1.57"),
+        TvosSettingItem("渠道", TvosSettingType.Info, "—"),
         TvosSettingItem("官方网址", TvosSettingType.Info, "https://film.onetv.de5.net/"),
+        TvosSettingItem("GitHub 项目", TvosSettingType.Info, "https://github.com/Viciy2023/Onefilm"),
         TvosSettingItem("联系我们", TvosSettingType.Info, "加入 Telegram 交流群"),
     )),
 )
@@ -341,12 +344,18 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             if (searchSitesNow.isNotEmpty()) TvosSettingsCache.sites = searchSitesNow
         }
         val officialUrl = "https://film.onetv.de5.net/"
+        val githubUrl = "https://github.com/Viciy2023/Onefilm"
         val officialQr = remember {
             // 1024px 二维码生成很慢，缓存一份，避免每次进设置都重算。
             TvosSettingsCache.officialQr
                 ?: runCatching { ComposeDependencies.settingsDataSource.qrBitmap(officialUrl, 1024) }.getOrNull()
         }
         LaunchedEffect(officialQr) { if (officialQr != null) TvosSettingsCache.officialQr = officialQr }
+        val githubQr = remember {
+            TvosSettingsCache.githubQr
+                ?: runCatching { ComposeDependencies.settingsDataSource.qrBitmap(githubUrl, 1024) }.getOrNull()
+        }
+        LaunchedEffect(githubQr) { if (githubQr != null) TvosSettingsCache.githubQr = githubQr }
         val aiInstalledCodes = remember(aiModelsRevision, aiLanguage) {
             aiModelOptions.filter { option ->
                 runCatching { aiModelBridge?.isInstalled(option.code) == true }.getOrDefault(false)
@@ -533,6 +542,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                             value = latestVersion?.takeIf { it.isNotBlank() } ?: "获取中…",
                         )
                         "官方网址" -> item.copy(value = officialUrl)
+                        "GitHub 项目" -> item.copy(value = githubUrl)
+                        "渠道" -> item.copy(value = snapshot?.channel?.takeIf { it.isNotBlank() } ?: "—")
                         else -> item
                     }
                     else -> item
@@ -2153,6 +2164,26 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 size = 426,
                                             )
                                         }
+                                        "GitHub 项目" -> {
+                                            TvosQrPreview(
+                                                bitmap = githubQr,
+                                                label = githubUrl,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                size = 426,
+                                            )
+                                        }
+                                        "渠道" -> {
+                                            TvosChannelPreview(
+                                                channel = snapshot?.channel.orEmpty(),
+                                                version = snapshot?.version ?: "—",
+                                                latest = latestVersion.orEmpty(),
+                                            )
+                                            Spacer(Modifier.height(18.dp))
+                                            TvosInfoCard(
+                                                title = "当前渠道",
+                                                lines = listOf("渠道信息用于问题反馈与版本排查，不参与更新版本比较。"),
+                                            )
+                                        }
                                         "联系我们" -> {
                                             Box(
                                                 modifier = Modifier.fillMaxWidth(),
@@ -2396,8 +2427,10 @@ internal object TvosSettingsCache {
     var snapshot: com.onefilm.android.tv.compose.bridge.SettingsSnapshot? = null
     var sites: List<com.onefilm.android.tv.compose.bridge.SearchSiteItem>? = null
     var officialQr: android.graphics.Bitmap? = null
+    var githubQr: android.graphics.Bitmap? = null
 
     private const val OFFICIAL_URL = "https://film.onetv.de5.net/"
+    private const val GITHUB_URL = "https://github.com/Viciy2023/Onefilm"
 
     @Volatile
     private var warming = false
@@ -2420,6 +2453,9 @@ internal object TvosSettingsCache {
             runCatching {
                 ComposeDependencies.settingsDataSource.qrBitmap(OFFICIAL_URL, 1024)
             }.getOrNull()?.let { officialQr = it }
+            runCatching {
+                ComposeDependencies.settingsDataSource.qrBitmap(GITHUB_URL, 1024)
+            }.getOrNull()?.let { githubQr = it }
             warming = false
         }
     }
