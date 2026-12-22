@@ -453,10 +453,15 @@ private fun LibraryCard(
                 onLongClick = onLongPress,
             ),
     ) {
+        val landscape = card.landscapeUrl?.takeIf { it.isNotBlank() && it != card.posterUrl }
+        val topAlignedFallback = (historyMode || favoritesHorizontal) &&
+            landscape == null &&
+            !card.posterUrl.isNullOrBlank()
         RemoteImage(
-            rawUrl = card.landscapeUrl?.takeIf { it.isNotBlank() } ?: card.posterUrl,
+            rawUrl = landscape ?: card.posterUrl,
             contentDescription = card.title,
             contentScale = ContentScale.Crop,
+            alignment = if (topAlignedFallback) Alignment.TopCenter else Alignment.Center,
             modifier = Modifier.fillMaxSize(),
         )
         Box(

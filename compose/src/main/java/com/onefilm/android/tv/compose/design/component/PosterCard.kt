@@ -385,48 +385,19 @@ private fun HorizontalPoster(
     }
 }
 
-/** 无横图兜底：竖图放大暗化作背景，原竖图完整居中，不裁切。 */
+/**
+ * 无横图回退：直接用竖版海报铺满 16:9 卡片，顶部对齐裁切，优先保留海报上部人物。
+ * 有横版剧照的卡片继续走上面的 ContentScale.Crop 居中满幅路径，不受影响。
+ */
 @Composable
 private fun LandscapeFallback(posterUrl: String?, title: String) {
-    var loaded by remember(posterUrl) { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
-        if (posterUrl.isNullOrBlank()) {
-            PosterLogoFallback(Modifier.fillMaxSize())
-            return@Box
-        }
-        // 背景：竖图放大暗化，形成模糊化观感
-        RemoteImage(
-            rawUrl = posterUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            requestWidth = 320,
-            requestHeight = 180,
-            showPlaceholder = false,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 1.25f
-                    scaleY = 1.25f
-                    alpha = 0.5f
-                },
-        )
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
-        // 中间海报加载前显示默认 LOGO
-        if (!loaded) PosterLogoFallback(Modifier.fillMaxSize())
-        // 前景：竖图完整居中，不裁切；关闭占位，避免两侧出现两条白边
-        RemoteImage(
-            rawUrl = posterUrl,
-            contentDescription = title,
-            contentScale = ContentScale.Fit,
-            requestWidth = 300,
-            requestHeight = 450,
-            showPlaceholder = false,
-            onSize = { width, height ->
-                if (width > 0 && height > 0) loaded = true
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 28.dp),
-        )
-    }
+    RemoteImage(
+        rawUrl = posterUrl,
+        contentDescription = title,
+        contentScale = ContentScale.Crop,
+        alignment = Alignment.TopCenter,
+        requestWidth = 640,
+        requestHeight = 360,
+        modifier = Modifier.fillMaxSize(),
+    )
 }

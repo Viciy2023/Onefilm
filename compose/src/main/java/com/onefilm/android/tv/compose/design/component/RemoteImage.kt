@@ -25,6 +25,7 @@ fun RemoteImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = Alignment.Center,
     requestWidth: Int? = null,
     requestHeight: Int? = null,
     showPlaceholder: Boolean = true,
@@ -39,6 +40,7 @@ fun RemoteImage(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = contentDescription,
                 contentScale = contentScale,
+                alignment = alignment,
                 modifier = modifier.fillMaxSize(),
             )
             return
@@ -69,6 +71,7 @@ fun RemoteImage(
             model = request,
             contentDescription = contentDescription,
             contentScale = contentScale,
+            alignment = alignment,
             modifier = Modifier.fillMaxSize(),
             onSuccess = { state ->
                 val drawable = state.result.drawable
