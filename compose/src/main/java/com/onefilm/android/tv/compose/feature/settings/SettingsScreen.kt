@@ -2102,8 +2102,9 @@ fun SettingsScreen(
                         latestVersion?.takeIf { it.isNotBlank() } ?: "—",
                     )
                     MobileSettingsKv(
-                        "渠道",
-                        "Mobile · " + (android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "—"),
+                        stringResource(R.string.settings_channel),
+                        snapshot.channel.takeIf { it.isNotBlank() }
+                            ?: ("Mobile · " + (android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "—")),
                     )
                 }
             }
@@ -2125,6 +2126,21 @@ fun SettingsScreen(
                             android.content.Intent(
                                 android.content.Intent.ACTION_VIEW,
                                 android.net.Uri.parse("https://film.onetv.de5.net/"),
+                            ),
+                        )
+                    }
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                MobileSettingsRow(
+                    title = stringResource(R.string.settings_github_project),
+                    value = "github.com/Viciy2023/Onefilm",
+                ) {
+                    runCatching {
+                        resContext.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://github.com/Viciy2023/Onefilm"),
                             ),
                         )
                     }
@@ -3552,7 +3568,7 @@ private fun settingsItemCount(index: Int): Int = when (index) {
     7 -> 2   // 输出方式 + 视频偏软解
     8 -> 5   // 搜索线程/参与站点 + 预加载 3
     9 -> 8   // 缓存大小/历史保留/清除缓存/导出诊断/自定义 UA/重置 UA/检查更新/强制升级
-    10 -> 6  // 版本/最新版本/渠道/检查更新/官网/联系我们
+    10 -> 7  // 版本/最新版本/渠道/检查更新/官网/GitHub 项目/联系我们
     else -> 0
 }
 
