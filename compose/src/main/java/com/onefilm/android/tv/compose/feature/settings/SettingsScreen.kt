@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -74,6 +75,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -91,6 +93,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.onefilm.android.tv.compose.bridge.SettingsDataSource
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
 import com.onefilm.android.tv.compose.bridge.SettingsSnapshot
+import com.onefilm.android.tv.compose.bridge.ReleaseNoteKind
+import com.onefilm.android.tv.compose.bridge.parseReleaseNotes
+import com.onefilm.android.tv.compose.bridge.releaseVersionNewer
 import com.onefilm.android.tv.compose.bridge.ConfigLine
 import com.onefilm.android.tv.compose.bridge.EpgEntry
 import com.onefilm.android.tv.compose.design.component.TvTagButton
@@ -199,6 +204,7 @@ fun SettingsScreen(
     val aiMtranTitle = stringResource(R.string.settings_ai_mtran_title)
     val aiLlmTitle = stringResource(R.string.settings_ai_llm_title)
     var latestVersion by remember { mutableStateOf<String?>(null) }
+    var latestVersionNotes by remember { mutableStateOf("") }
     var configMessage by remember { mutableStateOf<String?>(null) }
     var configMessageSuccess by remember { mutableStateOf(true) }
     var configMessageTitle by remember { mutableStateOf<String?>(null) }
@@ -329,6 +335,7 @@ fun SettingsScreen(
     }
     LaunchedEffect(Unit) {
         latestVersion = runCatching { dataSource.latestVersion() }.getOrNull().orEmpty()
+        latestVersionNotes = runCatching { dataSource.latestVersionNotes() }.getOrNull().orEmpty()
     }
     // 分组默认收起时，必须主动把焦点给第 1 个标题，否则 TV 遥控器第一次按键无处落脚
     val touchDevice = LocalConfiguration.current.screenWidthDp < 600
@@ -2081,6 +2088,7 @@ fun SettingsScreen(
 
             }
             if (settingsOpenCategory.value == 10) {
+            val aboutHasUpdate = releaseVersionNewer(latestVersion.orEmpty(), snapshot.version)
             item(span = { GridItemSpan(maxLineSpan) }) {
                 // 信息卡：版本 / 最新版本 / 渠道（预览 15）。
                 Column(
@@ -2100,11 +2108,21 @@ fun SettingsScreen(
                     MobileSettingsKv(
                         stringResource(R.string.settings_latest_version),
                         latestVersion?.takeIf { it.isNotBlank() } ?: "—",
+                        valueColor = if (aboutHasUpdate) Color(0xFF1F8A4C) else null,
+                        valueWeight = if (aboutHasUpdate) FontWeight.SemiBold else null,
                     )
                     MobileSettingsKv(
                         stringResource(R.string.settings_channel),
                         snapshot.channel.takeIf { it.isNotBlank() }
                             ?: ("Mobile · " + (android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "—")),
+                    )
+                }
+            }
+            if (aboutHasUpdate) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    MobileUpdateNotesCard(
+                        version = latestVersion.orEmpty(),
+                        notes = latestVersionNotes,
                     )
                 }
             }
@@ -3396,7 +3414,12 @@ private fun MobileSettingsRow(
 
 /** 只读 kv 行：无底色，左键右值（预览 14/15）。 */
 @Composable
-private fun MobileSettingsKv(title: String, value: String) {
+private fun MobileSettingsKv(
+    title: String,
+    value: String,
+    valueColor: Color? = null,
+    valueWeight: FontWeight? = null,
+) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -3406,10 +3429,178 @@ private fun MobileSettingsKv(title: String, value: String) {
         Text(
             value,
             fontSize = 13.5.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = valueColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = valueWeight,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * 关于-更新说明卡（手机版）：检测到新版本时显示在版本信息卡下方、检查更新按钮上方。
+ * 默认折叠成摘要，点「展开全部更新说明」展开；内容多时在说明区域内上下滑动。
+ */
+@Composable
+private fun MobileUpdateNotesCard(
+    version: String,
+    notes: String,
+    modifier: Modifier = Modifier,
+) {
+    val blocks = remember(notes) { parseReleaseNotes(notes) }
+    var expanded by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val variant = MaterialTheme.colorScheme.onSurfaceVariant
+    val bodyColor = onSurface.copy(alpha = 0.82f)
+    val amber = Color(0xFFF5B515)
+    val badgeText = if (surfaceColor.luminance() < 0.5f) Color(0xFFFFD066) else Color(0xFF7A5400)
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(surfaceColor)
+            .border(1.dp, amber.copy(alpha = 0.75f), shape)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_update_found, version),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Text(
+                text = stringResource(R.string.settings_update_notes),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = badgeText,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(amber.copy(alpha = 0.22f))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+        Box(Modifier.fillMaxWidth()) {
+            Column(
+                modifier = if (expanded) {
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 300.dp)
+                        .verticalScroll(scroll)
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 92.dp)
+                        .clipToBounds()
+                },
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (blocks.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.settings_update_found, version),
+                        fontSize = 12.5.sp,
+                        lineHeight = 19.sp,
+                        color = variant,
+                    )
+                } else {
+                    blocks.forEach { block ->
+                        when (block.kind) {
+                            ReleaseNoteKind.HEADING -> Text(
+                                text = block.text,
+                                fontSize = 12.5.sp,
+                                lineHeight = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = onSurface,
+                            )
+                            ReleaseNoteKind.PARAGRAPH -> Text(
+                                text = block.text,
+                                fontSize = 12.5.sp,
+                                lineHeight = 19.sp,
+                                color = bodyColor,
+                            )
+                            ReleaseNoteKind.BULLET -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "·",
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 19.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = variant,
+                                )
+                                Text(
+                                    text = block.text,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 19.sp,
+                                    color = bodyColor,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_update_notes_source),
+                        fontSize = 11.sp,
+                        color = variant.copy(alpha = 0.7f),
+                    )
+                }
+            }
+            if (!expanded) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(24.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, surfaceColor))),
+                )
+            }
+        }
+        if (expanded && scroll.maxValue > 0) {
+            Text(
+                text = stringResource(R.string.settings_update_notes_scroll_hint),
+                fontSize = 11.sp,
+                color = variant.copy(alpha = 0.75f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(
+                    if (expanded) R.string.settings_update_collapse else R.string.settings_update_expand,
+                ),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = variant,
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = if (expanded) "⌃" else "⌄",
+                fontSize = 11.sp,
+                color = variant.copy(alpha = 0.75f),
+            )
+        }
     }
 }
 
