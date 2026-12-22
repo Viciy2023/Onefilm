@@ -20,10 +20,14 @@ import com.github.catvod.utils.Path;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class WallConfig extends BaseConfig {
 
     private static final String TAG = WallConfig.class.getSimpleName();
+    private static volatile WallConfig pendingLoad;
+    private static final AtomicInteger pendingGeneration = new AtomicInteger(0);
+    private int loadGeneration;
     public static final String DEFAULT_WALL_URL = "https://t.alcy.cc/pic/pc/480.webp";
 
     public static WallConfig get() {
@@ -40,7 +44,51 @@ public class WallConfig extends BaseConfig {
     }
 
     public static void load(Config config, Callback callback) {
-        get().config(config).load(callback);
+        int generation = pendingGeneration.incrementAndGet();
+        WallConfig previous = pendingLoad;
+        pendingLoad = null;
+        if (previous != null) previous.cancelLoadTask();
+
+        WallConfig candidate = new WallConfig();
+        candidate.config(config);
+        candidate.loadGeneration = generation;
+        pendingLoad = candidate;
+
+        candidate.load(new Callback() {
+            @Override
+            public void start() {
+                callback.start();
+            }
+
+            @Override
+            public void success() {
+                if (pendingGeneration.get() != generation) return;
+                callback.success();
+            }
+
+            @Override
+            public void error(String msg) {
+                if (pendingLoad == candidate) pendingLoad = null;
+                if (pendingGeneration.get() != generation) return;
+                callback.error(msg);
+            }
+        });
+    }
+
+    public static void cancelLoad() {
+        pendingGeneration.incrementAndGet();
+        WallConfig previous = pendingLoad;
+        pendingLoad = null;
+        if (previous != null) previous.cancelLoadTask();
+    }
+
+    @Override
+    protected boolean commitLoad() {
+        if (loadGeneration == 0) return true;
+        if (pendingLoad != this || pendingGeneration.get() != loadGeneration) return false;
+        pendingLoad = null;
+        Loader.INSTANCE = this;
+        return true;
     }
 
     public WallConfig init() {

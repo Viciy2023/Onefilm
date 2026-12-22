@@ -114,7 +114,11 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
 
     private void handleParseError(Throwable t) {
         if (t instanceof ExtractException) error.postValue(t.getMessage());
-        else live.postValue(new Live());
+        else if (t instanceof java.util.concurrent.TimeoutException) error.postValue("连接超时");
+        else {
+            String message = t == null ? null : t.getMessage();
+            error.postValue(message == null || message.isEmpty() ? "直播接口加载失败" : message);
+        }
     }
 
     private void handleUrlError(LivePlayRequest request, Throwable t) {

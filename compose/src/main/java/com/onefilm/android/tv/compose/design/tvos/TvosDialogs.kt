@@ -251,22 +251,36 @@ fun TvosLiveErrorDialog(
     message: String,
     onBackToVod: () -> Unit,
     onCancel: () -> Unit,
+    onRetry: (() -> Unit)? = null,
 ) {
     val cancelFocus = remember { FocusRequester() }
     TvosDialogWindow(onDismiss = onCancel) {
         TvosDialogCard(
             title = stringResource(R.string.live_start_fail_title),
             message = message,
+            width = if (onRetry != null) 720.dp else 600.dp,
         ) {
+            if (onRetry != null) {
+                TvosActionButton(
+                    text = stringResource(R.string.config_line_retry),
+                    onClick = onRetry,
+                    style = TvosButtonStyle.Primary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(cancelFocus),
+                )
+            }
             TvosActionButton(
                 text = stringResource(R.string.settings_cancel),
                 onClick = onCancel,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .then(if (onRetry == null) Modifier.focusRequester(cancelFocus) else Modifier),
             )
             TvosActionButton(
                 text = stringResource(R.string.live_back_to_vod),
                 onClick = onBackToVod,
-                style = TvosButtonStyle.Primary,
+                style = if (onRetry == null) TvosButtonStyle.Primary else TvosButtonStyle.Secondary,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -274,6 +288,48 @@ fun TvosLiveErrorDialog(
     LaunchedEffect(Unit) {
         delay(60)
         runCatching { cancelFocus.requestFocus() }
+    }
+}
+
+/** 线路加载超时/失败：重试 / 换线路 / 去配置。 */
+@Composable
+fun TvosLineLoadErrorDialog(
+    title: String,
+    message: String,
+    onRetry: () -> Unit,
+    onChangeLine: () -> Unit,
+    onOpenConfig: () -> Unit,
+) {
+    val retryFocus = remember { FocusRequester() }
+    TvosDialogWindow(onDismiss = onChangeLine) {
+        TvosDialogCard(
+            title = title,
+            message = message,
+            width = 760.dp,
+        ) {
+            TvosActionButton(
+                text = stringResource(R.string.config_line_retry),
+                onClick = onRetry,
+                style = TvosButtonStyle.Primary,
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(retryFocus),
+            )
+            TvosActionButton(
+                text = stringResource(R.string.config_line_change),
+                onClick = onChangeLine,
+                modifier = Modifier.weight(1f),
+            )
+            TvosActionButton(
+                text = stringResource(R.string.config_line_go_config),
+                onClick = onOpenConfig,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    LaunchedEffect(Unit) {
+        delay(60)
+        runCatching { retryFocus.requestFocus() }
     }
 }
 

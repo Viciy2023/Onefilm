@@ -809,6 +809,13 @@
     <string name="settings_items_count">共 %1$d 项设置</string>
     <string name="settings_saved_lines_empty">还没有已保存线路</string>
     <string name="settings_load_timeout">加载超时，请检查网络或接口地址。</string>
+    <string name="config_line_load_timeout_title">线路加载超时</string>
+    <string name="config_line_load_failed_title">线路无法加载</string>
+    <string name="config_line_load_timeout_message">无法加载线路「%1$s」：连接超时。建议检查线路、更换其他可用线路，或前往网络接口配置新线路。</string>
+    <string name="config_line_load_failed_message">无法加载线路「%1$s」：%2$s。建议检查线路、更换其他可用线路，或前往网络接口配置新线路。</string>
+    <string name="config_line_retry">重试</string>
+    <string name="config_line_change">换线路</string>
+    <string name="config_line_go_config">去配置</string>
     <string name="settings_delete_line_confirm">删除这条线路？</string>
   <string name="ai_lang_zh">普通话</string>
   <string name="ai_lang_zh_small">普通话（精简）</string>

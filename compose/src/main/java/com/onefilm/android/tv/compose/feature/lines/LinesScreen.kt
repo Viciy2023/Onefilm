@@ -40,12 +40,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.bridge.ConfigLine
+import com.onefilm.android.tv.compose.bridge.ConfigLoadMessages
 import com.onefilm.android.tv.compose.bridge.SettingsDataSource
 import com.onefilm.android.tv.compose.design.ThemeController
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.design.tvos.TvosLineLoadErrorDialog
 import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import kotlinx.coroutines.delay
 
@@ -55,6 +57,7 @@ fun LinesScreen(
     dataSource: SettingsDataSource,
     onDone: () -> Unit,
     onConfigChanged: () -> Unit = {},
+    onOpenConfig: (() -> Unit)? = null,
 ) {
     var depotName by remember { mutableStateOf(dataSource.depotName()) }
     fun currentLines(): List<ConfigLine> =
@@ -62,8 +65,76 @@ fun LinesScreen(
     var lines by remember { mutableStateOf(currentLines()) }
     var pendingDeleteLine by remember { mutableStateOf<com.onefilm.android.tv.compose.bridge.ConfigLine?>(null) }
     var loadingKey by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var activeLine by remember { mutableStateOf<ConfigLine?>(null) }
+    var activeType by remember { mutableStateOf(0) }
+    var requestId by remember { mutableStateOf(0) }
+    var errorDialog by remember { mutableStateOf(false) }
+    var errorLine by remember { mutableStateOf<ConfigLine?>(null) }
+    var errorTimedOut by remember { mutableStateOf(false) }
+    var errorDetail by remember { mutableStateOf("") }
     val firstLineFocus = remember { FocusRequester() }
+
+    fun cancelActive() {
+        if (loadingKey != null || activeLine != null) {
+            requestId++
+            dataSource.cancelConfigLoad(activeType)
+            loadingKey = null
+            activeLine = null
+        }
+    }
+
+    fun startLoad(line: ConfigLine) {
+        if (loadingKey != null) return
+        val id = ++requestId
+        loadingKey = line.key()
+        activeLine = line
+        activeType = line.type
+        errorDialog = false
+        val onResult: (Boolean, String) -> Unit = { ok, message ->
+            if (id == requestId) {
+                loadingKey = null
+                activeLine = null
+                if (ok) {
+                    errorLine = null
+                    onConfigChanged()
+                    onDone()
+                } else {
+                    errorLine = line
+                    errorTimedOut = ConfigLoadMessages.isTimeout(message)
+                    errorDetail = ConfigLoadMessages.shortError(message)
+                    errorDialog = true
+                }
+            }
+        }
+        when {
+            line.type == 1 -> dataSource.loadConfig(1, line.url, line.name, onResult)
+            depotName.isNotBlank() -> dataSource.selectDepotLine(line.url, line.name, onResult)
+            else -> dataSource.loadConfig(line.type, line.url, line.name, onResult)
+        }
+    }
+
+    LaunchedEffect(loadingKey, requestId) {
+        if (loadingKey == null) return@LaunchedEffect
+        val id = requestId
+        val line = activeLine ?: return@LaunchedEffect
+        delay(ConfigLoadMessages.TIMEOUT_MS)
+        if (id != requestId || loadingKey == null) return@LaunchedEffect
+        requestId++
+        dataSource.cancelConfigLoad(line.type)
+        loadingKey = null
+        activeLine = null
+        errorLine = line
+        errorTimedOut = true
+        errorDetail = ""
+        errorDialog = true
+    }
+
+    LaunchedEffect(errorDialog) {
+        if (!errorDialog) {
+            delay(80)
+            runCatching { firstLineFocus.requestFocus() }
+        }
+    }
 
     fun refresh() {
         depotName = dataSource.depotName()
@@ -86,7 +157,14 @@ fun LinesScreen(
     }
 
     Dialog(
-        onDismissRequest = { if (loadingKey == null) onDone() },
+        onDismissRequest = {
+            if (loadingKey != null) {
+                cancelActive()
+                onDone()
+            } else {
+                onDone()
+            }
+        },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         TvosTheme(darkTheme = dark) {
@@ -164,22 +242,7 @@ fun LinesScreen(
                                     focusRequester = if (index == 0) firstLineFocus else null,
                                     onPick = {
                                         if (loadingKey == null) {
-                                            loadingKey = line.key()
-                                            error = null
-                                            val onResult: (Boolean, String) -> Unit = { ok, message ->
-                                                loadingKey = null
-                                                if (ok) {
-                                                    onConfigChanged()
-                                                    onDone()
-                                                } else {
-                                                    error = message
-                                                }
-                                            }
-                                            when {
-                                                line.type == 1 -> dataSource.loadConfig(1, line.url, line.name, onResult)
-                                                depotName.isNotBlank() -> dataSource.selectDepotLine(line.url, line.name, onResult)
-                                                else -> dataSource.loadConfig(line.type, line.url, line.name, onResult)
-                                            }
+                                            startLoad(line)
                                         }
                                     },
                                     onDelete = {
@@ -193,15 +256,37 @@ fun LinesScreen(
                     }
                 }
 
-                error?.let {
-                    Text(
-                        text = it,
-                        fontSize = 25.sp,
-                        color = p.red,
-                    )
-                }
             }
         }
+    }
+
+    if (errorDialog) {
+        val line = errorLine
+        val label = line?.name?.takeIf { it.isNotBlank() } ?: line?.url.orEmpty()
+        TvosLineLoadErrorDialog(
+            title = stringResource(
+                if (errorTimedOut) R.string.config_line_load_timeout_title
+                else R.string.config_line_load_failed_title,
+            ),
+            message = if (errorTimedOut) {
+                stringResource(R.string.config_line_load_timeout_message, label)
+            } else {
+                stringResource(R.string.config_line_load_failed_message, label, errorDetail)
+            },
+            onRetry = {
+                errorDialog = false
+                line?.let { startLoad(it) }
+            },
+            onChangeLine = { errorDialog = false },
+            onOpenConfig = {
+                errorDialog = false
+                if (onOpenConfig != null) {
+                    onOpenConfig()
+                } else {
+                    onDone()
+                }
+            },
+        )
     }
 
     // 删除线路前统一走共享确认弹窗。

@@ -73,6 +73,9 @@ fun OneFilmNavHost(
                         navController.navigate(Routes.HOME) { launchSingleTop = true }
                     }
                 },
+                onOpenConfig = {
+                    navController.navigate(Routes.CONFIG) { launchSingleTop = true }
+                },
             )
         }
         composable(Routes.NETDISK) { netdiskContent() }

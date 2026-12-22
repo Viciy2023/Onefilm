@@ -29,12 +29,16 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public class VodConfig extends BaseConfig {
 
     private static final String TAG = VodConfig.class.getSimpleName();
+    private static volatile VodConfig pendingLoad;
+    private static final AtomicInteger pendingGeneration = new AtomicInteger(0);
+    private int loadGeneration;
 
     private Site home;
     private String wall;
@@ -72,8 +76,53 @@ public class VodConfig extends BaseConfig {
     }
 
     public static void load(Config config, Callback callback) {
-        get().forceRefresh = true;
-        get().clear().config(config).load(callback);
+        int generation = pendingGeneration.incrementAndGet();
+        VodConfig previous = pendingLoad;
+        pendingLoad = null;
+        if (previous != null) previous.cancelLoadTask();
+
+        VodConfig candidate = new VodConfig();
+        candidate.forceRefresh = true;
+        candidate.clear();
+        candidate.config = config;
+        candidate.loadGeneration = generation;
+        pendingLoad = candidate;
+
+        candidate.load(new Callback() {
+            @Override
+            public void start() {
+                callback.start();
+            }
+
+            @Override
+            public void success() {
+                if (pendingGeneration.get() != generation) return;
+                callback.success();
+            }
+
+            @Override
+            public void error(String msg) {
+                if (pendingLoad == candidate) pendingLoad = null;
+                if (pendingGeneration.get() != generation) return;
+                callback.error(msg);
+            }
+        });
+    }
+
+    public static void cancelLoad() {
+        pendingGeneration.incrementAndGet();
+        VodConfig previous = pendingLoad;
+        pendingLoad = null;
+        if (previous != null) previous.cancelLoadTask();
+    }
+
+    @Override
+    protected boolean commitLoad() {
+        if (loadGeneration == 0) return true;
+        if (pendingLoad != this || pendingGeneration.get() != loadGeneration) return false;
+        pendingLoad = null;
+        Loader.INSTANCE = this;
+        return true;
     }
 
     public VodConfig init() {

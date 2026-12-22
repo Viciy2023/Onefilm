@@ -771,6 +771,10 @@ class ComposeMainActivity : ComponentActivity() {
                                 dataSource = ComposeDependencies.settingsDataSource,
                                 onConfigChanged = { CategoryCache.clear(); homeViewModel.retry() },
                                 onDone = { showLinesDialog = false },
+                                onOpenConfig = {
+                                    showLinesDialog = false
+                                    showConfigDialog = true
+                                },
                             )
                         }
                     },

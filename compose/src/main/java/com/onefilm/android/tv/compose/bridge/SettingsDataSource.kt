@@ -208,6 +208,9 @@ interface SettingsDataSource {
         name: String = "",
         onResult: (Boolean, String) -> Unit,
     )
+
+    /** 取消/作废正在进行的配置加载（超时、返回或切换其他线路时调用）。 */
+    fun cancelConfigLoad(type: Int = -1) {}
     fun configLines(type: Int): List<ConfigLine>
     fun allConfigLines(): List<ConfigLine>
     fun deleteConfigLine(type: Int, url: String)

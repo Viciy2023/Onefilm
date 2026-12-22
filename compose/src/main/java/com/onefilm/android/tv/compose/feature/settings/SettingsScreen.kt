@@ -102,6 +102,7 @@ import com.onefilm.android.tv.compose.design.PosterStyleController
 import com.onefilm.android.tv.compose.design.ThemeController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.onefilm.android.tv.compose.bridge.ConfigLoadMessages
 import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.design.tvos.TvosToast
 import androidx.compose.ui.res.painterResource
@@ -140,6 +141,9 @@ fun SettingsScreen(
     var configLoading by remember { mutableStateOf(false) }
     var reloadingType by remember { mutableStateOf<Int?>(null) }
     var configError by remember { mutableStateOf<String?>(null) }
+    var configLoadFailure by remember { mutableStateOf<ConfigLoadFailureUi?>(null) }
+    var activeConfigLoadId by remember { mutableStateOf(0) }
+    var activeConfigLoadType by remember { mutableStateOf(-1) }
     var qrBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var editBlockWords by remember { mutableStateOf(false) }
     var blockWordsDraft by remember { mutableStateOf("") }
@@ -273,6 +277,11 @@ fun SettingsScreen(
             }
             panelPage == 1 -> {
                 val type = editType
+                if (configLoading) {
+                    activeConfigLoadId++
+                    dataSource.cancelConfigLoad(type ?: activeConfigLoadType)
+                    configLoading = false
+                }
                 editType = null
                 panelPage = 0
                 if (type != null) restoreConfigRowFocus(type)
@@ -443,31 +452,56 @@ fun SettingsScreen(
     }
 
     /**
-     * 带 15 秒超时的接口加载：回调一直不回来时按失败处理，
-     * 避免按钮永远停在「加载中 / 保存中」，并弹出统一的失败弹窗。
+     * 统一接口加载：15 秒超时后取消底层请求并弹出“重试 / 换线路 / 去配置”弹窗；
+     * 加载失败 / 超时都保留原线路（底层事务式加载）。
      */
-    fun loadConfigWithTimeout(
+    fun runConfigLoad(
         type: Int,
         url: String,
         name: String,
-        onResult: (Boolean, String) -> Unit,
+        onStart: () -> Unit,
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit,
     ) {
-        val settled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val id = ++activeConfigLoadId
+        activeConfigLoadType = type
+        onStart()
+        fun showFailure(message: String) {
+            configLoadFailure = ConfigLoadFailureUi(
+                type = type,
+                url = url,
+                name = name,
+                timedOut = ConfigLoadMessages.isTimeout(message),
+                detail = ConfigLoadMessages.shortError(message),
+                retry = { runConfigLoad(type, url, name, onStart, onSuccess, onFailure) },
+            )
+        }
         val timeoutJob = scope.launch {
-            delay(15_000)
-            if (settled.compareAndSet(false, true)) {
-                configLoading = false
-                val message = resContext.getString(R.string.settings_load_timeout)
-                onResult(false, message)
-                reportConfig(type, name.ifBlank { url }, false, message)
-            }
+            delay(ConfigLoadMessages.TIMEOUT_MS)
+            if (id != activeConfigLoadId) return@launch
+            activeConfigLoadId++
+            dataSource.cancelConfigLoad(type)
+            val message = resContext.getString(R.string.settings_load_timeout)
+            onFailure(message)
+            showFailure(message)
         }
         dataSource.loadConfig(type, url, name) { ok, message ->
-            if (settled.compareAndSet(false, true)) {
-                timeoutJob.cancel()
-                onResult(ok, message)
+            if (id != activeConfigLoadId) return@loadConfig
+            activeConfigLoadId++
+            timeoutJob.cancel()
+            if (ok) {
+                configLoadFailure = null
+                onSuccess()
+            } else {
+                onFailure(message.ifBlank { resContext.getString(R.string.settings_load_failed) })
+                showFailure(message)
             }
         }
+    }
+
+    fun cancelConfigLoadUi(type: Int) {
+        activeConfigLoadId++
+        dataSource.cancelConfigLoad(if (type >= 0) type else activeConfigLoadType)
     }
 
     /** 行尾「加载」：用已保存的端点直接测连接（不改变当前选中的翻译服务）。 */
@@ -523,21 +557,26 @@ fun SettingsScreen(
                 depotLines = editDepotLines,
                 depotTitle = editDepotTitle,
                 onLoadSaved = { line ->
-                    configLoading = true
-                    configError = null
-                    loadConfigWithTimeout(type, line.url, line.name) { ok, message ->
-                        configLoading = false
-                        if (ok) {
+                    runConfigLoad(
+                        type, line.url, line.name,
+                        onStart = {
+                            configLoading = true
+                            configError = null
+                        },
+                        onSuccess = {
+                            configLoading = false
                             onConfigChanged()
                             snapshot = dataSource.load()
                             editType = null
                             panelPage = 0
-                            reportConfig(type, line.name.ifBlank { line.url }, true, message)
+                            reportConfig(type, line.name.ifBlank { line.url }, true, "")
                             restoreConfigRowFocus(type)
-                        } else {
+                        },
+                        onFailure = { message ->
+                            configLoading = false
                             configError = message
-                        }
-                    }
+                        },
+                    )
                 },
                 onDeleteSaved = { line ->
                     runCatching { dataSource.deleteConfigLine(type, line.url) }
@@ -547,38 +586,48 @@ fun SettingsScreen(
                     if (line.current) {
                         val next = editLines.firstOrNull()
                         if (next != null) {
-                            configLoading = true
-                            configError = null
-                            loadConfigWithTimeout(type, next.url, next.name) { ok, message ->
-                                configLoading = false
-                                if (ok) {
+                            runConfigLoad(
+                                type, next.url, next.name,
+                                onStart = {
+                                    configLoading = true
+                                    configError = null
+                                },
+                                onSuccess = {
+                                    configLoading = false
                                     onConfigChanged()
                                     snapshot = dataSource.load()
                                     editLines = runCatching { dataSource.configLines(type) }
                                         .getOrDefault(emptyList())
-                                } else {
+                                },
+                                onFailure = { message ->
+                                    configLoading = false
                                     configError = message
-                                }
-                            }
+                                },
+                            )
                         }
                     }
                 },
                 onLoadDepot = { line ->
-                    configLoading = true
-                    configError = null
-                    dataSource.selectDepotLine(line.url, line.name) { ok, message ->
-                        configLoading = false
-                        if (ok) {
+                    runConfigLoad(
+                        0, line.url, line.name,
+                        onStart = {
+                            configLoading = true
+                            configError = null
+                        },
+                        onSuccess = {
+                            configLoading = false
                             onConfigChanged()
                             snapshot = dataSource.load()
                             editType = null
                             panelPage = 0
-                            reportConfig(0, line.name.ifBlank { line.url }, true, message)
+                            reportConfig(0, line.name.ifBlank { line.url }, true, "")
                             restoreConfigRowFocus(0)
-                        } else {
+                        },
+                        onFailure = { message ->
+                            configLoading = false
                             configError = message
-                        }
-                    }
+                        },
+                    )
                 },
                 onSave = {
                     if (type == 3) {
@@ -597,27 +646,35 @@ fun SettingsScreen(
                         )
                         restoreConfigRowFocus(3)
                     } else {
-                        configLoading = true
-                        loadConfigWithTimeout(type, editUrl.trim(), editName.trim()) { ok, message ->
-                            configLoading = false
-                            if (ok) {
+                        runConfigLoad(
+                            type, editUrl.trim(), editName.trim(),
+                            onStart = {
+                                configLoading = true
+                                configError = null
+                            },
+                            onSuccess = {
+                                configLoading = false
                                 onConfigChanged()
                                 snapshot = dataSource.load()
                                 editType = null
                                 panelPage = 0
                                 restoreConfigRowFocus(type)
-                            } else {
+                            },
+                            onFailure = { message ->
+                                configLoading = false
                                 configError = message
-                            }
-                        }
+                            },
+                        )
                     }
                 },
                 onBack = {
-                    if (!configLoading) {
-                        editType = null
-                        panelPage = 0
-                        restoreConfigRowFocus(type)
+                    if (configLoading) {
+                        cancelConfigLoadUi(editType ?: activeConfigLoadType)
+                        configLoading = false
                     }
+                    editType = null
+                    panelPage = 0
+                    restoreConfigRowFocus(type)
                 },
                 onReload = {
                     // 行内「加载」收进二屏（预览 05）：弹幕 API 走探活，其余类型直接加载该地址。
@@ -639,16 +696,23 @@ fun SettingsScreen(
                             )
                         }
                     } else {
-                        configLoading = true
-                        configError = null
-                        loadConfigWithTimeout(type, target, editName.trim()) { ok, message ->
-                            configLoading = false
-                            if (ok) {
+                        runConfigLoad(
+                            type, target, editName.trim(),
+                            onStart = {
+                                configLoading = true
+                                configError = null
+                            },
+                            onSuccess = {
+                                configLoading = false
                                 onConfigChanged()
                                 snapshot = dataSource.load()
-                            }
-                            reportConfig(type, editName.ifBlank { target }, ok, message)
-                        }
+                                reportConfig(type, editName.ifBlank { target }, true, "")
+                            },
+                            onFailure = { message ->
+                                configLoading = false
+                                configError = message
+                            },
+                        )
                     }
                 },
             )
@@ -831,14 +895,17 @@ fun SettingsScreen(
                 onReload = {
                     val url = snapshot.configUrl
                     if (url.isNotBlank()) {
-                        reloadingType = 0
-                        dataSource.loadConfig(0, url) { ok, message ->
-                            if (ok) {
+                        runConfigLoad(
+                            0, url, "",
+                            onStart = { reloadingType = 0 },
+                            onSuccess = {
+                                reloadingType = null
                                 onConfigChanged()
                                 snapshot = dataSource.load()
-                            }
-                            reportConfig(0, resContext.getString(R.string.settings_vod_url), ok, message)
-                        }
+                                reportConfig(0, resContext.getString(R.string.settings_vod_url), true, "")
+                            },
+                            onFailure = { reloadingType = null },
+                        )
                     } else {
                         reportConfig(0, resContext.getString(R.string.settings_vod_url), false, resContext.getString(R.string.settings_no_config_url))
                     }
@@ -856,14 +923,17 @@ fun SettingsScreen(
                 onReload = {
                     val url = snapshot.liveConfigUrl
                     if (url.isNotBlank()) {
-                        reloadingType = 1
-                        dataSource.loadConfig(1, url) { ok, message ->
-                            if (ok) {
+                        runConfigLoad(
+                            1, url, "",
+                            onStart = { reloadingType = 1 },
+                            onSuccess = {
+                                reloadingType = null
                                 onConfigChanged()
                                 snapshot = dataSource.load()
-                            }
-                            reportConfig(1, resContext.getString(R.string.settings_live_url), ok, message)
-                        }
+                                reportConfig(1, resContext.getString(R.string.settings_live_url), true, "")
+                            },
+                            onFailure = { reloadingType = null },
+                        )
                     } else {
                         reportConfig(1, resContext.getString(R.string.settings_live_url), false, resContext.getString(R.string.settings_no_config_url))
                     }
@@ -921,14 +991,17 @@ fun SettingsScreen(
                 onReload = {
                     val url = snapshot.wallConfigUrl
                     if (url.isNotBlank()) {
-                        reloadingType = 2
-                        dataSource.loadConfig(2, url) { ok, message ->
-                            if (ok) {
+                        runConfigLoad(
+                            2, url, "",
+                            onStart = { reloadingType = 2 },
+                            onSuccess = {
+                                reloadingType = null
                                 onConfigChanged()
                                 snapshot = dataSource.load()
-                            }
-                            reportConfig(2, resContext.getString(R.string.settings_wall_url), ok, message)
-                        }
+                                reportConfig(2, resContext.getString(R.string.settings_wall_url), true, "")
+                            },
+                            onFailure = { reloadingType = null },
+                        )
                     } else {
                         reportConfig(2, resContext.getString(R.string.settings_wall_url), false, resContext.getString(R.string.settings_no_config_url))
                     }
@@ -2223,6 +2296,74 @@ fun SettingsScreen(
                     primary = true,
                     modifier = Modifier.weight(1f),
                     onClick = { showPosterStyleHint = false },
+                )
+            }
+        }
+    }
+
+    configLoadFailure?.let { failure ->
+        val retryFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            delay(60)
+            runCatching { retryFocus.requestFocus() }
+        }
+        SettingsDialog(
+            onDismiss = {
+                configLoadFailure = null
+                restoreConfigRowFocus(failure.type)
+            },
+            width = 360.dp,
+            padding = 18.dp,
+        ) {
+            val label = failure.name.ifBlank { failure.url }
+            Text(
+                text = stringResource(
+                    if (failure.timedOut) R.string.config_line_load_timeout_title
+                    else R.string.config_line_load_failed_title,
+                ),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            SettingsDialogMessage(
+                if (failure.timedOut) {
+                    stringResource(R.string.config_line_load_timeout_message, label)
+                } else {
+                    stringResource(R.string.config_line_load_failed_message, label, failure.detail)
+                },
+                error = true,
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SettingsButton(
+                    text = stringResource(R.string.config_line_retry),
+                    primary = true,
+                    modifier = Modifier.weight(1f).focusRequester(retryFocus),
+                    onClick = {
+                        val retry = failure.retry
+                        configLoadFailure = null
+                        retry?.invoke()
+                    },
+                )
+                SettingsButton(
+                    text = stringResource(R.string.config_line_change),
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        configLoadFailure = null
+                        if (panelPage != 1) openConfig(failure.type, failure.url)
+                    },
+                )
+                SettingsButton(
+                    text = stringResource(R.string.config_line_go_config),
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        configLoadFailure = null
+                        openConfig(failure.type, failure.url)
+                    },
                 )
             }
         }
@@ -3611,6 +3752,15 @@ private fun CompactTextField(
         },
     )
 }
+
+private data class ConfigLoadFailureUi(
+    val type: Int,
+    val url: String,
+    val name: String,
+    val timedOut: Boolean,
+    val detail: String,
+    val retry: (() -> Unit)?,
+)
 
 @Composable
 private fun SettingsDialog(

@@ -714,6 +714,15 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         var addressLoading by remember { androidx.compose.runtime.mutableStateOf(false) }
         var addressMessage by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var addressMessageError by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var addressRequestId by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        var addressActiveType by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        var addressActiveUrl by remember { androidx.compose.runtime.mutableStateOf("") }
+        var addressActiveName by remember { androidx.compose.runtime.mutableStateOf("") }
+        var addressActiveLine by remember { androidx.compose.runtime.mutableStateOf<com.onefilm.android.tv.compose.bridge.ConfigLine?>(null) }
+        var addressErrorDialog by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var addressErrorTimedOut by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var addressErrorDetail by remember { androidx.compose.runtime.mutableStateOf("") }
+        var addressErrorLabel by remember { androidx.compose.runtime.mutableStateOf("") }
         var pendingDelete by remember {
             androidx.compose.runtime.mutableStateOf<com.onefilm.android.tv.compose.bridge.ConfigLine?>(null)
         }
@@ -798,6 +807,64 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             }
         }
 
+        fun cancelAddressLoad() {
+            if (!addressLoading) return
+            addressRequestId++
+            ComposeDependencies.settingsDataSource.cancelConfigLoad(addressActiveType)
+            addressLoading = false
+        }
+
+        fun startAddressLoad(
+            type: Int,
+            url: String,
+            name: String,
+            line: com.onefilm.android.tv.compose.bridge.ConfigLine?,
+        ) {
+            if (addressLoading) return
+            val ds = ComposeDependencies.settingsDataSource
+            val id = ++addressRequestId
+            addressActiveType = type
+            addressActiveUrl = url
+            addressActiveName = name
+            addressActiveLine = line
+            addressLoading = true
+            addressMessage = null
+            addressMessageError = false
+            addressErrorDialog = false
+            ds.loadConfig(type, url, name) { ok, msg ->
+                if (id != addressRequestId) return@loadConfig
+                addressLoading = false
+                if (ok) {
+                    reloadSnapshot()
+                    refreshAddress(type)
+                    addressMessage = msg.ifBlank { "已保存并加载" }
+                } else {
+                    addressMessage = msg.ifBlank { "加载失败" }
+                    addressMessageError = true
+                    addressErrorLabel = name.ifBlank { url }
+                    addressErrorTimedOut = com.onefilm.android.tv.compose.bridge.ConfigLoadMessages.isTimeout(msg)
+                    addressErrorDetail = com.onefilm.android.tv.compose.bridge.ConfigLoadMessages.shortError(msg)
+                    addressErrorDialog = true
+                }
+            }
+        }
+
+        LaunchedEffect(addressRequestId, addressLoading) {
+            if (!addressLoading) return@LaunchedEffect
+            val id = addressRequestId
+            delay(com.onefilm.android.tv.compose.bridge.ConfigLoadMessages.TIMEOUT_MS)
+            if (id != addressRequestId || !addressLoading) return@LaunchedEffect
+            addressRequestId++
+            ComposeDependencies.settingsDataSource.cancelConfigLoad(addressActiveType)
+            addressLoading = false
+            addressMessage = "加载超时"
+            addressMessageError = true
+            addressErrorLabel = addressActiveName.ifBlank { addressActiveUrl }
+            addressErrorTimedOut = true
+            addressErrorDetail = ""
+            addressErrorDialog = true
+        }
+
         fun loadAddressLine(line: com.onefilm.android.tv.compose.bridge.ConfigLine) {
             val ds = ComposeDependencies.settingsDataSource
             if (line.type == -1) {
@@ -811,18 +878,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                 refreshAddress(line.type)
                 addressMessage = "已切换到该接口"
             } else {
-                addressLoading = true
-                ds.loadConfig(line.type, line.url, line.name) { ok, msg ->
-                    addressLoading = false
-                    if (ok) {
-                        reloadSnapshot()
-                        refreshAddress(line.type)
-                        addressMessage = msg.ifBlank { "已保存并加载" }
-                    } else {
-                        addressMessage = msg.ifBlank { "加载失败" }
-                        addressMessageError = true
-                    }
-                }
+                startAddressLoad(line.type, line.url, line.name, line)
             }
         }
 
@@ -856,18 +912,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     addressMessage = "已保存"
                 }
                 else -> {
-                    addressLoading = true
-                    ds.loadConfig(type, url, name) { ok, msg ->
-                        addressLoading = false
-                        if (ok) {
-                            reloadSnapshot()
-                            refreshAddress(type)
-                            addressMessage = msg.ifBlank { "已保存并加载" }
-                        } else {
-                            addressMessage = msg.ifBlank { "保存失败" }
-                            addressMessageError = true
-                        }
-                    }
+                    startAddressLoad(type, url, name, null)
                 }
             }
         }
@@ -969,7 +1014,12 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val imeVisible = WindowInsets.isImeVisible
         val keyboardCtl = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         androidx.activity.compose.BackHandler(enabled = zone != "cats") {
-            if (imeVisible) {
+            if (addressErrorDialog) {
+                addressErrorDialog = false
+            } else if (addressLoading) {
+                cancelAddressLoad()
+                zone = "items"
+            } else if (imeVisible) {
                 runCatching { keyboardCtl?.hide() }
             } else if (zone == "detail") {
                 zone = "items"
@@ -2014,8 +2064,15 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 val url = snapshot?.configUrl.orEmpty()
                                                 if (searchSitesNow.isEmpty() && url.isNotBlank()) {
                                                     sitesLoading = true
+                                                    val ds = ComposeDependencies.settingsDataSource
+                                                    val timeoutJob = launch {
+                                                        delay(com.onefilm.android.tv.compose.bridge.ConfigLoadMessages.TIMEOUT_MS)
+                                                        ds.cancelConfigLoad(0)
+                                                        sitesLoading = false
+                                                    }
                                                     runCatching {
                                                         ds.loadConfig(0, url, "") { ok, _ ->
+                                                            timeoutJob.cancel()
                                                             sitesLoading = false
                                                             if (ok) siteListRevision++
                                                         }
@@ -2179,6 +2236,25 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             }
         }
 
+        if (addressErrorDialog) {
+            com.onefilm.android.tv.compose.design.tvos.TvosLineLoadErrorDialog(
+                title = stringResource(
+                    if (addressErrorTimedOut) R.string.config_line_load_timeout_title
+                    else R.string.config_line_load_failed_title,
+                ),
+                message = if (addressErrorTimedOut) {
+                    stringResource(R.string.config_line_load_timeout_message, addressErrorLabel)
+                } else {
+                    stringResource(R.string.config_line_load_failed_message, addressErrorLabel, addressErrorDetail)
+                },
+                onRetry = {
+                    addressErrorDialog = false
+                    startAddressLoad(addressActiveType, addressActiveUrl, addressActiveName, addressActiveLine)
+                },
+                onChangeLine = { addressErrorDialog = false },
+                onOpenConfig = { addressErrorDialog = false },
+            )
+        }
         pendingDelete?.let { line ->
             com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
                 title = "删除线路",

@@ -48,6 +48,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.bridge.ConfigLine
+import com.onefilm.android.tv.compose.bridge.ConfigLoadMessages
 import com.onefilm.android.tv.compose.bridge.ServerEventBridge
 import com.onefilm.android.tv.compose.bridge.SettingsDataSource
 import com.onefilm.android.tv.compose.design.ThemeController
@@ -56,6 +57,7 @@ import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosField
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
+import com.onefilm.android.tv.compose.design.tvos.TvosLineLoadErrorDialog
 import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import kotlinx.coroutines.delay
 
@@ -77,6 +79,79 @@ fun ConfigScreen(
     var pendingDeleteLine by remember { mutableStateOf<com.onefilm.android.tv.compose.bridge.ConfigLine?>(null) }
     val firstLineFocus = remember { FocusRequester() }
     val resContext = LocalContext.current
+    var activeLine by remember { mutableStateOf<ConfigLine?>(null) }
+    var activeType by remember { mutableStateOf(0) }
+    var activeUrl by remember { mutableStateOf("") }
+    var activeName by remember { mutableStateOf("") }
+    var requestId by remember { mutableStateOf(0) }
+    var errorDialog by remember { mutableStateOf(false) }
+    var errorTimedOut by remember { mutableStateOf(false) }
+    var errorDetail by remember { mutableStateOf("") }
+    var errorLabel by remember { mutableStateOf("") }
+    var errorWasLinePick by remember { mutableStateOf(false) }
+
+    fun cancelActive() {
+        if (loading || loadingLineKey != null) {
+            requestId++
+            dataSource.cancelConfigLoad(activeType)
+            loading = false
+            loadingLineKey = null
+            activeLine = null
+        }
+    }
+
+    fun startLoad(
+        targetType: Int,
+        targetUrl: String,
+        targetName: String,
+        line: ConfigLine?,
+        fromLinePick: Boolean,
+    ) {
+        if (loading || loadingLineKey != null) return
+        val id = ++requestId
+        activeType = targetType
+        activeUrl = targetUrl
+        activeName = targetName
+        activeLine = line
+        error = null
+        errorDialog = false
+        if (line != null) loadingLineKey = line.key() else loading = true
+        dataSource.loadConfig(targetType, targetUrl, targetName) { ok, message ->
+            if (id != requestId) return@loadConfig
+            loading = false
+            loadingLineKey = null
+            activeLine = null
+            if (ok) {
+                onConfigChanged()
+                onDone()
+            } else {
+                error = message
+                errorLabel = targetName.ifBlank { targetUrl }
+                errorTimedOut = ConfigLoadMessages.isTimeout(message)
+                errorDetail = ConfigLoadMessages.shortError(message)
+                errorWasLinePick = fromLinePick
+                errorDialog = true
+            }
+        }
+    }
+
+    LaunchedEffect(loading, loadingLineKey, requestId) {
+        if (!loading && loadingLineKey == null) return@LaunchedEffect
+        val id = requestId
+        delay(ConfigLoadMessages.TIMEOUT_MS)
+        if (id != requestId || (!loading && loadingLineKey == null)) return@LaunchedEffect
+        requestId++
+        dataSource.cancelConfigLoad(activeType)
+        val wasLinePick = activeLine != null
+        loading = false
+        loadingLineKey = null
+        activeLine = null
+        errorLabel = activeName.ifBlank { activeUrl }
+        errorTimedOut = true
+        errorDetail = ""
+        errorWasLinePick = wasLinePick
+        errorDialog = true
+    }
     val pushUrl = remember { dataSource.configPushUrl() }
     val qrBitmap = remember(pushUrl) {
         if (pushUrl.isBlank()) null else dataSource.qrBitmap(pushUrl, 640)
@@ -114,7 +189,10 @@ fun ConfigScreen(
     }
 
     Dialog(
-        onDismissRequest = { if (!loading && loadingLineKey == null) onBack() },
+        onDismissRequest = {
+            if (loading || loadingLineKey != null) cancelActive()
+            onBack()
+        },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         TvosTheme(darkTheme = dark) {
@@ -242,16 +320,7 @@ fun ConfigScreen(
                                                 name = line.name
                                                 url = line.url
                                                 error = null
-                                                loadingLineKey = line.key()
-                                                dataSource.loadConfig(line.type, line.url, line.name) { ok, message ->
-                                                    loadingLineKey = null
-                                                    if (ok) {
-                                                        onConfigChanged()
-                                                        onDone()
-                                                    } else {
-                                                        error = message
-                                                    }
-                                                }
+                                                startLoad(line.type, line.url, line.name, line, true)
                                             }
                                         },
                                         onDelete = {
@@ -309,12 +378,7 @@ fun ConfigScreen(
                             if (url.isBlank()) {
                                 error = resContext.getString(R.string.config_url_required)
                             } else {
-                                loading = true
-                                error = null
-                                dataSource.loadConfig(type, url.trim(), name.trim()) { ok, message ->
-                                    loading = false
-                                    if (ok) onDone() else error = message
-                                }
+                                startLoad(type, url.trim(), name.trim(), null, false)
                             }
                         },
                     )
@@ -329,6 +393,28 @@ fun ConfigScreen(
                 }
             }
         }
+    }
+
+    if (errorDialog) {
+        TvosLineLoadErrorDialog(
+            title = stringResource(
+                if (errorTimedOut) R.string.config_line_load_timeout_title
+                else R.string.config_line_load_failed_title,
+            ),
+            message = if (errorTimedOut) {
+                stringResource(R.string.config_line_load_timeout_message, errorLabel)
+            } else {
+                stringResource(R.string.config_line_load_failed_message, errorLabel, errorDetail)
+            },
+            onRetry = {
+                errorDialog = false
+                startLoad(activeType, activeUrl, activeName, activeLine, errorWasLinePick)
+            },
+            onChangeLine = { errorDialog = false },
+            onOpenConfig = {
+                errorDialog = false
+            },
+        )
     }
 
     // 删除线路前统一走共享确认弹窗。

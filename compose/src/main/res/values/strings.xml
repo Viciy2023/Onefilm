@@ -809,6 +809,13 @@
     <string name="settings_items_count">%1$d settings</string>
     <string name="settings_saved_lines_empty">No saved lines yet</string>
     <string name="settings_load_timeout">Loading timed out. Check the network or the interface address.</string>
+    <string name="config_line_load_timeout_title">Line load timed out</string>
+    <string name="config_line_load_failed_title">Unable to load line</string>
+    <string name="config_line_load_timeout_message">Could not load line \"%1$s\": connection timed out. Check the line, switch to another available line, or configure a new line in Network Interfaces.</string>
+    <string name="config_line_load_failed_message">Could not load line \"%1$s\": %2$s. Check the line, switch to another available line, or configure a new line in Network Interfaces.</string>
+    <string name="config_line_retry">Retry</string>
+    <string name="config_line_change">Change line</string>
+    <string name="config_line_go_config">Configure</string>
     <string name="settings_delete_line_confirm">Delete this line?</string>
   <string name="ai_lang_zh">Mandarin</string>
   <string name="ai_lang_zh_small">Mandarin (Lite)</string>

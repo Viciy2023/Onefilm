@@ -518,19 +518,16 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         name: String,
         onResult: (Boolean, String) -> Unit,
     ) {
-        if (type == 0) DepotStore.markLineIfKnown(url)
-        val config = if (type == 0 && DepotStore.isLine(url)) {
-            // 仓库里的线路不写配置表，只在「线路」弹窗里展示
-            Config.transientConfig(0, url, name)
-        } else {
-            Config.find(url, type)
-        }
+        val isDepotLine = type == 0 && DepotStore.isLine(url)
+        val existing = runCatching { Config.findExisting(url, type) }.getOrNull()
+        val config = existing?.type(type) ?: Config.transientConfig(type, url, name)
         if (name.isNotBlank()) config.setName(name)
         val callback = object : Callback() {
             override fun success() {
                 // 用户重新保存点播/直播接口：恢复「自动补齐直播线路」
                 if (type == 0 || type == 1) Config.setLiveImportDisabled(false)
-                config.update()
+                if (!isDepotLine) config.update()
+                if (type == 0 && isDepotLine) DepotStore.selectLine(url)
                 if (type == 0) {
                     // 换接口后必须丢掉首页与它的分类，否则会停留在上一份接口的分类上。
                     HomeFeedCache.feed = null
@@ -555,6 +552,19 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
             0 -> VodConfig.load(config, callback)
             1 -> LiveConfig.load(config, callback)
             else -> WallConfig.load(config, callback)
+        }
+    }
+
+    override fun cancelConfigLoad(type: Int) {
+        when (type) {
+            0 -> VodConfig.cancelLoad()
+            1 -> LiveConfig.cancelLoad()
+            2 -> WallConfig.cancelLoad()
+            -1 -> {
+                VodConfig.cancelLoad()
+                LiveConfig.cancelLoad()
+                WallConfig.cancelLoad()
+            }
         }
     }
 
@@ -661,7 +671,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     }.getOrDefault(emptyList())
 
     override fun selectDepotLine(url: String, name: String, onResult: (Boolean, String) -> Unit) {
-        DepotStore.selectLine(url)
+        // 选中状态在加载成功后由 loadConfig 写入，失败时保留原线路。
         loadConfig(0, url, name, onResult)
     }
 

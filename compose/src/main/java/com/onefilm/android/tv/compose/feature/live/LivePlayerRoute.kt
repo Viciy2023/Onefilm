@@ -135,6 +135,7 @@ fun LivePlayerRoute(
     startupError: String? = null,
     onStartupErrorConfirm: () -> Unit = {},
     onStartupErrorDismiss: () -> Unit = {},
+    onRetryLive: (() -> Unit)? = null,
     onExitApp: () -> Unit = {},
     onBackToVod: () -> Unit = {},
     /** 线路面板数据。 */
@@ -474,6 +475,7 @@ fun LivePlayerRoute(
                 message = startupError,
                 onBackToVod = onStartupErrorConfirm,
                 onCancel = onStartupErrorDismiss,
+                onRetry = onRetryLive,
             )
         }
         if (favoriteRemovalName != null) {

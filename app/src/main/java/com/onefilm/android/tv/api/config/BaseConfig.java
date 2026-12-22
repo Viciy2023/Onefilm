@@ -20,7 +20,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
-import java.io.InterruptedIOException;
 import java.util.List;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -93,6 +92,7 @@ abstract class BaseConfig {
             OkHttp.cancel(getTag());
             load(config);
             if (taskId.get() != id) return;
+            if (!commitLoad()) return;
             if (config.equals(this.config) && !DepotStore.isLine(config.getUrl())) config.update();
             App.post(() -> Notify.show(config.getNotice()));
             App.post(callback::success);
@@ -107,11 +107,24 @@ abstract class BaseConfig {
         }
     }
 
+    /**
+     * 加载成功、写库之前提交本次加载。默认直接成功；
+     * 事务式加载（VodConfig/LiveConfig/WallConfig）在独立候选实例上完成解析后再切换单例。
+     */
+    protected boolean commitLoad() {
+        return true;
+    }
+
+    /** 作废当前加载任务：递增代数让迟到结果失效，并尽力中断阻塞请求。 */
+    public void cancelLoadTask() {
+        taskId.incrementAndGet();
+        Future<?> running = future;
+        if (running != null) running.cancel(true);
+        OkHttp.cancel(getTag());
+    }
+
     protected boolean isCanceled(Throwable e) {
-        if ("Canceled".equals(e.getMessage())) return true;
-        if (e instanceof InterruptedException) return true;
-        if (e instanceof InterruptedIOException) return true;
-        return e.getCause() instanceof InterruptedIOException;
+        return ConfigLoadFailure.isCanceled(e);
     }
 
     protected JsonArray fetchArray(JsonObject object, String key) {

@@ -257,6 +257,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private val channelIndexState = mutableIntStateOf(-1)
     private val epgState = mutableStateOf<List<EpgData>>(emptyList())
     private var loadLiveStartedAt = 0L
+    private var liveLoadGeneration = 0
 
     // 手机专属：手势 / 锁屏 / 旋转
     private val isMobile: Boolean by lazy {
@@ -444,6 +445,12 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     if (startupLive) goToVod() else finish()
                 },
                 onStartupErrorDismiss = { startupErrorState.value = null },
+                onRetryLive = {
+                    startupErrorState.value = null
+                    errorState.value = null
+                    loadingState.value = true
+                    loadLive()
+                },
                 onExitApp = { stopPlayback(); finishAffinity() },
                 onBackToVod = { stopPlayback(); if (startupLive) goToVod() else finish() },
                 groups = groupItems,
@@ -612,34 +619,45 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 Config.find(saved, 1)
             }
             if (config != null) {
-                LiveConfig.load(config, object : Callback() {
-                    override fun success() {
-                        viewModel.parse(LiveConfig.get().home)
-                    }
-
-                    override fun error(msg: String) {
-                        handleLiveError(msg)
-                    }
-                })
+                loadLiveConfig(config)
                 return
             }
             val home = LiveConfig.get().home
             if (home.groups.isNullOrEmpty()) {
-                LiveConfig.get().init().load(object : Callback() {
-                    override fun success() {
-                        viewModel.parse(LiveConfig.get().home)
-                    }
-
-                    override fun error(msg: String) {
-                        handleLiveError(msg)
-                    }
-                })
+                loadLiveConfig(Config.live())
             } else {
                 viewModel.parse(home)
             }
         } catch (t: Throwable) {
             handleLiveError(t.message)
         }
+    }
+
+    /** 直播接口加载最多等 15 秒；超时取消请求并弹出启动失败弹窗。 */
+    private fun loadLiveConfig(config: Config) {
+        val generation = ++liveLoadGeneration
+        val timeout = Runnable {
+            if (generation != liveLoadGeneration) return@Runnable
+            liveLoadGeneration++
+            LiveConfig.cancelLoad()
+            handleLiveError(getString(com.onefilm.android.tv.compose.R.string.live_connect_timeout))
+        }
+        splashHandler.postDelayed(timeout, LIVE_CONFIG_TIMEOUT_MS)
+        LiveConfig.load(config, object : Callback() {
+            override fun success() {
+                if (generation != liveLoadGeneration) return
+                liveLoadGeneration++
+                splashHandler.removeCallbacks(timeout)
+                viewModel.parse(LiveConfig.get().home)
+            }
+
+            override fun error(msg: String) {
+                if (generation != liveLoadGeneration) return
+                liveLoadGeneration++
+                splashHandler.removeCallbacks(timeout)
+                handleLiveError(msg)
+            }
+        })
     }
 
     private fun onLiveParsed(live: Live) {
@@ -685,6 +703,9 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         }
         // Java 侧列表可能含 null（解析失败的频道组/频道），必须先滤掉再访问字段
         groupsState.value = groups.filterNotNull().filter { !it.isHidden && it.channel?.isNotEmpty() == true }
+        if (groupsState.value.isEmpty()) {
+            handleLiveError(getString(com.onefilm.android.tv.compose.R.string.live_start_fail_no_config))
+        }
     }
 
     /** 起播：优先「上次频道」，找不到时从第一个非收藏组的第一个频道开始。 */
@@ -915,6 +936,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
     override fun onDestroy() {
         splashHandler.removeCallbacksAndMessages(null)
+        liveLoadGeneration++
+        runCatching { LiveConfig.cancelLoad() }
         runCatching { legacy.player?.removeListener(firstFrameListener) }
         legacy.release()
         super.onDestroy()
@@ -944,6 +967,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
     companion object {
         const val EXTRA_FROM_STARTUP = "from_startup"
+        private const val LIVE_CONFIG_TIMEOUT_MS = 15_000L
 
         /** 供 AppLiveLauncher 反射调用（LITE 不编译本类，不能用编译期引用）。 */
         @JvmStatic

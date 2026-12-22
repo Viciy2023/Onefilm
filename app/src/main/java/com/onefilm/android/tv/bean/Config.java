@@ -166,6 +166,11 @@ public class Config {
         return item == null ? create(type, url) : item.type(type);
     }
 
+    /** 只查已有记录，不存在返回 null（不落库，用于加载成功后再保存）。 */
+    public static Config findExisting(String url, int type) {
+        return AppDatabase.get().getConfigDao().find(url, type);
+    }
+
     public static Config find(String url, String name, int type) {
         Config item = AppDatabase.get().getConfigDao().find(url, type);
         return item == null ? create(type, url, name) : item.type(type).name(name);
@@ -319,7 +324,12 @@ public class Config {
 
     public Config save() {
         if (isEmpty()) return this;
-        AppDatabase.get().getConfigDao().insertOrUpdate(this);
+        if (getId() == 0) {
+            Config existing = AppDatabase.get().getConfigDao().find(getUrl(), getType());
+            if (existing != null) setId(existing.getId());
+        }
+        if (getId() == 0) insert();
+        else AppDatabase.get().getConfigDao().insertOrUpdate(this);
         return this;
     }
 
