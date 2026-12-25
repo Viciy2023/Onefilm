@@ -217,14 +217,8 @@ fun LivePlayerRoute(
     }
     var lastAction by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
 
-    // 手机端没有 D-pad 预览键，用系统返回统一走「退出播放」弹窗；先关面板再弹窗。
-    BackHandler(enabled = isMobile) {
-        when {
-            linePanelVisible -> linePanelVisible = false
-            browseVisible -> browseVisible = false
-            else -> showBackDialog = true
-        }
-    }
+    // 手机端返回统一交给下方 PlayerControls 的 BackHandler 分层处理（通过 onBeforeBack 先关线路/频道面板，
+    // 再收控制条，最后调 onBack 弹退出确认），不再在此另挂 BackHandler 造成双处理器优先级竞争。
 
     // 参考 onetv-iptv：面板 15 秒无操作自动关闭
     LaunchedEffect(browseVisible, lastAction) {
@@ -311,6 +305,17 @@ fun LivePlayerRoute(
             inline = false,
             onToggleFullscreen = {},
             onBack = { showBackDialog = true },
+            onBeforeBack = {
+                if (!isMobile) {
+                    false
+                } else {
+                    when {
+                        linePanelVisible -> { linePanelVisible = false; true }
+                        browseVisible -> { browseVisible = false; true }
+                        else -> false
+                    }
+                }
+            },
             onPrevious = onPreviousChannel,
             onNext = onNextChannel,
             session = session,

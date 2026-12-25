@@ -240,6 +240,8 @@ fun PlayerControls(
     inline: Boolean,
     onToggleFullscreen: () -> Unit,
     onBack: (() -> Unit)? = null,
+    /** 返回键在关面板前调用的外层拦截：返回 true 表示外层已消费本次返回（默认 false 不影响 TV 原有逻辑）。 */
+    onBeforeBack: () -> Boolean = { false },
     onSelectEpisode: ((Int) -> Unit)? = null,
     onPrevious: (() -> Unit)? = null,
     onNext: (() -> Unit)? = null,
@@ -417,6 +419,7 @@ fun PlayerControls(
 
     // 触摸端：返回键关闭最上层图层；TV 端由 Activity 的 dispatchKeyEvent 先行处理。
     BackHandler(enabled = !inline) {
+        if (onBeforeBack()) return@BackHandler
         if (closeTopOverlay()) return@BackHandler
         // 控制条显示时返回先收起控制条，再按才退出（与频道面板一致）
         if (controlsVisible && !hideControls) {
@@ -625,7 +628,10 @@ fun PlayerControls(
             delay(80)
             val target = menuItemFocus.getOrNull(lastMenuIndex) ?: menuFirstFocus
             val restored = runCatching { target.requestFocus() }.isSuccess
-            if (!restored) runCatching { menuFirstFocus.requestFocus() }
+            if (!restored) {
+                android.util.Log.w("PlayerControls", "menu focus restore failed for index=$lastMenuIndex, fallback to menuFirstFocus")
+                runCatching { menuFirstFocus.requestFocus() }
+            }
             // 面板关闭后重新开始计时，控制栏仍然由用户再按一次返回才收起。
             lastInteractionAt = SystemClock.uptimeMillis()
         }

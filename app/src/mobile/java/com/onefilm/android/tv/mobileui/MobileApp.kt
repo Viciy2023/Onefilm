@@ -128,6 +128,55 @@ sealed interface MobileScreen {
     data class ExternalPlayer(val returnTo: MobileScreen = Root) : MobileScreen
 }
 
+/** 可持久化到 Bundle 的 JSON 字符串 Saver：深色模式/语言切换导致 Activity 重建时保留当前详情/播放页栈。 */
+private val MobileScreenSaver = androidx.compose.runtime.saveable.Saver<MobileScreen, String>(
+    save = { screenToJson(it).toString() },
+    restore = { str -> runCatching { jsonToScreen(org.json.JSONObject(str)) }.getOrDefault(MobileScreen.Root) },
+)
+
+private val CategorySaver = androidx.compose.runtime.saveable.Saver<HomeCategory?, String>(
+    save = { c -> if (c == null) "" else "${c.key}\u0001${c.id}\u0001${c.name}" },
+    restore = { s ->
+        if (s.isEmpty()) null
+        else s.split('\u0001').let { if (it.size >= 3) HomeCategory(it[0], it[1], it[2]) else null }
+    },
+)
+
+private fun screenToJson(screen: MobileScreen): org.json.JSONObject = org.json.JSONObject().apply {
+    when (screen) {
+        MobileScreen.Root -> put("t", "root")
+        is MobileScreen.SearchResults -> put("t", "search").put("kw", screen.keyword)
+        is MobileScreen.Detail -> put("t", "detail").put("key", screen.key).put("id", screen.id)
+            .put("title", screen.title).put("poster", screen.poster ?: "")
+            .put("ret", screen.returnTo?.let { screenToJson(it).toString() } ?: "")
+        is MobileScreen.Player -> put("t", "player").put("d", screenToJson(screen.detail).toString())
+        is MobileScreen.NetdiskPlayer -> put("t", "netdisk").put("ret", screenToJson(screen.returnTo).toString())
+        is MobileScreen.ExternalPlayer -> put("t", "external").put("ret", screenToJson(screen.returnTo).toString())
+    }
+}
+
+private fun jsonToScreen(o: org.json.JSONObject): MobileScreen = when (o.optString("t", "root")) {
+    "search" -> MobileScreen.SearchResults(o.optString("kw"))
+    "detail" -> MobileScreen.Detail(
+        key = o.optString("key"),
+        id = o.optString("id"),
+        title = o.optString("title"),
+        poster = o.optString("poster").ifEmpty { null },
+        returnTo = o.optString("ret").takeIf { it.isNotEmpty() }?.let { jsonToScreen(org.json.JSONObject(it)) },
+    )
+    "player" -> {
+        val d = jsonToScreen(org.json.JSONObject(o.optString("d", "{}")))
+        if (d is MobileScreen.Detail) MobileScreen.Player(d) else MobileScreen.Root
+    }
+    "netdisk" -> MobileScreen.NetdiskPlayer(
+        o.optString("ret").takeIf { it.isNotEmpty() }?.let { jsonToScreen(org.json.JSONObject(it)) } ?: MobileScreen.Root,
+    )
+    "external" -> MobileScreen.ExternalPlayer(
+        o.optString("ret").takeIf { it.isNotEmpty() }?.let { jsonToScreen(org.json.JSONObject(it)) } ?: MobileScreen.Root,
+    )
+    else -> MobileScreen.Root
+}
+
 @Composable
 fun MobileApp() {
     val context = LocalContext.current
@@ -168,11 +217,11 @@ fun MobileApp() {
     var libraryTab by rememberSaveable { mutableIntStateOf(1) }
     /** 设置页当前是否在子页（子页隐藏顶部品牌行）。 */
     var settingsSubpage by remember { mutableStateOf(false) }
-    var categoryTarget by remember { mutableStateOf<HomeCategory?>(null) }
+    var categoryTarget by rememberSaveable(stateSaver = CategorySaver) { mutableStateOf<HomeCategory?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchHistory by remember { mutableStateOf(MobileSearchHistory.load(context)) }
-    var searchActive by remember { mutableStateOf(false) }
-    var screen by remember { mutableStateOf<MobileScreen>(MobileScreen.Root) }
+    var searchActive by rememberSaveable { mutableStateOf(false) }
+    var screen by rememberSaveable(stateSaver = MobileScreenSaver) { mutableStateOf<MobileScreen>(MobileScreen.Root) }
     // 外部 App 通过 VIEW/SEND 交来的地址：入口 Activity 只写 pending，这里消费并直接播放。
     val pendingExternalPlay = ExternalPlaybackRequest.pending
     LaunchedEffect(pendingExternalPlay) {
@@ -589,24 +638,23 @@ fun MobileApp() {
 
         is MobileScreen.NetdiskPlayer -> {
             val back: () -> Unit = {
-                // 网盘播放是「临时预览」：返回文件列表时直接停掉，避免声音留在后台。
+                // 网盘播放是「临时预览」：最后退出播放页时才停掉，避免声音留在后台。
                 PlaybackSession.stop()
                 screen = current.returnTo
             }
+            // 系统返回交给 PlayerControls 内部分层处理（先关面板/收控制条，最后才回调 back 停播），
+            // 不再在外层叠加 BackHandler 抢占导致直接退出播放器。
             MobilePlayerScreen(onBack = back)
-            // 系统返回键同样停播，避免只退出界面但声音还在。
-            BackHandler(enabled = true) { back() }
             return
         }
 
         is MobileScreen.ExternalPlayer -> {
             val back: () -> Unit = {
-                // 外部链接同样按临时播放处理：返回即停播，避免声音留在后台。
+                // 外部链接同样按临时播放处理：最后退出播放页时停播。
                 PlaybackSession.stop()
                 screen = current.returnTo
             }
             MobilePlayerScreen(onBack = back)
-            BackHandler(enabled = true) { back() }
             return
         }
 
