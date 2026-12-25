@@ -28,14 +28,28 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import dalvik.system.DexClassLoader;
 
 public class Spider extends com.github.catvod.crawler.Spider {
 
+    /** 普通 JS 函数单次调用内层超时：须小于聚合搜索层 JS_SITE_TIMEOUT_MS(15s)。 */
+    private static final long CALL_TIMEOUT_MS = 10_000L;
+    /** init 调用预算（稍宽松，兼容初始化加载脚本较重的源）。 */
+    private static final long INIT_TIMEOUT_MS = 14_000L;
+    /** destroy() 整体最长阻塞上限：到点必返回，绝不卡死外层回收线程。 */
+    private static final long DESTROY_TIMEOUT_MS = 3_000L;
+
     private final ExecutorService executor;
     private final DexClassLoader dex;
     private final String api;
+    private final AtomicBoolean destroyed = new AtomicBoolean(false);
+
+    /** 发生调用超时后标记废弃：不再向可能已卡死的 JS 线程继续投递任务。 */
+    private volatile boolean broken;
 
     private QuickJSContext ctx;
     private JSObject jsObject;
@@ -52,14 +66,42 @@ public class Spider extends com.github.catvod.crawler.Spider {
         return executor.submit(callable);
     }
 
+    private <T> T await(Future<T> future, long timeoutMs) throws Exception {
+        try {
+            return future.get(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            broken = true;
+            future.cancel(true);
+            throw new Exception("QuickJS task timeout after " + timeoutMs + "ms", e);
+        }
+    }
+
+    private void ensureUsable() throws IllegalStateException {
+        if (destroyed.get() || broken) throw new IllegalStateException("QuickJS spider closed or broken");
+    }
+
     private Object call(String func, Object... args) throws Exception {
-        return submit(() -> Async.run(jsObject, func, args)).get().get();
+        return callWithTimeout(CALL_TIMEOUT_MS, func, args);
+    }
+
+    private Object callWithTimeout(long timeoutMs, String func, Object... args) throws Exception {
+        ensureUsable();
+        // 外层超时覆盖「func.call 本身死循环导致 Async.run 未返回」；内层超时覆盖「Promise 迟迟未 resolve」。
+        // 总预算上限约 timeoutMs + 1s，保证先于聚合搜索层超时返回。
+        Future<Object> task = submit(() -> Async.run(jsObject, func, args).get(timeoutMs, TimeUnit.MILLISECONDS));
+        try {
+            return task.get(timeoutMs + 1_000L, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            broken = true;
+            task.cancel(true);
+            throw new Exception("JS call timeout: " + func, e);
+        }
     }
 
     @Override
     public void init(Context context, String extend) throws Exception {
         initializeJS();
-        call("init", submit(() -> getExt(extend)).get());
+        callWithTimeout(INIT_TIMEOUT_MS, "init", await(submit(() -> getExt(extend)), INIT_TIMEOUT_MS));
     }
 
     @Override
@@ -74,7 +116,7 @@ public class Spider extends com.github.catvod.crawler.Spider {
 
     @Override
     public String categoryContent(String tid, String pg, boolean filter, HashMap<String, String> extend) throws Exception {
-        JSObject obj = submit(() -> JSUtil.toObject(ctx, extend)).get();
+        JSObject obj = await(submit(() -> JSUtil.toObject(ctx, extend)), CALL_TIMEOUT_MS);
         return (String) call("category", tid, pg, filter, obj);
     }
 
@@ -95,7 +137,7 @@ public class Spider extends com.github.catvod.crawler.Spider {
 
     @Override
     public String playerContent(String flag, String id, List<String> vipFlags) throws Exception {
-        JSArray array = submit(() -> JSUtil.toArray(ctx, vipFlags)).get();
+        JSArray array = await(submit(() -> JSUtil.toArray(ctx, vipFlags)), CALL_TIMEOUT_MS);
         return (String) call("play", flag, id, array);
     }
 
@@ -126,51 +168,59 @@ public class Spider extends com.github.catvod.crawler.Spider {
 
     @Override
     public void destroy() {
+        if (!destroyed.compareAndSet(false, true)) return;
+        // Java 侧定时器可立即跨线程安全停止，防止释放期间继续触发回调。
         try {
-            call("destroy");
-        } catch (Throwable e) {
-            e.printStackTrace();
+            if (global != null) global.destroy();
+        } catch (Throwable ignored) {
         }
         try {
-            releaseJS();
-        } catch (Throwable e) {
-            e.printStackTrace();
+            // 所有 JS/QuickJS native 释放都投递到 JS 专属单线程 executor 内串行执行（保证 native 线程亲和性，
+            // 禁止跨线程强 destroy 卡死的 native ctx），并设 3 秒上限，超时立即返回。
+            submit(() -> {
+                try {
+                    if (!broken && jsObject != null) Async.run(jsObject, "destroy").get(800, TimeUnit.MILLISECONDS);
+                } catch (Throwable ignored) {
+                }
+                releaseJSInternal();
+                return null;
+            }).get(DESTROY_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (Throwable ignored) {
         } finally {
             executor.shutdownNow();
         }
     }
 
-    private void releaseJS() throws Exception {
-        submit(() -> {
-            // 任何一步失败都不能影响后续的 ctx.destroy()，否则 QuickJS 上下文会泄漏
-            // （单个约 7MB，一次聚合搜索能泄漏数百 MB）。
-            try {
-                if (global != null) global.destroy();
-            } catch (Throwable ignored) {
-            }
-            try {
-                if (jsObject != null) jsObject.release();
-            } catch (Throwable ignored) {
-            }
-            try {
-                if (ctx != null) ctx.destroy();
-            } catch (Throwable ignored) {
-            }
-            return null;
-        }).get();
+    /** 只能在 JS 单线程 executor 内调用。 */
+    private void releaseJSInternal() {
+        try {
+            if (global != null) global.destroy();
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (jsObject != null) jsObject.release();
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (ctx != null) ctx.destroy();
+        } catch (Throwable ignored) {
+        }
     }
 
     private void initializeJS() throws Exception {
-        submit(() -> {
+        await(submit(() -> {
             createCtx();
             createFun();
             createObj();
             return null;
-        }).get();
+        }), INIT_TIMEOUT_MS);
     }
 
     private void createCtx() {
         ctx = QuickJSContext.create();
+        // 限制单 JS 上下文栈深与内存上限，避免死递归爆 native 栈或吃光 32 位老盒子内存。
+        ctx.setMaxStackSize(2 * 1024 * 1024);
+        ctx.setMemoryLimit(128 * 1024 * 1024);
         ctx.setConsole(new Console());
         ctx.evaluate(Asset.read("js/lib/http.js"));
         ctx.getGlobalObject().setProperty("local", Local.class);
@@ -217,9 +267,9 @@ public class Spider extends com.github.catvod.crawler.Spider {
     }
 
     private Object[] proxy1(Map<String, String> params) throws Exception {
-        JSObject obj = submit(() -> JSUtil.toObject(ctx, params)).get();
+        JSObject obj = await(submit(() -> JSUtil.toObject(ctx, params)), CALL_TIMEOUT_MS);
         JSArray proxy = (JSArray) call("proxy", obj);
-        String json = submit(proxy::stringify).get();
+        String json = await(submit(proxy::stringify), CALL_TIMEOUT_MS);
         JSONArray array = new JSONArray(json);
         Map<String, String> headers = array.length() > 3 ? Json.toMap(array.optString(3)) : null;
         boolean base64 = array.length() > 4 && array.optInt(4) == 1;
@@ -234,8 +284,8 @@ public class Spider extends com.github.catvod.crawler.Spider {
     private Object[] proxy2(Map<String, String> params) throws Exception {
         String url = params.get("url");
         String header = params.get("header");
-        JSArray array = submit(() -> JSUtil.toArray(ctx, Arrays.asList(url.split("/")))).get();
-        Object object = submit(() -> ctx.parse(header)).get();
+        JSArray array = await(submit(() -> JSUtil.toArray(ctx, Arrays.asList(url.split("/")))), CALL_TIMEOUT_MS);
+        Object object = await(submit(() -> ctx.parse(header)), CALL_TIMEOUT_MS);
         String proxy = (String) call("proxy", array, object);
         Res res = Res.objectFrom(proxy);
         Object[] result = new Object[3];

@@ -15,7 +15,9 @@ import com.onefilm.android.tv.service.PlaybackService;
 import com.google.gson.JsonObject;
 
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import fi.iki.elonen.NanoHTTPD.IHTTPSession;
 import fi.iki.elonen.NanoHTTPD.Response;
@@ -31,11 +33,21 @@ public class Media implements Process {
     public Response doResponse(IHTTPSession session, String url, Map<String, String> files) {
         PlaybackService service = Server.get().getService();
         if (service == null) return Nano.ok("{}");
-        CompletableFuture<String> future = new CompletableFuture<>();
-        App.post(() -> future.complete(build(service.player()).toString()));
+        // 使用 API 1 的 CountDownLatch 替代 CompletableFuture（API 24，L8 不改写），避免 LITE 在 Android 5/6 上 NoClassDefFoundError。
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<String> result = new AtomicReference<>("{\"code\":-1}");
+        App.post(() -> {
+            try {
+                result.set(build(service.player()).toString());
+            } catch (Throwable ignored) {
+            } finally {
+                latch.countDown();
+            }
+        });
         try {
-            return Nano.ok(future.get());
-        } catch (Exception ignored) {
+            return latch.await(3, TimeUnit.SECONDS) ? Nano.ok(result.get()) : Nano.ok("{}");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             return Nano.ok("{}");
         }
     }

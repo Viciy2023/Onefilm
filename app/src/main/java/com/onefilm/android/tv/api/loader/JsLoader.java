@@ -8,8 +8,12 @@ import com.github.catvod.crawler.SpiderNull;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class JsLoader {
 
@@ -22,20 +26,40 @@ public class JsLoader {
     private final ConcurrentHashMap<String, Spider> spiders;
     private final ConcurrentHashMap<String, Long> lastAccess;
     private final Loader loader;
+    /** 专用 JS 销毁线程池（固定 2 个 daemon 线程）：替代共享 Task 池与单线程 scheduler，杜绝卡死公共后台任务。 */
+    private final ExecutorService destroyExecutor;
     private volatile String recent;
 
     public JsLoader() {
         spiders = new ConcurrentHashMap<>();
         lastAccess = new ConcurrentHashMap<>();
         loader = new Loader();
+        AtomicInteger seq = new AtomicInteger();
+        destroyExecutor = Executors.newFixedThreadPool(2, r -> {
+            Thread t = new Thread(r, "quickjs-destroy-" + seq.incrementAndGet());
+            t.setDaemon(true);
+            return t;
+        });
+    }
+
+    private void destroyAsync(Spider spider) {
+        if (spider == null) return;
+        destroyExecutor.execute(() -> {
+            try {
+                spider.destroy();
+            } catch (Throwable e) {
+                e.printStackTrace();
+            }
+        });
     }
 
     public void clear() {
-        spiders.values().forEach(Spider::destroy);
-        Module.get().clear();
+        List<Spider> toDestroy = new ArrayList<>(spiders.values());
         spiders.clear();
         lastAccess.clear();
         recent = null;
+        Module.get().clear();
+        for (Spider s : toDestroy) destroyAsync(s);
     }
 
     public void setRecent(String recent) {
@@ -55,12 +79,7 @@ public class JsLoader {
                 // init 失败时引擎可能已经建好（QuickJS 上下文 + 定时器线程），
                 // 必须销毁，否则每次失败都会泄漏约 7MB native 内存。
                 android.util.Log.w("JsLoader", "init failed: " + key, e);
-                if (spider != null) {
-                    try {
-                        spider.destroy();
-                    } catch (Throwable ignored) {
-                    }
-                }
+                if (spider != null) destroyAsync(spider);
                 return new SpiderNull();
             }
         });
@@ -84,6 +103,7 @@ public class JsLoader {
      */
     public int retain(Collection<String> keepKeys) {
         int released = 0;
+        List<Spider> toDestroy = new ArrayList<>();
         long now = System.currentTimeMillis();
         for (String key : new ArrayList<>(spiders.keySet())) {
             if (keepKeys != null && keepKeys.contains(key)) continue;
@@ -95,12 +115,9 @@ public class JsLoader {
             lastAccess.remove(key);
             if (spider == null) continue;
             released++;
-            try {
-                spider.destroy();
-            } catch (Throwable e) {
-                e.printStackTrace();
-            }
+            toDestroy.add(spider);
         }
+        for (Spider s : toDestroy) destroyAsync(s);
         android.util.Log.i("JsLoader", "retain released=" + released + " kept=" + spiders.size());
         return released;
     }
@@ -120,11 +137,7 @@ public class JsLoader {
         Spider spider = spiders.remove(key);
         lastAccess.remove(key);
         if (spider == null) return false;
-        try {
-            spider.destroy();
-        } catch (Throwable e) {
-            e.printStackTrace();
-        }
+        destroyAsync(spider);
         return true;
     }
 
@@ -138,11 +151,7 @@ public class JsLoader {
         Spider spider = spiders.remove(key);
         lastAccess.remove(key);
         if (spider == null) return false;
-        try {
-            spider.destroy();
-        } catch (Throwable e) {
-            e.printStackTrace();
-        }
+        destroyAsync(spider);
         return true;
     }
 }

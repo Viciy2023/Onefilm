@@ -4,11 +4,17 @@ import com.whl.quickjs.wrapper.JSCallFunction;
 import com.whl.quickjs.wrapper.JSFunction;
 import com.whl.quickjs.wrapper.JSObject;
 
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 
+/**
+ * 异步等待 JS Promise 结果。
+ *
+ * <p>不使用 CompletableFuture（API 24，L8 不改写），改用基于 CountDownLatch 的 {@link PromiseFuture}，
+ * 保证 LITE 在 Android 5.x/6.0（API 21–23）上可正常加载 JS 爬虫源。</p>
+ */
 public class Async {
 
-    private CompletableFuture<Object> future;
+    private final PromiseFuture<Object> future = new PromiseFuture<>();
 
     private final JSCallFunction success = args -> {
         future.complete(args != null && args.length > 0 ? args[0] : null);
@@ -22,21 +28,20 @@ public class Async {
     };
 
     private Async() {
-        this.future = new CompletableFuture<>();
     }
 
-    public static CompletableFuture<Object> run(JSObject object, String name, Object... args) {
+    public static Future<Object> run(JSObject object, String name, Object... args) {
         return new Async().call(object, name, args);
     }
 
-    private CompletableFuture<Object> call(JSObject object, String name, Object... args) {
+    private Future<Object> call(JSObject object, String name, Object... args) {
         JSFunction func = object.getJSFunction(name);
         if (func == null) return empty();
         call(func, args);
         return future;
     }
 
-    private CompletableFuture<Object> empty() {
+    private Future<Object> empty() {
         future.complete(null);
         return future;
     }
