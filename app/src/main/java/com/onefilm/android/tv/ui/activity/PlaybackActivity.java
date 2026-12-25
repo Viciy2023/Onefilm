@@ -413,25 +413,40 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void detachPlayerView() {
         getPlayerView().setPlayer(null);
+        detachMpvSurface();
     }
 
     private SurfaceView mpvSurfaceView;
+    private SurfaceHolder.Callback mpvSurfaceCallback;
+
+    private void detachMpvSurface() {
+        if (mpvSurfaceView != null) {
+            if (mpvSurfaceCallback != null) mpvSurfaceView.getHolder().removeCallback(mpvSurfaceCallback);
+            if (mpvSurfaceView.getParent() instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) mpvSurfaceView.getParent()).removeView(mpvSurfaceView);
+            }
+            mpvSurfaceView = null;
+        }
+        mpvSurfaceCallback = null;
+    }
 
     private void attachMpvSurface() {
-        if (mpvSurfaceView != null) return;
+        if (mpvSurfaceView != null || mService == null) return;
         SurfaceView view = new SurfaceView(this);
-        view.getHolder().addCallback(new SurfaceHolder.Callback() {
-            @Override public void surfaceCreated(SurfaceHolder holder) { player().attachMpvSurface(holder.getSurface()); }
+        SurfaceHolder.Callback callback = new SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(SurfaceHolder holder) { if (mService != null) player().attachMpvSurface(holder.getSurface()); }
             @Override public void surfaceChanged(SurfaceHolder holder, int f, int w, int h) { }
-            @Override public void surfaceDestroyed(SurfaceHolder holder) { player().attachMpvSurface(null); }
-        });
+            @Override public void surfaceDestroyed(SurfaceHolder holder) { if (mService != null) player().attachMpvSurface(null); }
+        };
+        mpvSurfaceCallback = callback;
+        view.getHolder().addCallback(callback);
         getPlayerView().addView(view, 1, new PlayerView.LayoutParams(PlayerView.LayoutParams.MATCH_PARENT, PlayerView.LayoutParams.MATCH_PARENT));
         mpvSurfaceView = view;
     }
 
     private void syncPlayerView(Player player) {
         player().bindPlayerView(getPlayerView());
-        if (player().isMpv()) attachMpvSurface();
+        if (player().isMpv()) attachMpvSurface(); else detachMpvSurface();
         danmakuController.bind(getPlayerView());
         getPlayerView().setPlayer(player);
         syncDanmakuSource();

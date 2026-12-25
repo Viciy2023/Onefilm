@@ -51,6 +51,8 @@ class AppLegacyPlayer : LegacyPlayer {
     private var standalone = false
     /** release() 幂等：退出路径与 onDestroy 都会调用，避免重复解绑。 */
     private var released = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val fallbackRunnable = Runnable { fallbackStandalone() }
     override var listener: LegacyPlayerListener? = null
 
     override val player: Player?
@@ -88,10 +90,20 @@ class AppLegacyPlayer : LegacyPlayer {
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            if (released) {
+                runCatching { context.unbindService(this) }
+                return
+            }
             val local = binder as? PlaybackService.LocalBinder ?: return
             val svc = local.service
+            // 若服务绑定迟到、此前已建了独立播放器，先释放独立引擎再接管服务，避免双播放器同时出声。
+            if (standalone) {
+                runCatching { manager?.release() }
+                standalone = false
+            }
             service = svc
             manager = svc.player()
+            svc.removePlayerCallback(serviceCallback)
             svc.addPlayerCallback(serviceCallback)
             boundView?.let { view ->
                 view.setRender(renderMode)
@@ -104,6 +116,7 @@ class AppLegacyPlayer : LegacyPlayer {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            if (released) return
             service = null
             manager = null
             listener?.onPlayerRebuild(null)
@@ -118,15 +131,12 @@ class AppLegacyPlayer : LegacyPlayer {
                 Context.BIND_AUTO_CREATE,
             )
         }.getOrDefault(false)
-        if (!bound) fallbackStandalone()
-        // 服务极少数情况下无法连接时，退回独立 PlayerManager，保证播放可用。
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (manager == null) fallbackStandalone()
-        }, 2_000L)
+        // 服务无法立即连接或 2 秒内未绑上时，退回独立 PlayerManager 保证播放可用。
+        if (!bound) fallbackStandalone() else mainHandler.postDelayed(fallbackRunnable, 2_000L)
     }
 
     private fun fallbackStandalone() {
-        if (manager != null) return
+        if (released || manager != null) return
         standalone = true
         manager = PlayerManager(standaloneCallback)
         listener?.onPlayerRebuild(manager?.player)
@@ -169,8 +179,12 @@ class AppLegacyPlayer : LegacyPlayer {
 
     override fun isMpv(): Boolean = manager?.isMpv == true
 
+    override fun isMpvEngineAvailable(): Boolean =
+        runCatching { com.onefilm.android.tv.player.mpv.MpvUtil.isAvailable() }.getOrDefault(false)
+
     override fun setEngine(mpv: Boolean) {
-        manager?.setEngine(if (mpv) PlayerSetting.ENGINE_MPV else PlayerSetting.ENGINE_EXO)
+        val target = mpv && isMpvEngineAvailable()
+        manager?.setEngine(if (target) PlayerSetting.ENGINE_MPV else PlayerSetting.ENGINE_EXO)
     }
 
     override fun setRender(mode: Int) {
@@ -312,6 +326,9 @@ class AppLegacyPlayer : LegacyPlayer {
     override fun release() {
         if (released) return
         released = true
+        mainHandler.removeCallbacks(fallbackRunnable)
+        // 先注销服务回调并清空监听者，避免停止/解绑过程或后续外部 MediaClient 触发已销毁页面的回调。
+        runCatching { service?.removePlayerCallback(serviceCallback) }
         // 解绑不足以停止播放：PlaybackService 是前台服务，可能仍有媒体客户端连着。
         // 先显式停掉播放（直播的 media3 会话不会因为解绑自动停），再让服务关闭。
         runCatching { manager?.player?.stop() }
@@ -322,6 +339,8 @@ class AppLegacyPlayer : LegacyPlayer {
         manager = null
         service = null
         pendingStart = null
+        pendingSurface = null
         boundView = null
+        listener = null
     }
 }

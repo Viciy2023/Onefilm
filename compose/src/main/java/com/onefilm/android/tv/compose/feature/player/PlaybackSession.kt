@@ -280,8 +280,9 @@ object PlaybackSession {
     fun isMpv(): Boolean = legacy?.isMpv() == true
 
     fun setEngine(mpv: Boolean) {
-        legacy?.setEngine(mpv)
-        engineMpv = mpv
+        val target = mpv && (legacy?.isMpvEngineAvailable() ?: true)
+        legacy?.setEngine(target)
+        engineMpv = target
         attachPlayer(legacy?.player)
     }
 

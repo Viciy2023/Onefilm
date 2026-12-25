@@ -54,6 +54,8 @@ interface LegacyPlayer {
     fun bindPlayerView(view: PlayerView)
     fun attachMpvSurface(surface: Surface?)
     fun isMpv(): Boolean
+    /** 是否具备可用 MPV 运行时（默认 true，具体由 :app 的 LegacyPlayer 实现判断）。 */
+    fun isMpvEngineAvailable(): Boolean = true
     fun setEngine(mpv: Boolean)
     fun setRender(mode: Int)
     fun toggleDecode()
