@@ -143,26 +143,6 @@ class ComposeMainActivity : ComponentActivity() {
             intent?.getBooleanExtra("tvosAddressRO", false) == true
         pendingNetdiskDrive = intent?.getIntExtra("netdiskDrive", -1) ?: -1
         netdiskRequest.value = pendingNetdiskDrive.takeIf { it >= 0 }
-        // 调试：种一个本地网盘空间，便于真机验证详情/编辑/删除（S11 前删除）。
-        if (intent?.getBooleanExtra("tvosNetdiskUnseed", false) == true) {
-            runCatching {
-                ComposeDependencies.netdiskDataSource.listDrives()
-                    .filter { it.name == "测试空间" }
-                    .forEach { ComposeDependencies.netdiskDataSource.deleteDrive(it.id) }
-            }
-        }
-        if (intent?.getBooleanExtra("tvosNetdiskSeed", false) == true) {
-            runCatching {
-                ComposeDependencies.netdiskDataSource.saveDrive(
-                    com.onefilm.android.tv.compose.bridge.NetdiskDrive(
-                        id = 0,
-                        name = "测试空间",
-                        type = 0,
-                        configJson = "{\"uri\":\"file:///storage/emulated/0\"}",
-                    ),
-                )
-            }
-        }
         // 设置页「打开网盘」：宿主负责导航到网盘页并直接展开该空间。
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.openNetdisk = { id ->
             startActivity(
@@ -240,16 +220,16 @@ class ComposeMainActivity : ComponentActivity() {
         if (!playerRouteActive) return
         // isInPictureInPictureMode 是 API 24；5.x 上没有这个方法，必须按版本判断
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) return
-        when (ComposeDependencies.settingsDataSource.backgroundMode()) {
+        val bgMode = ComposeDependencies.settingsDataSource.backgroundMode()
+        when {
             // 关：暂停播放，留在后台但不继续出声
-            0 -> {
+            bgMode == 0 -> {
                 PlaybackSession.pause()
                 return
             }
-            // 后台：继续播放（音频），不进画中画
-            1 -> return
+            // 后台（1），或 <26 不支持 PiP 的系统把默认 mode=2 显式按后台继续播放处理
+            bgMode == 1 || Build.VERSION.SDK_INT < Build.VERSION_CODES.O -> return
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         runCatching {
             enterPictureInPictureMode(
                 PictureInPictureParams.Builder()
@@ -281,26 +261,6 @@ class ComposeMainActivity : ComponentActivity() {
             intent?.getBooleanExtra("tvosAddressRO", false) == true
         pendingNetdiskDrive = intent?.getIntExtra("netdiskDrive", -1) ?: -1
         netdiskRequest.value = pendingNetdiskDrive.takeIf { it >= 0 }
-        // 调试：种一个本地网盘空间，便于真机验证详情/编辑/删除（S11 前删除）。
-        if (intent?.getBooleanExtra("tvosNetdiskUnseed", false) == true) {
-            runCatching {
-                ComposeDependencies.netdiskDataSource.listDrives()
-                    .filter { it.name == "测试空间" }
-                    .forEach { ComposeDependencies.netdiskDataSource.deleteDrive(it.id) }
-            }
-        }
-        if (intent?.getBooleanExtra("tvosNetdiskSeed", false) == true) {
-            runCatching {
-                ComposeDependencies.netdiskDataSource.saveDrive(
-                    com.onefilm.android.tv.compose.bridge.NetdiskDrive(
-                        id = 0,
-                        name = "测试空间",
-                        type = 0,
-                        configJson = "{\"uri\":\"file:///storage/emulated/0\"}",
-                    ),
-                )
-            }
-        }
         // 设置页「打开网盘」：宿主负责导航到网盘页并直接展开该空间。
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.openNetdisk = { id ->
             startActivity(
@@ -482,7 +442,7 @@ class ComposeMainActivity : ComponentActivity() {
                 val backStackEntry by navController.currentBackStackEntryAsState()
                 val route = backStackEntry?.destination?.route
                 // 操作了其它页面（路由变化）时同样收起抽屉。
-                LaunchedEffect(route) { if (drawerOpen) drawerOpen = false }
+                LaunchedEffect(route) { if (drawerOpen) { drawerOpen = false; menuFocusToken++ } }
                 val categoryArgs = backStackEntry?.arguments
                 val selectedCategoryKey = categoryArgs?.getString("key")
                 val selectedCategoryId = categoryArgs?.getString("tid")
@@ -572,6 +532,22 @@ class ComposeMainActivity : ComponentActivity() {
                 var showStorageIntro by remember {
                     mutableStateOf(ComposeDependencies.settingsDataSource.shouldShowStorageIntro())
                 }
+                var storageGrantRequested by remember { mutableStateOf(false) }
+                if (storageGrantRequested) {
+                    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+                    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+                        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && Build.VERSION.SDK_INT >= 30) {
+                                if (android.os.Environment.isExternalStorageManager()) {
+                                    ComposeDependencies.settingsDataSource.markStorageIntroDone()
+                                    storageGrantRequested = false
+                                }
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
+                }
                 var showLinesDialog by remember { mutableStateOf(false) }
                 var updateInfo by remember { mutableStateOf<com.onefilm.android.tv.compose.bridge.UpdateInfo?>(null) }
                 var updateProgress by remember { mutableIntStateOf(-1) }
@@ -588,22 +564,44 @@ class ComposeMainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { homeViewModel.retry() }
 
                 if (showStorageIntro) {
+                    val storagePermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                    ) { granted ->
+                        if (granted) ComposeDependencies.settingsDataSource.markStorageIntroDone()
+                        showStorageIntro = false
+                    }
                     com.onefilm.android.tv.compose.design.tvos.TvosStorageDialog(
                         onGrant = {
-                            ComposeDependencies.settingsDataSource.markStorageIntroDone()
                             showStorageIntro = false
-                            runCatching {
-                                startActivity(
-                                    Intent(
-                                        android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                        android.net.Uri.parse("package:$packageName"),
-                                    ),
-                                )
-                            }.onFailure {
-                                runCatching {
-                                    startActivity(
-                                        Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
-                                    )
+                            when {
+                                Build.VERSION.SDK_INT < 23 -> ComposeDependencies.settingsDataSource.markStorageIntroDone()
+                                Build.VERSION.SDK_INT >= 30 -> {
+                                    // API 30+ 跳转所有文件访问设置页；返回（ON_RESUME）确认已授予后才写完成标记。
+                                    storageGrantRequested = true
+                                    runCatching {
+                                        startActivity(
+                                            Intent(
+                                                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                                android.net.Uri.parse("package:$packageName"),
+                                            ),
+                                        )
+                                    }.onFailure {
+                                        runCatching {
+                                            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    // API 23–28 走运行时存储权限请求（原先误跳 API 30 的 MANAGE intent 导致静默失败）。
+                                    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                                        this@ComposeMainActivity,
+                                        android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                    if (granted) {
+                                        ComposeDependencies.settingsDataSource.markStorageIntroDone()
+                                    } else {
+                                        storagePermissionLauncher.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                                    }
                                 }
                             }
                         },
@@ -1162,7 +1160,7 @@ class ComposeMainActivity : ComponentActivity() {
                 }
                 if (showHomeSitePicker) {                    TvHomeSitePickerDialog(
                         options = remember(showHomeSitePicker) { ComposeDependencies.homeDataSource.sites() },
-                        onDismiss = { showHomeSitePicker = false },
+                        onDismiss = { showHomeSitePicker = false; homeCategoryFocusToken++ },
                         onPick = { key ->
                             showHomeSitePicker = false
                             if (ComposeDependencies.homeDataSource.setHomeSite(key)) {
