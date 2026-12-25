@@ -11,9 +11,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
-import com.onefilm.android.tv.compose.feature.config.ConfigScreen
+import com.onefilm.android.tv.compose.feature.config.TvSourcesScreen
 import com.onefilm.android.tv.compose.feature.library.LibraryScreen
-import com.onefilm.android.tv.compose.feature.lines.LinesScreen
 import com.onefilm.android.tv.compose.feature.netdisk.NetdiskScreen
 import com.onefilm.android.tv.compose.feature.settings.TvosSettingsScreen
 
@@ -52,30 +51,19 @@ fun OneFilmNavHost(
         }
         composable(Routes.LIBRARY) { libraryContent(0) }
         composable(Routes.HISTORY) { libraryContent(1) }
+        // 「配置」与「线路」合并为统一的「片源」页；保留两个旧路由兼容历史跳转。
         composable(Routes.CONFIG) {
-            ConfigScreen(
+            TvSourcesScreen(
                 dataSource = ComposeDependencies.settingsDataSource,
+                onConfigChanged = onConfigChanged,
                 onBack = { navController.popBackStack() },
-                onDone = {
-                    onConfigChanged()
-                    if (!navController.popBackStack(Routes.HOME, false)) {
-                        navController.navigate(Routes.HOME) { launchSingleTop = true }
-                    }
-                },
             )
         }
         composable(Routes.LINES) {
-            LinesScreen(
+            TvSourcesScreen(
                 dataSource = ComposeDependencies.settingsDataSource,
                 onConfigChanged = onConfigChanged,
-                onDone = {
-                    if (!navController.popBackStack(Routes.HOME, false)) {
-                        navController.navigate(Routes.HOME) { launchSingleTop = true }
-                    }
-                },
-                onOpenConfig = {
-                    navController.navigate(Routes.CONFIG) { launchSingleTop = true }
-                },
+                onBack = { navController.popBackStack() },
             )
         }
         composable(Routes.NETDISK) { netdiskContent() }

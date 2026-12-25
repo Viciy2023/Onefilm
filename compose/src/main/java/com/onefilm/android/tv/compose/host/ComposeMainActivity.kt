@@ -111,8 +111,7 @@ import androidx.compose.ui.focus.FocusRequester
 import com.onefilm.android.tv.compose.feature.category.CategoryCache
 import com.onefilm.android.tv.compose.feature.category.CategoryFilterController
 import com.onefilm.android.tv.compose.feature.category.CategoryPreloader
-import com.onefilm.android.tv.compose.feature.config.ConfigScreen
-import com.onefilm.android.tv.compose.feature.lines.LinesScreen
+
 import com.onefilm.android.tv.compose.feature.settings.SettingsScreen
 import com.onefilm.android.tv.compose.navigation.OneFilmNavHost
 import com.onefilm.android.tv.compose.navigation.Routes
@@ -503,7 +502,7 @@ class ComposeMainActivity : ComponentActivity() {
                         launchSingleTop = true
                     }
                 }
-                var showConfigDialog by remember { mutableStateOf(false) }
+
                 var showHomeSitePicker by remember { mutableStateOf(false) }
                 // 配置中心动作统一走 AppDialog 弹窗层（注册二维码 / 扫码登录 / Cookie 输入 / 清除）
                 var panLogin by remember { mutableStateOf<Triple<String, String, String>?>(null) }
@@ -548,7 +547,7 @@ class ComposeMainActivity : ComponentActivity() {
                         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                     }
                 }
-                var showLinesDialog by remember { mutableStateOf(false) }
+
                 var updateInfo by remember { mutableStateOf<com.onefilm.android.tv.compose.bridge.UpdateInfo?>(null) }
                 var updateProgress by remember { mutableIntStateOf(-1) }
                 var updateError by remember { mutableStateOf<String?>(null) }
@@ -697,6 +696,7 @@ class ComposeMainActivity : ComponentActivity() {
                                 currentRoute = route,
                                 brand = "ONEFILM",
                                 pageTitle = when {
+                                    route?.startsWith(Routes.CONFIG) == true || route?.startsWith(Routes.LINES) == true -> "片源"
                                     route?.startsWith(Routes.SETTINGS) == true -> "设置"
                                     route?.startsWith(Routes.HISTORY) == true -> "历史"
                                     route?.startsWith(Routes.LIBRARY) == true -> "收藏"
@@ -752,29 +752,7 @@ class ComposeMainActivity : ComponentActivity() {
                                 focusMenuToken = menuFocusToken,
                             )
                         }
-                        if (showConfigDialog) {
-                            ConfigScreen(
-                                dataSource = ComposeDependencies.settingsDataSource,
-                                onBack = { showConfigDialog = false },
-                                onDone = {
-                                    showConfigDialog = false
-                                    CategoryCache.clear()
-                                    homeViewModel.retry()
-                                },
-                                onConfigChanged = { CategoryCache.clear(); homeViewModel.retry() },
-                            )
-                        }
-                        if (showLinesDialog) {
-                            LinesScreen(
-                                dataSource = ComposeDependencies.settingsDataSource,
-                                onConfigChanged = { CategoryCache.clear(); homeViewModel.retry() },
-                                onDone = { showLinesDialog = false },
-                                onOpenConfig = {
-                                    showLinesDialog = false
-                                    showConfigDialog = true
-                                },
-                            )
-                        }
+
                     },
                     drawerOpen = drawerOpen,
                     onDrawerClose = {
@@ -791,8 +769,7 @@ class ComposeMainActivity : ComponentActivity() {
                         ) {
                             TvDrawer(
                                 currentRoute = route,
-                                configOpen = showConfigDialog,
-                                linesOpen = showLinesDialog,
+                                sourcesOpen = route?.startsWith(Routes.CONFIG) == true || route?.startsWith(Routes.LINES) == true,
                                 settingsOpen = route?.startsWith(Routes.SETTINGS) == true,
                                 firstFocus = drawerFirstFocus,
                                 onHistory = {
@@ -807,13 +784,9 @@ class ComposeMainActivity : ComponentActivity() {
                                     drawerOpen = false
                                     navController.navigate(Routes.NETDISK) { launchSingleTop = true }
                                 },
-                                onConfig = {
+                                onSources = {
                                     drawerOpen = false
-                                    showConfigDialog = true
-                                },
-                                onLines = {
-                                    drawerOpen = false
-                                    showLinesDialog = true
+                                    navController.navigate(Routes.CONFIG) { launchSingleTop = true }
                                 },
                                 onSettings = {
                                     drawerOpen = false
@@ -830,7 +803,7 @@ class ComposeMainActivity : ComponentActivity() {
                                 state = homeState,
                                 isTv = isTv,
                                 onRetry = homeViewModel::retry,
-                                onOpenConfig = { showConfigDialog = true },
+                                onOpenConfig = { navController.navigate(Routes.CONFIG) { launchSingleTop = true } },
                                 firstActionFocus = emptyActionFocus,
                                 onCardClick = { card ->
                                     // 只有备注里带网址的才是「打开网页」动作；其余按影片处理，

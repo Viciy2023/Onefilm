@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -64,15 +63,13 @@ import com.onefilm.android.tv.compose.design.tvos.TvosPalette
 @Composable
 fun TvDrawer(
     currentRoute: String?,
-    configOpen: Boolean,
-    linesOpen: Boolean,
+    sourcesOpen: Boolean,
     settingsOpen: Boolean,
     firstFocus: FocusRequester? = null,
     onHistory: () -> Unit,
     onFavorites: () -> Unit,
     onNetdisk: () -> Unit,
-    onConfig: () -> Unit,
-    onLines: () -> Unit,
+    onSources: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val dark = when (ThemeController.mode) {
@@ -131,18 +128,11 @@ fun TvDrawer(
         )
         GroupLabel("系统", p, badge = if (isLite) "LITE" else null)
         DrawerRow(
-            label = "配置",
+            label = "片源",
             icon = Icons.Outlined.Tune,
-            selected = configOpen,
+            selected = sourcesOpen,
             palette = p,
-            onClick = onConfig,
-        )
-        DrawerRow(
-            label = "线路",
-            icon = Icons.Outlined.SwapHoriz,
-            selected = linesOpen,
-            palette = p,
-            onClick = onLines,
+            onClick = onSources,
         )
         DrawerRow(
             label = "设置",
