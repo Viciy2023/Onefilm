@@ -16,6 +16,8 @@ import java.util.Map;
  */
 public class PyLoader {
 
+    private static volatile long lastNoticeAt;
+
     public PyLoader() {
     }
 
@@ -26,6 +28,14 @@ public class PyLoader {
     }
 
     public Spider getSpider(String key, String api, String ext) {
+        // 10 秒节流提示，避免列表/详情轮询刷屏；仅 LITE 桩内生效，不影响 TV/Mobile。
+        long now = System.currentTimeMillis();
+        if (now - lastNoticeAt > 10_000L) {
+            lastNoticeAt = now;
+            com.onefilm.android.tv.App.post(
+                    () -> com.onefilm.android.tv.utils.Notify.show("LITE 精简版不支持 Python(.py) 源，请在配置中心隐藏该站点")
+            );
+        }
         return new SpiderNull();
     }
 

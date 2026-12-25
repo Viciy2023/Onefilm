@@ -2,10 +2,12 @@ package com.onefilm.android.tv.player.extractor;
 
 import android.net.Uri;
 
+import com.onefilm.android.tv.App;
 import com.onefilm.android.tv.bean.Episode;
 import com.onefilm.android.tv.bean.Flag;
 import com.onefilm.android.tv.bean.Result;
 import com.onefilm.android.tv.bean.Vod;
+import com.onefilm.android.tv.utils.Notify;
 import com.onefilm.android.tv.utils.Task;
 
 import java.util.ArrayList;
@@ -69,9 +71,25 @@ public class Source {
         }
     }
 
+    private static volatile long lastLiteProtocolNoticeAt;
+
+    private static boolean isLiteUnsupportedProtocol(String url) {
+        if (url == null) return false;
+        String lower = url.toLowerCase(java.util.Locale.ROOT).trim();
+        return lower.startsWith("magnet:") || lower.startsWith("ed2k:") || lower.startsWith("thunder:") || lower.startsWith("tvbus:");
+    }
+
     public String fetch(Result result) throws Exception {
         Uri uri = result.getUrl().uri();
         String url = result.getUrl().v();
+        // 仅 LITE（无迅雷/TVBus 内核）遇到磁力/ed2k/tvbus 原始链接时给一次明确提示（节流 10s），TV/Mobile 不受影响。
+        if (App.get().getPackageName().endsWith(".lite") && isLiteUnsupportedProtocol(url)) {
+            long now = System.currentTimeMillis();
+            if (now - lastLiteProtocolNoticeAt > 10_000L) {
+                lastLiteProtocolNoticeAt = now;
+                App.post(() -> Notify.show("LITE 精简版不支持迅雷/磁力/电驴/tvbus 协议解析"));
+            }
+        }
         Extractor extractor = getExtractor(uri);
         if (extractor != null) result.setParse(0);
         if (extractor instanceof Video) result.setParse(1);

@@ -75,6 +75,10 @@ public final class PlaybackIntent {
             String pkgName = resolveInfo.activityInfo.packageName;
             if (pkgName.equals(App.get().getPackageName())) components.add(new ComponentName(pkgName, resolveInfo.activityInfo.name));
         }
-        return Intent.createChooser(intent, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, components.toArray(new ComponentName[0]));
+        Intent chooser = Intent.createChooser(intent, null);
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, components.toArray(new ComponentName[0]));
+        }
+        return chooser;
     }
 }

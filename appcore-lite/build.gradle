@@ -17,6 +17,13 @@ plugins {
  * 这样 `:app` 一个字都不用改，LITE 与 TV 端业务永远同源。
  */
 // 版本号唯一来源与 `:app` 相同：gradle.properties 的 onefilm.versionName / onefilm.versionCode
+def localProps = new Properties()
+def localPropsFile = rootProject.file('local.properties')
+if (localPropsFile.exists()) {
+    localPropsFile.withInputStream { localProps.load(it) }
+}
+def buglyAppIdLite = localProps['bugly.appId.lite'] ?: ''
+
 def appVersionName = project.findProperty('onefilm.versionName') ?: '0.1.7'
 def appVersionCode = (project.findProperty('onefilm.versionCode') ?: '8').toString().toInteger()
 def liteVersionName = "${appVersionName}-lite"
@@ -38,7 +45,7 @@ android {
         buildConfigField "int", "VERSION_CODE", "${appVersionCode}"
         buildConfigField "String", "APPLICATION_ID", '"com.onefilm.android.tv.lite"'
         buildConfigField "String", "UPDATE_STABLE_URL", "\"${liteUpdateUrl}\""
-        buildConfigField "String", "BUGLY_APP_ID", '""'
+        buildConfigField "String", "BUGLY_APP_ID", "\"${buglyAppIdLite}\""
         javaCompileOptions {
             annotationProcessorOptions {
                 arguments = [

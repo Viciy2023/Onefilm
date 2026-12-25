@@ -222,7 +222,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun load(): SettingsSnapshot {        ensureWallpaperLoadedIfNeeded()
         return SettingsSnapshot(
-        engineMpv = PlayerSetting.isMpv(),
+        engineMpv = PlayerSetting.isMpv() && isMpvAvailable(),
         background = PlayerSetting.getBackground(),
         bufferSeconds = PlayerSetting.getBuffer(),
         playTimeoutSeconds = PlayerSetting.getPlayTimeout(),
@@ -321,8 +321,12 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         Setting.putLiveFavorite(enabled)
     }
 
+    override fun isMpvAvailable(): Boolean =
+        runCatching { com.onefilm.android.tv.player.mpv.MpvUtil.isAvailable() }.getOrDefault(false)
+
     override fun setEngine(mpv: Boolean) {
-        PlayerSetting.putEngine(if (mpv) PlayerSetting.ENGINE_MPV else PlayerSetting.ENGINE_EXO)
+        val target = mpv && isMpvAvailable()
+        PlayerSetting.putEngine(if (target) PlayerSetting.ENGINE_MPV else PlayerSetting.ENGINE_EXO)
     }
 
     override fun setBackground(mode: Int) {
@@ -965,7 +969,8 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         com.onefilm.android.tv.utils.CrashLog.export(com.github.catvod.Init.context())
     }.getOrDefault("")
 
-    override fun shouldShowStorageIntro(): Boolean = !Setting.getStorageIntroDone()
+    override fun shouldShowStorageIntro(): Boolean =
+        !Setting.getStorageIntroDone() && android.os.Build.VERSION.SDK_INT >= 23
 
     override fun markStorageIntroDone() {
         Setting.putStorageIntroDone(true)

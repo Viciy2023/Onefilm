@@ -36,8 +36,8 @@ android {
         versionCode appVersionCode
         versionName "${appVersionName}-lite"
         manifestPlaceholders = [
-                BUGLY_APPID : "",
-                BUGLY_APPKEY: "",
+                BUGLY_APPID : (localProps['bugly.appId.lite'] ?: ''),
+                BUGLY_APPKEY: (localProps['bugly.appKey.lite'] ?: ''),
         ]
         ndk {
             // LITE 只出 armeabi-v7a 单包：5.x 电视/投影仪、手机（32 位运行时）都能装

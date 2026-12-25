@@ -36,14 +36,30 @@ public class Thunder implements Source.Extractor {
     public void exit() {
     }
 
-    public static class Parser {
+    /** 对齐 :app 的 record Parser(String url) 公开签名，但 LITE 恒不展开磁力列表。 */
+    public static class Parser implements Callable<List<Episode>> {
+
+        private final String url;
+
+        public Parser(String url) {
+            this.url = url;
+        }
+
+        public String url() {
+            return url;
+        }
 
         public static boolean match(String url) {
             return false;
         }
 
-        public static Callable<List<Episode>> get(String url) {
-            return () -> new ArrayList<>();
+        public static Parser get(String url) {
+            return new Parser(url);
+        }
+
+        @Override
+        public List<Episode> call() {
+            return new ArrayList<>();
         }
     }
 }

@@ -110,8 +110,11 @@ public class App extends Application implements Application.ActivityLifecycleCal
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setDanmakuDataSource(new com.onefilm.android.tv.composebridge.AppDanmakuDataSource());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setLegacyPlayerFactory(new com.onefilm.android.tv.composebridge.AppLegacyPlayerFactory());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setSettingsDataSource(new com.onefilm.android.tv.composebridge.AppSettingsDataSource(this));
-        com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setAiSubtitle(new com.onefilm.android.tv.composebridge.AppAiSubtitleBridge(this));
-        com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setAiModel(new com.onefilm.android.tv.composebridge.AppAiModelBridge(this));
+        // LITE 精简版不打包 ASR/AI 引擎，按契约保持 aiSubtitle / aiModel 为 null，设置页与菜单据此自动隐藏入口。
+        if (!getPackageName().endsWith(".lite")) {
+            com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setAiSubtitle(new com.onefilm.android.tv.composebridge.AppAiSubtitleBridge(this));
+            com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setAiModel(new com.onefilm.android.tv.composebridge.AppAiModelBridge(this));
+        }
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setLiveLauncher(new com.onefilm.android.tv.composebridge.AppLiveLauncher());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setExternalIntentHandler(new com.onefilm.android.tv.composebridge.AppExternalIntentHandler());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setNetdiskDataSource(new com.onefilm.android.tv.composebridge.AppNetdiskDataSource(this));
@@ -170,7 +173,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
      * <p>我们用的 {@code crashreport} 制品不含升级模块（没有 {@code Beta}），所以
      * 不会和 R2 那套强制升级打架；运营统计由 SDK 的 biz 模块自动上报活跃数据。
      *
-     * <p>AppID 来自 gradle.properties，按 flavor 通过 BuildConfig 注入。
+     * <p>AppID 来自 local.properties（不入库），按 flavor/模块通过 BuildConfig 注入；为空时跳过初始化。
      */
     private void initBugly() {
         try {

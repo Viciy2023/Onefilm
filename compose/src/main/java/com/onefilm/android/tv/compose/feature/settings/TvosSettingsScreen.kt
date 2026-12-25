@@ -273,9 +273,17 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val itemFocus = remember { List(20) { FocusRequester() } }
         val detailFocus = remember { FocusRequester() }
 
-        // 「网盘」设置项已从设置面板移除（索引 3 跳过），其余索引保持不变。
-        val navCategories = remember { CATALOG.withIndex().filter { it.index != 3 } }
-        LaunchedEffect(categoryIndex) { if (categoryIndex == 3) categoryIndex = 4 }
+        // 「网盘」设置项已从设置面板移除（索引 3 跳过）；AI字幕（索引 2）仅在注入 aiSubtitle bridge 时显示（LITE 不显示）。
+        val aiFeatureAvailable = ComposeDependencies.aiSubtitle != null
+        val mpvFeatureAvailable = remember {
+            runCatching { ComposeDependencies.settingsDataSource.isMpvAvailable() }.getOrDefault(true)
+        }
+        val navCategories = remember(aiFeatureAvailable) {
+            CATALOG.withIndex().filter { it.index != 3 && (it.index != 2 || aiFeatureAvailable) }
+        }
+        LaunchedEffect(categoryIndex) {
+            if (categoryIndex == 3 || (categoryIndex == 2 && !aiFeatureAvailable)) categoryIndex = 0
+        }
         val category = CATALOG[categoryIndex]
         var snapshot by remember {
             androidx.compose.runtime.mutableStateOf(
@@ -368,7 +376,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         // 这里要拼「5 秒」「30 天」等模板文案，需要 stringResource，
         // 所以用 inline 的 run 而不是 remember（列表很小，重算成本可忽略）。
         val catalogItems = run {
-            category.items.map { item ->
+            category.items
+                .filterNot { !aiFeatureAvailable && it.label == "AI字幕模型接口" }
+                .map { item ->
                 when {
                     categoryIndex == 2 -> when (item.label) {
                         "实时识别" -> item.copy(on = aiEnabled)
@@ -485,10 +495,16 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     categoryIndex == 6 -> when (item.label) {
                         "广告过滤" -> item.copy(on = snapshot?.adblock ?: true)
                         "直播频道收藏" -> item.copy(on = snapshot?.liveFavoriteEnabled ?: true)
-                        "播放引擎" -> item.copy(value = if (snapshot?.engineMpv == true) "MPV" else "Exo")
-                        "后台播放" -> item.copy(
-                            value = listOf("关闭", "后台", "PiP")[(snapshot?.background ?: 2).coerceIn(0, 2)],
+                        "播放引擎" -> item.copy(
+                            value = if (snapshot?.engineMpv == true && mpvFeatureAvailable) "MPV" else "Exo",
+                            options = if (mpvFeatureAvailable) listOf("Exo", "MPV") else listOf("Exo"),
                         )
+                        "后台播放" -> {
+                            val rawBg = (snapshot?.background ?: 2).coerceIn(0, 2)
+                            val bg = if (android.os.Build.VERSION.SDK_INT < 26 && rawBg == 2) 1 else rawBg
+                            val opts = if (android.os.Build.VERSION.SDK_INT < 26) listOf("关闭", "后台") else listOf("关闭", "后台", "PiP")
+                            item.copy(value = opts[bg], options = opts)
+                        }
                         "缓冲区" -> item.copy(value = stringResource(R.string.tvos_s002, snapshot?.bufferSeconds ?: 5))
                         "渲染方式" -> item.copy(
                             value = if (snapshot?.renderTexture == true) "Texture" else "Surface",

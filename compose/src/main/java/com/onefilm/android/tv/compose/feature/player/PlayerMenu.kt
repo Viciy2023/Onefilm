@@ -133,13 +133,15 @@ fun buildPlayerMenu(
     )
     add(PlayerMenuEntry(s(R.string.player_danmaku_settings), actions.onOpenDanmaku != null, MenuGlyph.Danmaku) { actions.onOpenDanmaku?.invoke() })
     val aiBridge = ComposeDependencies.aiSubtitle
-    add(
-        PlayerMenuEntry(
-            s(R.string.player_ai_subtitle),
-            aiBridge != null && actions.onOpenAiPanel != null,
-            MenuGlyph.Ai,
-        ) { actions.onOpenAiPanel?.invoke() },
-    )
+    if (aiBridge != null) {
+        add(
+            PlayerMenuEntry(
+                s(R.string.player_ai_subtitle),
+                actions.onOpenAiPanel != null,
+                MenuGlyph.Ai,
+            ) { actions.onOpenAiPanel?.invoke() },
+        )
+    }
     add(
         PlayerMenuEntry(
             session.speedText(session.speed),

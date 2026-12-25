@@ -140,6 +140,8 @@ interface SettingsDataSource {
     /** 缓存目录大小可能很大，后台计算，避免打开设置时阻塞主线程。 */
     suspend fun refreshCacheSize(): String = ""
 
+    /** 当前设备是否具备可用的 MPV 运行时（默认 true，未覆盖时保持原有可选行为）。 */
+    fun isMpvAvailable(): Boolean = true
     fun setEngine(mpv: Boolean)
     fun setBackground(mode: Int)
     fun setBufferSeconds(seconds: Int)
