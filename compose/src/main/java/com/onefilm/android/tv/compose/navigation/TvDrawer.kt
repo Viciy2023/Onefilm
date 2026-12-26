@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -78,20 +76,19 @@ fun TvDrawer(
         else -> isSystemInDarkTheme()
     }
     val p = if (dark) TvosDarkPalette else TvosLightPalette
-    val shape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
+    // 已确认窄面板预览：四角统一圆角、高度自适应包住 5 项，不拉成通高长条。
+    val shape = RoundedCornerShape(16.dp)
+    // 高不透明度底板：防止底图海报白色片名透过面板与「片源」等菜单文字重叠。
+    val drawerAlpha = maxOf(com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha, 0.96f)
     Column(
         modifier = Modifier
-            .fillMaxHeight()
-            .navigationBarsPadding()
-            .width(160.dp)
-            // 投影在裁剪外，让面板与内容分层，不再像一块实心板贴在画面上。
-            .shadow(elevation = 20.dp, shape = shape, clip = false)
+            // 预览宽 148px（1280 舞台）换算约 112.dp，比原 160.dp 窄约 30%。
+            .width(112.dp)
+            .shadow(elevation = 24.dp, shape = shape, clip = false)
             .clip(shape)
-            // 底色与页面底板一致（p.canvas），不再用 p.panel 亮一档；
-            // 透明度跟随「主题透明度」设置（默认 92%），代价是半透明时会被底下的内容轻微染色。
-            .background(p.canvas.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha))
+            .background(p.panel.copy(alpha = drawerAlpha))
             .border(1.dp, p.ring, shape)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         // LITE 包在「系统」分组标题右侧显示版本徽标（运行期按包名判断，两端共用一份代码）
@@ -121,7 +118,7 @@ fun TvDrawer(
         )
         Spacer(
             Modifier
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .padding(horizontal = 5.dp, vertical = 4.dp)
                 .fillMaxWidth()
                 .height(1.dp)
                 .background(p.sep),
@@ -141,13 +138,38 @@ fun TvDrawer(
             palette = p,
             onClick = onSettings,
         )
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = stringResource(R.string.drawer_hint),
-            fontSize = 10.sp,
-            color = p.label3,
-            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-        )
+        Spacer(Modifier.height(7.dp))
+        // 底部紧凑 MENU 键帽徽章：窄面板内单行不折行。
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(p.icoBg)
+                .padding(horizontal = 5.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            val keyShape = RoundedCornerShape(3.dp)
+            Text(
+                text = "MENU",
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                color = p.label2,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(keyShape)
+                    .background(p.panel)
+                    .border(1.dp, p.ring, keyShape)
+                    .padding(horizontal = 3.dp, vertical = 1.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = stringResource(R.string.drawer_close_compact),
+                fontSize = 10.sp,
+                color = p.label2,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -207,8 +229,8 @@ private fun DrawerRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(40.dp)
-            .clip(RoundedCornerShape(11.dp))
+            .height(38.dp)
+            .clip(RoundedCornerShape(10.dp))
             .background(background)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .clickable(
@@ -217,19 +239,19 @@ private fun DrawerRow(
                 onClick = onClick,
             )
             .focusable(interactionSource = interaction)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = foreground,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(17.dp),
         )
         Text(
             text = label,
-            fontSize = 16.sp,
+            fontSize = 15.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = foreground,
             maxLines = 1,

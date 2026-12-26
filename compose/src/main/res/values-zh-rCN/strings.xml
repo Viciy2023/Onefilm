@@ -602,6 +602,7 @@
     <string name="config_scan_push_note">扫码推送只作用于选中的这条线路；添加后可在这里切换。</string>
     <string name="drawer_group_content">内容</string>
     <string name="drawer_hint">三横/MENU 呼出 · 返回关闭</string>
+    <string name="drawer_close_compact">返回收起</string>
     <string name="library_fav_count">%1$d 部已收藏</string>
     <string name="library_fav_empty">在详情页按「加入收藏」后会出现在这里</string>
     <string name="library_history_count">%1$d 条记录</string>

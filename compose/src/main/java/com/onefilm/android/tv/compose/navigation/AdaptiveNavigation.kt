@@ -76,6 +76,13 @@ fun AdaptiveNavigation(
             Column(Modifier.fillMaxSize()) {
                 if (tvHeader != null) {
                     tvHeader()
+                    // 顶栏下方横向细分隔线：与 TvTopBar 内部竖分隔线同款 outline(0.35) 风格。
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                    )
                 } else if (showTabs) {
                     Row(
                         modifier = Modifier
@@ -102,16 +109,23 @@ fun AdaptiveNavigation(
                         Box(Modifier.weight(1f).statusBarsPadding()) {
                             content()
                             if (drawerOpen && drawer != null) {
-                                // 抽屉只在内容区（顶栏下方）展开，顶栏保持可见。
+                                // 抽屉只在内容区（顶栏下方、紧贴分隔线下方）展开，顶栏保持可见。
                                 val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                val drawerDark = when (com.onefilm.android.tv.compose.design.ThemeController.mode) {
+                                    0 -> false
+                                    1 -> true
+                                    else -> androidx.compose.foundation.isSystemInDarkTheme()
+                                }
                                 Box(
                                     Modifier
                                         .fillMaxSize()
+                                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = if (drawerDark) 0.38f else 0.24f))
                                         .clickable(interactionSource = interaction, indication = null, onClick = onDrawerClose),
                                 )
                                 Box(
                                     Modifier
-                                        .align(Alignment.CenterStart)
+                                        .align(Alignment.TopStart)
+                                        .padding(start = 20.dp, top = 0.dp)
                                         .onPreviewKeyEvent { event ->
                                             if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
                                                 event.key == androidx.compose.ui.input.key.Key.Menu

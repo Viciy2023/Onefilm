@@ -580,6 +580,7 @@
     <string name="config_scan_push_note">掃碼推送只作用於選中的這條線路；加入後可在這裡切換。</string>
     <string name="drawer_group_content">內容</string>
     <string name="drawer_hint">三橫/MENU 呼出 · 返回關閉</string>
+    <string name="drawer_close_compact">返回收起</string>
     <string name="library_fav_count">%1$d 部已收藏</string>
     <string name="library_fav_empty">在詳情頁按「加入收藏」後會出現在這裡</string>
     <string name="library_history_count">%1$d 筆記錄</string>

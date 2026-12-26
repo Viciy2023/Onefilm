@@ -602,6 +602,7 @@
     <string name="config_scan_push_note">Push applies to the selected line only; switch lines here once added.</string>
     <string name="drawer_group_content">Content</string>
     <string name="drawer_hint">≡/MENU to open · Back to close</string>
+    <string name="drawer_close_compact">Back to close</string>
     <string name="library_fav_count">%1$d favorites</string>
     <string name="library_fav_empty">Items appear here after you add them to favorites on a detail page</string>
     <string name="library_history_count">%1$d records</string>
