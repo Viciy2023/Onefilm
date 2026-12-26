@@ -701,7 +701,9 @@ class ComposeMainActivity : ComponentActivity() {
                                     route?.startsWith(Routes.HISTORY) == true -> "历史"
                                     route?.startsWith(Routes.LIBRARY) == true -> "收藏"
                                     route?.startsWith(Routes.NETDISK) == true -> "网盘"
-                                    route?.startsWith(Routes.SEARCH) == true -> "搜索"
+                                    // 与 PC 一致：SEARCH_QUERY（search?q={q}）为搜索结果页，SEARCH 才是搜索落地页。
+                                    route == Routes.SEARCH_QUERY -> "搜索结果"
+                                    route == Routes.SEARCH -> "搜索"
                                     else -> null
                                 },
                                 categories = feed?.categories.orEmpty(),
