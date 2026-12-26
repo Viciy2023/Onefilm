@@ -380,12 +380,6 @@ fun MobileApp() {
         }
     }
 
-    fun openLive() {
-        val activity = context as? Activity ?: return
-        // 统一入口：手机包默认新版直播页、TV 包默认旧页（AppLiveLauncher 内部按包名判断）
-        ComposeDependencies.liveLauncher.open(activity)
-    }
-
     LaunchedEffect(Unit) {
         // 磁盘快照在 IO 线程读取：命中就先垫首帧
         val cached = runCatching { ComposeDependencies.homeDataSource.cachedFeed() }.getOrNull()
@@ -530,10 +524,10 @@ fun MobileApp() {
         )
     }
 
-    LaunchedEffect(Unit) {
-        // Live is a direct action, not a retained Compose destination. Avoid restoring
-        // the old portrait placeholder after a process/config recreation.
-        if (tab == MobileTab.LIVE) tab = MobileTab.HOME
+    // 直播改为可停留的竖屏页面（保留在 MobileTab.LIVE 高亮），全屏时通知外层隐藏顶栏与底部导航。
+    var liveFullscreen by remember { mutableStateOf(false) }
+    LaunchedEffect(tab) {
+        if (tab != MobileTab.LIVE) liveFullscreen = false
     }
 
     BackHandler(enabled = categoryTarget != null) { categoryTarget = null }
@@ -594,12 +588,8 @@ fun MobileApp() {
                 onBack = { screen = MobileScreen.Root },
                 onSelectTab = { selected ->
                     exitSearch()
-                    if (selected == MobileTab.LIVE) {
-                        openLive()
-                    } else {
-                        categoryTarget = null
-                        tab = selected
-                    }
+                    categoryTarget = null
+                    tab = selected
                     screen = MobileScreen.Root
                 },
                 onCardClick = { card ->
@@ -665,14 +655,15 @@ fun MobileApp() {
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
+            .then(if (liveFullscreen) Modifier else Modifier.statusBarsPadding()),
     ) {
         // 设置子页不显示品牌行（预览 05–15 直接以「‹ 标题」起页），分类页同理（预览 02）。
-        if (!(tab == MobileTab.SETTINGS && settingsSubpage) && categoryTarget == null) {
+        // 竖屏直播使用自带标题与搜索框的独立页面，横屏全屏时隐藏外层框架。
+        if (!liveFullscreen && tab != MobileTab.LIVE && !(tab == MobileTab.SETTINGS && settingsSubpage) && categoryTarget == null) {
             MobileTopBar()
         }
-        // 搜索栏固定在品牌行下方；设置、继续观看、分类页不显示（预览 04–15、17–19、02 都没有搜索区）。
-        if (tab != MobileTab.SETTINGS && tab != MobileTab.LIBRARY && categoryTarget == null) {
+        // 搜索栏固定在品牌行下方；设置、继续观看、直播、分类页不显示（预览 04–15、17–19、02 都没有搜索区）。
+        if (!liveFullscreen && tab != MobileTab.SETTINGS && tab != MobileTab.LIBRARY && tab != MobileTab.LIVE && categoryTarget == null) {
             MobileSearchBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
@@ -731,7 +722,13 @@ fun MobileApp() {
                             screen = MobileScreen.NetdiskPlayer()
                         },
                     )
-                    MobileTab.LIVE -> MobileLiveScreen(onOpen = ::openLive)
+                    MobileTab.LIVE -> com.onefilm.android.tv.mobileui.live.MobileLivePortraitScreen(
+                        onFullscreenChange = { fs -> liveFullscreen = fs },
+                        onOpenSourceSettings = {
+                            categoryTarget = null
+                            tab = MobileTab.SETTINGS
+                        },
+                    )
                     // 手机设置直接复用 TV 的设置页：同一套分组与设置项，TV 侧更新自动同步。
                     MobileTab.SETTINGS -> SettingsScreen(
                         dataSource = ComposeDependencies.settingsDataSource,
@@ -759,25 +756,23 @@ fun MobileApp() {
                 }
             }
         }
-        // 导航栏与内容之间加一条细分隔线。
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        )
-        MobileNavBar(
-            selected = tab,
-            onSelect = { selected ->
-                exitSearch()
-                if (selected == MobileTab.LIVE) {
-                    openLive()
-                } else {
+        if (!liveFullscreen) {
+            // 导航栏与内容之间加一条细分隔线。
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            )
+            MobileNavBar(
+                selected = tab,
+                onSelect = { selected ->
+                    exitSearch()
                     categoryTarget = null
                     tab = selected
-                }
-            },
-        )
+                },
+            )
+        }
     }
 }
 
@@ -1487,21 +1482,6 @@ private fun formatClock(ms: Long): String {
     val m = (total % 3600) / 60
     val s = total % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
-}
-
-@Composable
-private fun MobileLiveScreen(onOpen: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(R.string.nav_live), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.mobile_live_desc), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onOpen) { Text(stringResource(R.string.mobile_live_open)) }
-    }
 }
 
 @Composable
