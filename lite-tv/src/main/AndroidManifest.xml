@@ -8,7 +8,8 @@
     <application
         android:name="com.onefilm.android.tv.lite.LiteApp"
         android:label="壹家影院 LITE"
-        tools:replace="android:label,android:name">
+        android:banner="@drawable/ic_banner_lite"
+        tools:replace="android:label,android:name,android:banner">
 
         <!--
           ComposeMainActivity 由 `:compose` 模块的 manifest 声明；
