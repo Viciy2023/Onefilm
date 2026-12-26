@@ -703,7 +703,7 @@ class ComposeMainActivity : ComponentActivity() {
                                     route?.startsWith(Routes.NETDISK) == true -> "网盘"
                                     // 与 PC 一致：SEARCH_QUERY（search?q={q}）为搜索结果页，SEARCH 才是搜索落地页。
                                     route == Routes.SEARCH_QUERY -> "搜索结果"
-                                    route == Routes.SEARCH -> "搜索"
+                                    route == Routes.SEARCH -> if (searchResultVisible) "搜索结果" else "搜索"
                                     else -> null
                                 },
                                 categories = feed?.categories.orEmpty(),
