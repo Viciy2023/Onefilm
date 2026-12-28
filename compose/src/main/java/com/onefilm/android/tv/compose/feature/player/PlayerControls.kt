@@ -300,6 +300,7 @@ fun PlayerControls(
     var showDescription by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
     var subtitleLoading by remember { mutableStateOf(false) }
+    var subtitleSearchToken by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var subtitleList by remember {
         mutableStateOf<List<com.onefilm.android.tv.compose.bridge.SubtitleCandidate>>(emptyList())
     }
@@ -493,14 +494,22 @@ fun PlayerControls(
     fun openSubtitleSearch() {
         showSubtitleSettings = false
         openFromMore()
+        val token = ++subtitleSearchToken
         subtitleLoading = true
         showSubtitleSearch = true
         subtitleList = emptyList()
         scope.launch {
-            val repo = ComposeDependencies.subtitleRepository
-            val keyword = com.onefilm.android.tv.core.danmaku.DanmakuQuery.bestName(session.title)
-            subtitleList = runCatching { repo.search(keyword) }.getOrDefault(emptyList())
-            subtitleLoading = false
+            try {
+                val repo = ComposeDependencies.subtitleRepository
+                val keyword = com.onefilm.android.tv.core.danmaku.DanmakuQuery.bestName(session.title)
+                val result = kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+                    runCatching { repo.search(keyword) }.getOrDefault(emptyList())
+                } ?: emptyList()
+                if (token == subtitleSearchToken) subtitleList = result
+            } finally {
+                // 无论完成/超时/被取消，只有最新一次请求能复位 loading，防止永久卡死
+                if (token == subtitleSearchToken) subtitleLoading = false
+            }
         }
     }
 
@@ -1355,19 +1364,33 @@ fun PlayerControls(
                                     .then(if (index == 0) Modifier.focusRequester(subtitleSearchFirstFocus) else Modifier),
                             ) {
                                 scope.launch {
+                                    val token = ++subtitleSearchToken
                                     subtitleLoading = true
-                                    val repo = ComposeDependencies.subtitleRepository
-                                    val files = runCatching { repo.files(item.id) }.getOrDefault(emptyList())
-                                    val target = files.firstOrNull { it.url.isNotBlank() }
-                                    val path = if (target != null) {
-                                        runCatching { repo.download(target) }.getOrNull()
-                                    } else {
-                                        null
-                                    }
-                                    subtitleLoading = false
-                                    if (!path.isNullOrBlank() && target != null) {
-                                        session.addSubtitle(target.name, path, target.lang)
-                                        showSubtitleSearch = false
+                                    try {
+                                        val repo = ComposeDependencies.subtitleRepository
+                                        val files = runCatching { repo.files(item.id) }.getOrDefault(emptyList())
+                                        val target = files.firstOrNull { it.url.isNotBlank() }
+                                        val path = if (target != null) {
+                                            kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+                                                runCatching { repo.download(target) }.getOrNull()
+                                            }
+                                        } else {
+                                            null
+                                        }
+                                        if (token == subtitleSearchToken) {
+                                            if (!path.isNullOrBlank() && target != null) {
+                                                session.addSubtitle(target.name, path, target.lang)
+                                                showSubtitleSearch = false
+                                            } else {
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    if (files.isEmpty()) "该字幕未提供可下载文件" else "字幕下载失败或超时，请重试",
+                                                    android.widget.Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                        }
+                                    } finally {
+                                        if (token == subtitleSearchToken) subtitleLoading = false
                                     }
                                 }
                             }
@@ -1507,18 +1530,39 @@ fun PlayerControls(
                 devices = dlnaDevices,
                 loading = dlnaLoading,
                 onDismiss = { showDlna = false },
+                onRefresh = {
+                    val source = ComposeDependencies.dlnaDataSource ?: return@DlnaPopup
+                    dlnaLoading = true
+                    dlnaDevices = emptyList()
+                    scope.launch {
+                        dlnaDevices = runCatching { source.devices() }.getOrDefault(emptyList())
+                        dlnaLoading = false
+                    }
+                },
                 onPick = { device ->
                     val source = ComposeDependencies.dlnaDataSource
-                    val url = session.url
+                    val url = session.url?.takeIf { it.isNotBlank() }
                     if (source != null && url != null) {
-                        source.cast(
+                        // 携带防盗链 headers，且只有电视确认 Play 成功后才暂停本地；失败保持本地继续播并提示原因
+                        source.castWithCallback(
                             deviceId = device.id,
                             title = session.title,
                             url = url,
                             positionMs = session.positionMs(),
-                            headers = emptyMap(),
-                        )
-                        session.playerState.value?.pause()
+                            headers = session.castHeaders,
+                        ) { success, message ->
+                            if (success) {
+                                session.playerState.value?.pause()
+                            } else {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "投屏失败，已保持本地播放" + (if (!message.isNullOrBlank()) "：$message" else ""),
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    } else if (url.isNullOrBlank()) {
+                        android.widget.Toast.makeText(context, "当前播放地址为空，无法投屏", android.widget.Toast.LENGTH_SHORT).show()
                     }
                     showDlna = false
                 },

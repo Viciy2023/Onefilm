@@ -120,6 +120,8 @@ fun MobilePlayerScreen(onBack: () -> Unit) {
                     modifier = sideModifier,
                 )
                 if (locked) {
+                    // 锁屏时拦截系统返回：只消费返回键保持锁屏，绝不退出播放页（防误触破锁）
+                    androidx.activity.compose.BackHandler(enabled = true) { }
                     MobilePlayerLockLayer { locked = false }
                 }
             }

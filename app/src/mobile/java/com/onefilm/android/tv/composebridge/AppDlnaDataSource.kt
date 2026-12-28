@@ -27,9 +27,30 @@ class AppDlnaDataSource : DlnaDataSource {
         positionMs: Long,
         headers: Map<String, String>,
     ) {
+        castWithCallback(deviceId, title, url, positionMs, headers) { _, _ -> }
+    }
+
+    override fun castWithCallback(
+        deviceId: String,
+        title: String,
+        url: String,
+        positionMs: Long,
+        headers: Map<String, String>,
+        onResult: (success: Boolean, message: String?) -> Unit,
+    ) {
         android.util.Log.i("OneFilmCast", "cast title=$title positionMs=$positionMs url=$url")
         val manager = DLNACastManager.get()
-        val device = manager.registered.firstOrNull { it.uuid == deviceId } ?: return
-        DLNACast(CastVideo(title, url, positionMs, headers), Runnable {}).cast(device)
+        val device = manager.registered.firstOrNull { it.uuid == deviceId }
+        if (device == null) {
+            onResult(false, "投屏设备不在线")
+            return
+        }
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        DLNACast(
+            CastVideo(title, url, positionMs, headers),
+            Runnable { if (done.compareAndSet(false, true)) onResult(true, null) },
+        ).cast(device) { msg ->
+            if (done.compareAndSet(false, true)) onResult(false, msg ?: "投屏失败")
+        }
     }
 }

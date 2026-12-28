@@ -55,10 +55,9 @@ class AppDanmakuDataSource : DanmakuDataSource {
         transparency = DanmakuSetting.getTransparency(),
         durationMs = DanmakuSetting.getDurationMs(),
         lines = DanmakuSetting.getMaxScrollLines(),
-        blockWords = (com.github.catvod.utils.Prefers.getString("compose_danmaku_block_words") ?: "")
-            .split(",")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() },
+        blockWords = com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.parseBlockWords(
+            com.github.catvod.utils.Prefers.getString("compose_danmaku_block_words") ?: "",
+        ),
         load = DanmakuSetting.isLoad(),
         auto = DanmakuSetting.isAuto(),
         apiConfigured = DanmakuSetting.getEffectiveApiUrl()?.isNotBlank() == true,

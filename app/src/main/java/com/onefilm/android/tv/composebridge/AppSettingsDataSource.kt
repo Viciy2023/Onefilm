@@ -336,6 +336,16 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     override fun isSoftDecodeAvailable(): Boolean =
         runCatching { com.onefilm.android.tv.player.SoftDecodeSupport.isSoftDecodeMenuAvailable() }.getOrDefault(false)
 
+    override fun isPreloadNextEnabled(): Boolean =
+        runCatching { com.onefilm.android.tv.setting.PreloadSetting.isNextEpisodeEnabled() }.getOrDefault(true)
+
+    override fun getSubtitleSearchToken(): String =
+        runCatching { com.onefilm.android.tv.setting.SubtitleSetting.getEffectiveToken() }.getOrDefault("")
+
+    override fun setSubtitleSearchToken(token: String) {
+        com.onefilm.android.tv.setting.SubtitleSetting.putSearchToken(token.trim())
+    }
+
     override fun setEngine(mpv: Boolean) {
         val target = mpv && isMpvAvailable()
         PlayerSetting.putEngine(if (target) PlayerSetting.ENGINE_MPV else PlayerSetting.ENGINE_EXO)

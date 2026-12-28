@@ -129,7 +129,9 @@ object PlaybackSession {
         private set
     var softwareDecode by mutableStateOf(false)
         private set
-    var textureRender by mutableStateOf(false)
+    var textureRender by mutableStateOf(
+        runCatching { ComposeDependencies.settingsDataSource.load().renderTexture }.getOrDefault(false),
+    )
         private set
     var engineMpv by mutableStateOf(false)
         private set
@@ -148,6 +150,7 @@ object PlaybackSession {
     var endingMs by mutableLongStateOf(0L)
         private set
 
+    val castHeaders: Map<String, String> get() = currentHeaders
     val player: Player? get() = playerHolder
     val legacyPlayer: LegacyPlayer? get() = legacy
     val url: String? get() = currentUrl
@@ -175,7 +178,8 @@ object PlaybackSession {
             }
             if (state == Player.STATE_ENDED) {
                 isPlaying = false
-                saveHistory()
+                // 自然播完将当前集历史进度归零（已看完标记），下次重进从头播而非从片尾播
+                saveHistory(overridePositionMs = 0L)
                 // 自然播完也要自动下一集（片尾标记之外的第二道保险）
                 val context = appContext
                 if (context != null && currentIndex + 1 < queue.size) {
@@ -305,6 +309,8 @@ object PlaybackSession {
     fun toggleRenderMode() {
         textureRender = !textureRender
         legacy?.setRender(if (textureRender) 1 else 0)
+        // 回写持久化偏好，避免下次进入被旧设置覆盖
+        runCatching { ComposeDependencies.settingsDataSource.setRenderTexture(textureRender) }
     }
 
     fun cycleResizeMode() {
@@ -318,19 +324,23 @@ object PlaybackSession {
             subtitleLabel = str(R.string.player_no_subtitle)
             return
         }
-        if (!subtitleOff) {
-            val selected = tracks.firstOrNull { it.selected }
-            if (selected != null) {
-                legacy?.selectTrack(selected.copy(selected = false))
+        val selectedIdx = tracks.indexOfFirst { it.selected }
+        val target = PlaybackLogicRules.nextSubtitleTarget(selectedIdx, subtitleOff || selectedIdx < 0, tracks.size)
+        when {
+            target == PlaybackLogicRules.NO_TRACKS -> subtitleLabel = str(R.string.player_no_subtitle)
+            target == PlaybackLogicRules.TURN_OFF -> {
+                val current = tracks.getOrNull(selectedIdx) ?: tracks.first()
+                legacy?.selectTrack(current.copy(selected = false))
                 subtitleOff = true
                 subtitleLabel = str(R.string.common_off)
-                return
+            }
+            else -> {
+                val next = tracks.getOrNull(target) ?: tracks.first()
+                legacy?.selectTrack(next.copy(selected = true))
+                subtitleOff = false
+                subtitleLabel = next.name
             }
         }
-        val next = tracks.firstOrNull { !it.selected } ?: tracks.first()
-        legacy?.selectTrack(next.copy(selected = true))
-        subtitleOff = false
-        subtitleLabel = next.name
     }
 
     val subtitleScale: Float get() = legacy?.subtitleScale() ?: 1f
@@ -466,7 +476,7 @@ object PlaybackSession {
         currentIndex = currentIndex.coerceIn(0, (next.second.size - 1).coerceAtLeast(0))
         error = null
         lineSwitchUsed = 0
-        scope.launch { playEpisode(ctx, currentIndex, resolver) }
+        scope.launch { playEpisode(ctx, currentIndex, resolver, overrideStartMs = positionMs()) }
     }
 
     /** 当前可用的线路名（供播放器线路面板使用）。 */
@@ -483,7 +493,7 @@ object PlaybackSession {
         currentIndex = currentIndex.coerceIn(0, (target.second.size - 1).coerceAtLeast(0))
         error = null
         lineSwitchUsed = 0
-        scope.launch { playEpisode(ctx, currentIndex, resolver) }
+        scope.launch { playEpisode(ctx, currentIndex, resolver, overrideStartMs = positionMs()) }
     }
 
     private fun tryNextLine(): Boolean {
@@ -498,7 +508,7 @@ object PlaybackSession {
         currentIndex = currentIndex.coerceIn(0, (next.second.size - 1).coerceAtLeast(0))
         autoRetryLeft = AUTO_RETRY_MAX
         error = str(R.string.player_line_unavailable, next.first)
-        scope.launch { playEpisode(ctx, currentIndex, resolver) }
+        scope.launch { playEpisode(ctx, currentIndex, resolver, overrideStartMs = positionMs()) }
         return true
     }
 
@@ -543,21 +553,28 @@ object PlaybackSession {
         target.player?.play()
     }
 
-    fun playEpisode(context: Context, index: Int, resolver: PlaybackResolver) {
+    private var playGeneration: Int = 0
+    private var playEpisodeJob: kotlinx.coroutines.Job? = null
+
+    fun playEpisode(context: Context, index: Int, resolver: PlaybackResolver, overrideStartMs: Long? = null) {
         resolverRef = resolver
         val item = queue.getOrNull(index) ?: return
         val key = siteKey
         val flag = flagName
         error = null
-        scope.launch {
+        playEpisodeJob?.cancel()
+        val generation = ++playGeneration
+        playEpisodeJob = scope.launch {
             val resolved = resolvePlayable(resolver, key, flag, item.url)
+            // 代次校验：慢响应回来时若用户已点了别的集/线路，直接丢弃不覆盖新起播
+            if (generation != playGeneration) return@launch
             if (resolved == null) {
                 error = str(R.string.player_episode_resolve_failed)
                 return@launch
             }
             currentIndex = index
             val history = historyStore?.find(key, vodId)
-            val start = if (history?.episodeUrl == item.url) {
+            val start = overrideStartMs ?: if (history?.episodeUrl == item.url) {
                 maxOf(history.positionMs, history.openingMs)
             } else {
                 history?.openingMs ?: 0L
@@ -581,6 +598,7 @@ object PlaybackSession {
 
     /** 解析下一集地址并交给旧 PlayerManager 预加载。 */
     fun preloadNext(resolver: PlaybackResolver) {
+        if (!runCatching { ComposeDependencies.settingsDataSource.isPreloadNextEnabled() }.getOrDefault(true)) return
         val next = queue.getOrNull(currentIndex + 1) ?: return
         val key = siteKey
         val flag = flagName
@@ -588,7 +606,7 @@ object PlaybackSession {
             val resolved = resolver.resolve(key, flag, next.url) ?: return@launch
             // 需要解析的地址预加载代价太大（会起 WebView），等真正切集时再解析
             if (resolved.needParse) return@launch
-            legacy?.preload(resolved.url, key, title)
+            legacy?.preloadWithHeaders(resolved.url, key, title, resolved.headers)
         }
     }
 
@@ -779,10 +797,20 @@ object PlaybackSession {
     fun enforceMarkers() {
         val target = playerHolder ?: return
         if (!openingApplied && openingMs > 1_000L && durationMs > 0L) {
-            if (target.currentPosition < openingMs - 1_500L) target.seekTo(openingMs)
+            // 只有位于合理片头区间（<=20% 时长）才自动跳，剧中间误标不强行跳转
+            if (PlaybackLogicRules.shouldSkipOpening(openingMs, durationMs) && target.currentPosition < openingMs - 1_500L) {
+                target.seekTo(openingMs)
+            }
             openingApplied = true
         }
-        if (!endingApplied && endingMs > 1_000L && target.currentPosition >= endingMs) {
+        if (!endingApplied && endingMs > 1_000L) {
+            // 只有位于合理片尾区间（>=70% 时长）才触发跳集，剧中间误标不触发连环跳
+            if (!PlaybackLogicRules.shouldTriggerEnding(endingMs, durationMs, target.currentPosition)) {
+                // 不在合理片尾区间：本次不触发自动跳集（标记值保留供用户手动管理）
+                if (endingMs >= durationMs || durationMs <= 0L) return
+                endingApplied = true
+                return
+            }
             endingApplied = true
             val context = appContext
             if (context != null && currentIndex + 1 < queue.size) {
@@ -795,11 +823,11 @@ object PlaybackSession {
         }
     }
 
-    fun saveHistory() {
+    fun saveHistory(overridePositionMs: Long? = null) {
         val item = queue.getOrNull(currentIndex) ?: return
-        val position = positionMs()
+        val position = overridePositionMs ?: positionMs()
         val duration = durationMs
-        if (position <= 0L || duration <= 0L) return
+        if (duration <= 0L || (overridePositionMs == null && position <= 0L)) return
         historyStore?.save(
             key = siteKey,
             id = vodId,

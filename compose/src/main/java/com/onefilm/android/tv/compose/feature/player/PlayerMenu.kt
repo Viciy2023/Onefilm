@@ -114,7 +114,9 @@ fun buildPlayerMenu(
             )
         }
         add(PlayerMenuEntry(s(R.string.player_refresh), glyph = MenuGlyph.Refresh) { session.retry() })
-        add(PlayerMenuEntry(s(R.string.player_cast), glyph = MenuGlyph.Cast) { actions.onDlna() })
+        if (ComposeDependencies.dlnaDataSource != null) {
+            add(PlayerMenuEntry(s(R.string.player_cast), glyph = MenuGlyph.Cast) { actions.onDlna() })
+        }
         if (softDecodeAvailable) {
             add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel), glyph = MenuGlyph.Decode) { session.toggleDecode() })
         }
@@ -193,8 +195,12 @@ fun buildPlayerMenu(
     add(PlayerMenuEntry(s(R.string.player_edition), actions.onOpenEditions != null, MenuGlyph.Edition) { actions.onOpenEditions?.invoke() })
     add(PlayerMenuEntry(s(R.string.player_chapter), actions.onOpenChapters != null, MenuGlyph.Chapter) { actions.onOpenChapters?.invoke() })
     add(PlayerMenuEntry(s(R.string.player_track_panel), actions.onOpenTracks != null, MenuGlyph.Tracks) { actions.onOpenTracks?.invoke() })
-    add(PlayerMenuEntry(s(R.string.player_pip), glyph = MenuGlyph.Pip) { actions.onPip() })
-    add(PlayerMenuEntry(s(R.string.player_cast), glyph = MenuGlyph.Cast) { actions.onDlna() })
+    if (android.os.Build.VERSION.SDK_INT >= 26) {
+        add(PlayerMenuEntry(s(R.string.player_pip), glyph = MenuGlyph.Pip) { actions.onPip() })
+    }
+    if (ComposeDependencies.dlnaDataSource != null) {
+        add(PlayerMenuEntry(s(R.string.player_cast), glyph = MenuGlyph.Cast) { actions.onDlna() })
+    }
     add(PlayerMenuEntry(s(R.string.player_quality, session.qualityLabel), actions.onOpenQuality != null, MenuGlyph.Quality) { actions.onOpenQuality?.invoke() })
     add(
         PlayerMenuEntry(

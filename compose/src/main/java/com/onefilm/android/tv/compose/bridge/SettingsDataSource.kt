@@ -144,6 +144,11 @@ interface SettingsDataSource {
     fun isMpvAvailable(): Boolean = true
     /** 当前包是否内置了可用的软解扩展（LITE 无软解扩展返回 false 隐藏软硬解切换假入口）。 */
     fun isSoftDecodeAvailable(): Boolean = true
+    /** 「预加载下一集」开关真实值。 */
+    fun isPreloadNextEnabled(): Boolean = true
+    /** 字幕搜索 Token（供后续手机端输入设置挂载使用）。 */
+    fun getSubtitleSearchToken(): String = ""
+    fun setSubtitleSearchToken(token: String) {}
     fun setEngine(mpv: Boolean)
     fun setBackground(mode: Int)
     fun setBufferSeconds(seconds: Int)

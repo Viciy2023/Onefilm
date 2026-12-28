@@ -66,7 +66,7 @@ class LiveUiSession(
 
     override val legacyPlayer: LegacyPlayer get() = legacy
 
-    override val url: String? get() = null
+    override val url: String? get() = player?.currentMediaItem?.localConfiguration?.uri?.toString()
     override val siteKey: String get() = "live"
     override val vodId: String get() = channelProvider()?.name.orEmpty()
     override val title: String get() = channelProvider()?.show.orEmpty()

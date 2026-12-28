@@ -21,6 +21,8 @@ import com.onefilm.android.tv.compose.bridge.PlayOption
  * - 直播必须使用独立实例，禁止写进 [PlaybackSession] 单例。
  */
 interface PlayerUiSession {
+    /** 投屏携带的防盗链请求头（默认空 map，点播会话返回当前播放 headers）。 */
+    val castHeaders: Map<String, String> get() = emptyMap()
 
     /** 直播会话：菜单裁剪与行为分支用。点播默认 false。 */
     val isLive: Boolean get() = false
@@ -130,6 +132,7 @@ object VodUiSession : PlayerUiSession {
     override val player: Player? get() = PlaybackSession.player
     override val playerState: State<Player?> = derivedStateOf { PlaybackSession.player }
     override val legacyPlayer: LegacyPlayer? get() = PlaybackSession.legacyPlayer
+    override val castHeaders: Map<String, String> get() = PlaybackSession.castHeaders
 
     override val url: String? get() = PlaybackSession.url
     override val siteKey: String get() = PlaybackSession.siteKey

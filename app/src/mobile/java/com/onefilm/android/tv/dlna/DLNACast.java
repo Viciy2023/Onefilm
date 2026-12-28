@@ -26,13 +26,21 @@ import java.util.Locale;
 public record DLNACast(CastVideo video, Runnable runnable) {
 
     public void cast(Device item) {
+        cast(item, null);
+    }
+
+    /** 带失败回调的投屏：Play 成功后才执行 runnable 成功回调，失败通知调用方 onFailure 以便本地继续播放。 */
+    public void cast(Device item, java.util.function.Consumer<String> onFailure) {
         DLNACastManager mgr = DLNACastManager.get();
         ControlPoint control = mgr.getControlPoint();
         RemoteService service = mgr.findAVTransport(item);
         if (service != null && control != null) {
-            control.execute(uriAction(control, service));
+            control.execute(uriAction(control, service, onFailure));
         } else {
-            App.post(() -> Notify.show(R.string.device_offline));
+            App.post(() -> {
+                Notify.show(R.string.device_offline);
+                if (onFailure != null) onFailure.accept("device offline");
+            });
         }
     }
 
@@ -48,21 +56,24 @@ public record DLNACast(CastVideo video, Runnable runnable) {
         }
     }
 
-    private SetAVTransportURI uriAction(ControlPoint control, RemoteService service) {
+    private SetAVTransportURI uriAction(ControlPoint control, RemoteService service, java.util.function.Consumer<String> onFailure) {
         return new SetAVTransportURI(service, video.url(), buildMetaData()) {
             @Override
             public void success(ActionInvocation i) {
-                control.execute(playAction(control, service));
+                control.execute(playAction(control, service, onFailure));
             }
 
             @Override
             public void failure(ActionInvocation i, UpnpResponse r, String msg) {
-                App.post(() -> Notify.show(msg));
+                App.post(() -> {
+                    Notify.show(msg);
+                    if (onFailure != null) onFailure.accept(msg);
+                });
             }
         };
     }
 
-    private Play playAction(ControlPoint control, RemoteService service) {
+    private Play playAction(ControlPoint control, RemoteService service, java.util.function.Consumer<String> onFailure) {
         return new Play(service) {
             @Override
             public void success(ActionInvocation i) {
@@ -76,7 +87,10 @@ public record DLNACast(CastVideo video, Runnable runnable) {
 
             @Override
             public void failure(ActionInvocation i, UpnpResponse r, String msg) {
-                App.post(() -> Notify.show(msg));
+                App.post(() -> {
+                    Notify.show(msg);
+                    if (onFailure != null) onFailure.accept(msg);
+                });
             }
         };
     }

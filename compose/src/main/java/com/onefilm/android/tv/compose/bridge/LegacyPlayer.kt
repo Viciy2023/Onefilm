@@ -15,6 +15,10 @@ data class LegacyTrack(
     val codec: String = "",
     /** 声道数；0 表示未知。 */
     val channels: Int = 0,
+    /** 在 currentTracks.groups 中的组序号（-1 表示未知回退按 format 匹配），用于精确选轨防串轨。 */
+    val groupIndex: Int = -1,
+    /** 在该 Tracks.Group 内的轨道序号。 */
+    val indexInGroup: Int = -1,
 )
 
 /** 媒体章节（MKV/MP4 内嵌）。timeMs 为 -1 表示没有时间点。 */
@@ -80,6 +84,10 @@ interface LegacyPlayer {
     fun audioOffset(): Long
     fun setDanmakuEnabled(enabled: Boolean)
     fun preload(url: String, key: String, title: String)
+    /** 带防盗链 headers 的预加载；默认回退原 preload 保持实现类兼容。 */
+    fun preloadWithHeaders(url: String, key: String, title: String, headers: Map<String, String>) {
+        preload(url, key, title)
+    }
 
     /** 挂载外挂字幕（本地路径或远程 http 地址）。 */
     fun addSubtitle(name: String, url: String, lang: String) {}

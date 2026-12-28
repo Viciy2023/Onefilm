@@ -447,6 +447,7 @@ internal fun DlnaPopup(
     loading: Boolean,
     onDismiss: () -> Unit,
     onPick: (DlnaDevice) -> Unit,
+    onRefresh: (() -> Unit)? = null,
 ) {
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(devices, loading) {
@@ -456,7 +457,13 @@ internal fun DlnaPopup(
         }
     }
     Box(
-        Modifier.fillMaxSize().padding(end = 14.dp, bottom = 64.dp),
+        Modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+            ) { onDismiss() }
+            .padding(end = 14.dp, bottom = 64.dp),
         contentAlignment = Alignment.BottomEnd,
     ) {
         Column(
@@ -464,9 +471,23 @@ internal fun DlnaPopup(
                 .widthIn(max = 1220.dp)
                 .clip(RoundedCornerShape(26.dp))
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                ) { /* 消费卡片内部点击，不冒泡触发外部关闭 */ }
                 .focusGroup()
                 .padding(horizontal = 28.dp, vertical = 30.dp),
         ) {
+            if (onRefresh != null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Text(
+                        text = stringResource(R.string.player_refresh),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 13.sp,
+                        modifier = Modifier.clickable { onRefresh() }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
             when {
                 loading -> Text(stringResource(R.string.cast_searching), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 devices.isEmpty() -> Text(stringResource(R.string.cast_none), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)

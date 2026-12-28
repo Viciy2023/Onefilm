@@ -47,7 +47,7 @@ class AppLegacyPlayer : LegacyPlayer {
     private var pendingStart: PendingStart? = null
     private var pendingSurface: Surface? = null
     private var boundView: PlayerView? = null
-    private var renderMode: Int = PlayerSetting.RENDER_SURFACE
+    private var renderMode: Int = PlayerSetting.getRender()
     private var standalone = false
     /** release() 幂等：退出路径与 onDestroy 都会调用，避免重复解绑。 */
     private var released = false
@@ -203,7 +203,7 @@ class AppLegacyPlayer : LegacyPlayer {
     override fun tracks(): List<LegacyTrack> {
         val tracks = manager?.currentTracks ?: return emptyList()
         val result = ArrayList<LegacyTrack>()
-        tracks.groups.forEach { group: Tracks.Group ->
+        tracks.groups.forEachIndexed { groupIdx, group: Tracks.Group ->
             for (i in 0 until group.length) {
                 val format = group.getTrackFormat(i)
                 result.add(
@@ -215,6 +215,8 @@ class AppLegacyPlayer : LegacyPlayer {
                         language = format.language.orEmpty(),
                         codec = format.codecs.orEmpty(),
                         channels = if (format.channelCount == androidx.media3.common.C.LENGTH_UNSET) 0 else format.channelCount,
+                        groupIndex = groupIdx,
+                        indexInGroup = i,
                     ),
                 )
             }
@@ -223,6 +225,25 @@ class AppLegacyPlayer : LegacyPlayer {
     }
 
     override fun selectTrack(track: LegacyTrack) {
+        // 优先按 (groupIndex, indexInGroup) 精确 TrackSelectionOverride 选轨，避免同 format 描述多音轨串轨
+        val mediaPlayer = manager?.player
+        if (mediaPlayer != null && track.groupIndex >= 0 && track.indexInGroup >= 0) {
+            val groups = mediaPlayer.currentTracks.groups
+            val targetGroup = groups.getOrNull(track.groupIndex)
+            if (targetGroup != null && targetGroup.type == track.type && track.indexInGroup < targetGroup.length) {
+                val builder = mediaPlayer.trackSelectionParameters.buildUpon().clearOverridesOfType(track.type)
+                if (track.type == C.TRACK_TYPE_TEXT) {
+                    builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !track.selected)
+                }
+                if (track.selected) {
+                    builder.setOverrideForType(
+                        androidx.media3.common.TrackSelectionOverride(targetGroup.mediaTrackGroup, listOf(track.indexInGroup)),
+                    )
+                }
+                mediaPlayer.trackSelectionParameters = builder.build()
+                return
+            }
+        }
         val item = Track(track.type, track.name, track.format)
         item.isSelected = track.selected
         item.key(manager?.key ?: "")
@@ -277,8 +298,12 @@ class AppLegacyPlayer : LegacyPlayer {
     }
 
     override fun preload(url: String, key: String, title: String) {
+        preloadWithHeaders(url, key, title, emptyMap())
+    }
+
+    override fun preloadWithHeaders(url: String, key: String, title: String, headers: Map<String, String>) {
         val metadata = MediaMetadata.Builder().setTitle(title).build()
-        val spec = PlaySpec.from(key, url, mutableMapOf(), metadata).checkUa()
+        val spec = PlaySpec.from(key, url, headers.toMutableMap(), metadata).checkUa()
         manager?.preload(spec, 0L)
     }
 
@@ -305,21 +330,34 @@ class AppLegacyPlayer : LegacyPlayer {
         manager?.applySubtitleStyle()
     }
 
-    private var subtitleColorIndex = 0
-
-    override fun subtitleColorLabel(): String {
-        return listOf(R.string.player_color_white, R.string.player_color_yellow, R.string.player_color_cyan, R.string.player_color_green).let { ids -> context.getString(ids[subtitleColorIndex % 4]) }
-    }
-
-    override fun cycleSubtitleColor() {
-        subtitleColorIndex = (subtitleColorIndex + 1) % 4
-        val colors = listOf(
+    private val subtitleColorPalette: List<Int>
+        get() = listOf(
             SubtitleSetting.SUBTITLE_COLOR_WHITE,
             SubtitleSetting.SUBTITLE_COLOR_YELLOW,
             SubtitleSetting.SUBTITLE_COLOR_CYAN,
             SubtitleSetting.SUBTITLE_COLOR_GREEN,
+            SubtitleSetting.SUBTITLE_COLOR_ORANGE,
         )
-        SubtitleSetting.putTextColor(colors[subtitleColorIndex])
+
+    private val subtitleColorResIds: List<Int>
+        get() = listOf(
+            R.string.player_color_white,
+            R.string.player_color_yellow,
+            R.string.player_color_cyan,
+            R.string.player_color_green,
+            R.string.player_color_orange,
+        )
+
+    override fun subtitleColorLabel(): String {
+        val idx = subtitleColorPalette.indexOf(SubtitleSetting.getTextColor()).coerceAtLeast(0)
+        return context.getString(subtitleColorResIds[idx])
+    }
+
+    override fun cycleSubtitleColor() {
+        val nextIdx = com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.nextColorIndex(
+            SubtitleSetting.getTextColor(), subtitleColorPalette,
+        )
+        SubtitleSetting.putTextColor(subtitleColorPalette[nextIdx])
         manager?.applySubtitleStyle()
     }
 
