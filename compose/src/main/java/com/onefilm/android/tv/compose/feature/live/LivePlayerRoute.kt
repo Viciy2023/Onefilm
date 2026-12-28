@@ -337,7 +337,10 @@ fun LivePlayerRoute(
         PlayerControls(
             inline = false,
             onToggleFullscreen = {},
-            onBack = { showBackDialog = true },
+            onBack = {
+                // 手机非启动即直播内嵌全屏：返回直接退回竖屏直播详情（不再弹「返回到点播」误导确认框）
+                if (isMobile && !startupLive) onBack() else showBackDialog = true
+            },
             onBeforeBack = {
                 if (!isMobile) {
                     false
@@ -407,6 +410,18 @@ fun LivePlayerRoute(
                         .fillMaxHeight(),
                 )
             }
+        }
+        // 手机直播锁屏：先铺一层全屏触摸拦截遮罩吞掉点画面/双击手势（不唤控制条、不弹频道面板），解锁按钮在其上层
+        if (isMobile && isLocked) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        onClick = { /* 锁屏态吞掉点击，只由上方解锁按钮解锁 */ },
+                    ),
+            )
         }
         // 锁屏后控制条会超时隐藏，但解锁按钮必须常驻（否则锁死后无法解锁）。
         // 规则与点播 MobilePlayerLockLayer 一致：锁屏时只留右侧半透明解锁键。

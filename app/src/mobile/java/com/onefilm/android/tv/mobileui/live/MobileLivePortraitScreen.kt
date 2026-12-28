@@ -872,7 +872,18 @@ fun MobileLivePortraitScreen(
                 isMobile = true,
                 isLocked = host.lockedState.value,
                 onToggleLock = { host.lockedState.value = !host.lockedState.value },
-                onRotate = { host.fullscreenState.value = false },
+                onRotate = {
+                    // 真正切换横竖屏方向并保持全屏（原先只是退出全屏）
+                    val act = context as? android.app.Activity
+                    if (act != null) {
+                        val cur = act.requestedOrientation
+                        act.requestedOrientation = if (cur == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
+                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        } else {
+                            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        }
+                    }
+                },
                 onCast = { host.showCastDialog() },
                 canReplay = curChannel?.let { supportsReplayUrl(it) } ?: false,
                 replayTitle = host.replayTitleState.value,

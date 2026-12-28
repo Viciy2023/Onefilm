@@ -161,7 +161,7 @@ internal fun SeekBar(
             .fillMaxWidth()
             // 6dp：只给轨道 2dp 留上下各 2dp，让时间/菜单能真正贴住轨道。
             // 焦点态圆点（直径 14dp）会上下各溢出 4dp，Compose 默认不裁剪，仍完整可见。
-            .height(12.dp)
+            .height(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 28.dp else 12.dp)
             .onFocusChanged { focused = it.isFocused }
             .focusable()
             .onKeyEvent { event ->

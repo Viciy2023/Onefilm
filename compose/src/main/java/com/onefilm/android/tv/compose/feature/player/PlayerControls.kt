@@ -266,6 +266,8 @@ fun PlayerControls(
     liveProgramStartMs: Long = 0L,
     liveProgramEndMs: Long = 0L,
     modifier: Modifier = Modifier,
+    /** 高度画布基准（默认 1080 不变；手机触控全屏传更小值放大按钮与字号）。 */
+    canvasHeightDp: Float = 1080f,
 ) {
     val player = session.playerState.value
     val context = LocalContext.current
@@ -729,7 +731,7 @@ fun PlayerControls(
         1 -> true
         else -> androidx.compose.foundation.isSystemInDarkTheme()
     }
-    com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = playerDark, fitHeight = !inline) {
+    com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = playerDark, fitHeight = !inline, canvasHeightDp = canvasHeightDp) {
     Box(
         modifier
             .fillMaxSize()

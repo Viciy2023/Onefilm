@@ -106,6 +106,8 @@ fun TvosTheme(
      * 超宽手机按宽度缩放会把 UI 整体放大，这里改成「1080 像素高度 = 1080 画布 dp」。
      */
     fitHeight: Boolean = false,
+    /** 高度画布基准 dp（默认 1080 完全保持现状；手机触控端可传更小基准使按钮与字号等比放大）。 */
+    canvasHeightDp: Float = 1080f,
     content: @Composable () -> Unit,
 ) {
     val palette = if (darkTheme) TvosDarkPalette else TvosLightPalette
@@ -122,7 +124,7 @@ fun TvosTheme(
         )
         return
     }
-    val canvasDensity = rememberTvosCanvasDensity(fitHeight)
+    val canvasDensity = rememberTvosCanvasDensity(fitHeight, canvasHeightDp)
     // 首帧还拿不到窗口像素宽：先不组合内容，等宽度确定后一次性按 1920 画布布局。
     // 否则会先按另一套密度排一帧再纠正，详情页看起来就是「从顶部滑下来」。
     if (canvasDensity == null) {
@@ -147,7 +149,7 @@ fun TvosTheme(
  * 手机端叠在播放器之外的专属控件（侧边功能键）也用它，尺寸才与控制层一致。
  */
 @Composable
-fun rememberTvosCanvasDensity(fitHeight: Boolean = true): androidx.compose.ui.unit.Density? {
+fun rememberTvosCanvasDensity(fitHeight: Boolean = true, canvasHeightDp: Float = 1080f): androidx.compose.ui.unit.Density? {
     val base = androidx.compose.ui.platform.LocalDensity.current
     // 取窗口像素尺寸：优先 Activity 的 window.decorView，其次 hostView.rootView，
     // 都拿不到再退回 Configuration。
@@ -208,7 +210,7 @@ fun rememberTvosCanvasDensity(fitHeight: Boolean = true): androidx.compose.ui.un
     val byWidth = widthDp / 1920f
     // 全屏媒体（播放器）取「宽高两者的小值」：16:9 上与只看高度完全等价，
     // 4:3 / 16:10 / 21:9 上不会因为只看高度而左右溢出。
-    val byHeight = if (heightDp > 0f) heightDp / 1080f else byWidth
+    val byHeight = if (heightDp > 0f) heightDp / canvasHeightDp else byWidth
     // 下限放到 0.22：覆盖 720p 电视却报 320dpi 的盒子（宽 640dp）这类窄画布；
     // 上限放到 2.0：覆盖 4K 电视（宽 1920dp）。
     val scale = (if (fitHeight) minOf(byWidth, byHeight) else byWidth).coerceIn(0.22f, 2.0f)
