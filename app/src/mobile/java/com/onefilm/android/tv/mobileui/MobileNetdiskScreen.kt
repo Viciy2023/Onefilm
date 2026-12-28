@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,6 +78,7 @@ import kotlinx.coroutines.launch
 fun MobileNetdiskScreen(
     dataSource: NetdiskDataSource,
     onPlay: (NetdiskPlayback, NetdiskEntry) -> Unit,
+    onPlayQueue: ((NetdiskPlayback, NetdiskEntry, List<NetdiskEntry>) -> Unit)? = null,
 ) {
     var drives by remember { mutableStateOf(dataSource.listDrives()) }
     var drive by remember { mutableStateOf<NetdiskDrive?>(null) }
@@ -107,6 +111,16 @@ fun MobileNetdiskScreen(
 
     val shown = remember(entries, sortKey, sortAscending) {
         NetdiskSort.sorted(entries, sortKey, sortAscending)
+    }
+
+    // 子目录 / 表单按系统返回逐级回退（空间列表根部不拦截交给外层）
+    androidx.activity.compose.BackHandler(enabled = drive != null || adding || editing != null) {
+        error = null
+        when {
+            adding || editing != null -> { adding = false; editing = null }
+            path.isNotBlank() -> path = path.substringBeforeLast('/', "")
+            else -> drive = null
+        }
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -201,7 +215,7 @@ fun MobileNetdiskScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
             ) {
-                items(shown, key = { "${it.path}:${it.name}" }) { entry ->
+                itemsIndexed(shown, key = { index, it -> "$index:${it.path}:${it.name}" }) { _, entry ->
                     EntryRow(entry) {
                         if (entry.isDirectory) {
                             path = entry.path
@@ -210,7 +224,10 @@ fun MobileNetdiskScreen(
                             error = null
                             scope.launch {
                                 runCatching { dataSource.resolve(activeDrive, entry) }
-                                    .onSuccess { onPlay(it, entry) }
+                                    .onSuccess { playback ->
+                                        if (onPlayQueue != null) onPlayQueue(playback, entry, shown)
+                                        else onPlay(playback, entry)
+                                    }
                                     .onFailure { error = it.message ?: parseFailed }
                                 loading = false
                             }
@@ -226,8 +243,8 @@ fun MobileNetdiskScreen(
                                     loadingMore = true
                                     scope.launch {
                                         runCatching { dataSource.listEntries(activeDrive, path, page + 1) }
-                                            .onSuccess {
-                                                entries = entries + it
+                                            .onSuccess { more ->
+                                                entries = (entries + more).distinctBy { "${it.path}:${it.name}" }
                                                 page += 1
                                             }
                                             .onFailure { error = it.message ?: readFailed }
@@ -550,6 +567,11 @@ private fun CompactField(
                 textStyle = TextStyle(fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                visualTransformation = if (keyboardType == androidx.compose.ui.text.input.KeyboardType.Password) {
+                    androidx.compose.ui.text.input.PasswordVisualTransformation()
+                } else {
+                    androidx.compose.ui.text.input.VisualTransformation.None
+                },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
@@ -614,13 +636,17 @@ private fun MobileDriveDialog(
         // 底部弹层：手机里比居中弹窗更顺手，也方便后续加更多字段
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Surface(
-            Modifier.fillMaxWidth().navigationBarsPadding(),
+            Modifier.fillMaxWidth().navigationBarsPadding().imePadding(),
             shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 6.dp,
         ) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Column(
+                Modifier
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
                 // 抓手 + 标题（预览 20）
                 Box(
                     Modifier
@@ -816,13 +842,17 @@ private fun MobileFolderPicker(
         else android.os.Environment.getExternalStorageDirectory() ?: java.io.File("/storage")
     }
     var dir by remember { mutableStateOf(start) }
-    val children = remember(dir) {
-        runCatching {
-            dir.listFiles()
-                ?.filter { it.isDirectory && !it.name.startsWith(".") }
-                ?.sortedBy { it.name.lowercase() }
-                .orEmpty()
-        }.getOrDefault(emptyList())
+    var children by remember { mutableStateOf<List<java.io.File>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(dir) {
+        // 移出主线程读取目录文件列表，避免磁盘 IO 卡 UI
+        children = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                dir.listFiles()
+                    ?.filter { it.isDirectory && !it.name.startsWith(".") }
+                    ?.sortedBy { it.name.lowercase() }
+                    .orEmpty()
+            }.getOrDefault(emptyList())
+        }
     }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,

@@ -217,6 +217,7 @@ fun MobileApp() {
     var libraryTab by rememberSaveable { mutableIntStateOf(1) }
     /** 设置页当前是否在子页（子页隐藏顶部品牌行）。 */
     var settingsSubpage by remember { mutableStateOf(false) }
+    val appScope = rememberCoroutineScope()
     var categoryTarget by rememberSaveable(stateSaver = CategorySaver) { mutableStateOf<HomeCategory?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchHistory by remember { mutableStateOf(MobileSearchHistory.load(context)) }
@@ -382,6 +383,15 @@ fun MobileApp() {
 
     /** 搜索结果 / 收藏 / 历史：已知站点与影片 id，直接进详情。 */
     fun openCardDirect(card: MediaCard) {
+        // 网盘历史不走普通站点详情接口（否则 SiteApi.detailContent 不认 _netdisk 报错），直接按路径重解析恢复播放
+        if (card.key == "_netdisk" && card.id.isNotBlank()) {
+            val path = card.id
+            appScope.launch {
+                val ok = MobileNetdiskQueue.playFromHistoryPath(context, path)
+                if (ok) screen = MobileScreen.NetdiskPlayer()
+            }
+            return
+        }
         if (card.key.isNotBlank() && card.id.isNotBlank()) {
             screen = MobileScreen.Detail(card.key, card.id, card.title, card.posterUrl)
         } else if (card.title.isNotBlank()) {
@@ -717,22 +727,14 @@ useTvCanvas = false)
                         onGoHome = { tab = MobileTab.HOME },
                         onCardClick = ::openCardDirect,
                         onPlayNetdisk = { playback, entry ->
-                            val name = entry.name.ifBlank {
-                                context.getString(com.onefilm.android.tv.compose.R.string.netdisk_video_name)
-                            }
-                            PlaybackSession.setQueue(
-                                key = "_netdisk",
-                                id = entry.path,
-                                vodTitle = name,
-                                vodPoster = null,
-                                flag = "netdisk",
-                                episodes = listOf(
-                                    com.onefilm.android.tv.compose.feature.player.PlaybackEpisode(name, playback.url),
-                                ),
-                                index = 0,
-                            )
-                            PlaybackSession.play(context, playback.url, headers = playback.headers)
+                            MobileNetdiskQueue.playSingleDirect(context, playback, entry)
                             screen = MobileScreen.NetdiskPlayer()
+                        },
+                        onPlayNetdiskQueue = { playback, entry, folderEntries ->
+                            appScope.launch {
+                                val ok = MobileNetdiskQueue.playInFolder(context, playback, entry, folderEntries)
+                                if (ok) screen = MobileScreen.NetdiskPlayer()
+                            }
                         },
                     )
                     MobileTab.LIVE -> com.onefilm.android.tv.mobileui.live.MobileLivePortraitScreen(
@@ -1226,6 +1228,7 @@ private fun MobileLibraryScreen(
     onGoHome: () -> Unit = {},
     onCardClick: (MediaCard) -> Unit,
     onPlayNetdisk: (com.onefilm.android.tv.compose.bridge.NetdiskPlayback, com.onefilm.android.tv.compose.bridge.NetdiskEntry) -> Unit,
+    onPlayNetdiskQueue: ((com.onefilm.android.tv.compose.bridge.NetdiskPlayback, com.onefilm.android.tv.compose.bridge.NetdiskEntry, List<com.onefilm.android.tv.compose.bridge.NetdiskEntry>) -> Unit)? = null,
 ) {
     var data by remember { mutableStateOf<LibraryData?>(null) }
     var pendingDelete by remember { mutableStateOf<MediaCard?>(null) }
@@ -1249,6 +1252,7 @@ private fun MobileLibraryScreen(
             MobileNetdiskScreen(
                 dataSource = ComposeDependencies.netdiskDataSource,
                 onPlay = onPlayNetdisk,
+                onPlayQueue = onPlayNetdiskQueue,
             )
         } else if (data == null) {
             MobileLoading()
