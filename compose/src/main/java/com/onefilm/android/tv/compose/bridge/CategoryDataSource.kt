@@ -14,6 +14,8 @@ data class CategoryPage(
     val title: String,
     val items: List<MediaCard>,
     val filters: List<CategoryFilterGroup> = emptyList(),
+    val page: Int = 1,
+    val hasMore: Boolean = false,
 ) : Serializable
 
 interface CategoryDataSource {

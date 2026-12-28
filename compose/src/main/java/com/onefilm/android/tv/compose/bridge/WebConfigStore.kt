@@ -10,21 +10,28 @@ package com.onefilm.android.tv.compose.bridge
 object WebConfigStore {
 
     private val bases = mutableMapOf<String, String>()
-    private var last: String? = null
 
+    @Synchronized
     fun put(siteKey: String, url: String) {
         if (siteKey.isBlank() || url.isBlank()) return
         val base = url.substringBefore('#')
         if (!base.startsWith("http://") && !base.startsWith("https://")) return
         bases[siteKey] = base
-        last = base
     }
 
-    fun get(siteKey: String): String? = bases[siteKey] ?: last
+    /** 只返回该站点自己上报过的基址；不再回退到其它站点的 last 基址，防止跨站串打开错误网页。 */
+    @Synchronized
+    fun get(siteKey: String): String? = bases[siteKey]
+
+    /** 切换接口 / 配置变更时清空旧站点基址。 */
+    @Synchronized
+    fun clear() {
+        bases.clear()
+    }
 
     /** 组合某个分类对应的页面地址；只认这个站点记录的基址，绝不跨站点复用。 */
     fun pageUrl(siteKey: String, section: String?): String? {
-        val base = bases[siteKey] ?: return null
+        val base = get(siteKey) ?: return null
         return if (section.isNullOrBlank()) base else "$base#$section"
     }
 }

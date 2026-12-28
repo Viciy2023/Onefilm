@@ -60,6 +60,9 @@ import com.onefilm.android.tv.compose.feature.detail.DetailUiState
 import com.onefilm.android.tv.compose.feature.detail.DetailViewModel
 import com.onefilm.android.tv.compose.feature.player.InlinePlayer
 import com.onefilm.android.tv.compose.feature.player.PlaybackEpisode
+import com.onefilm.android.tv.compose.feature.detail.SiteFallback
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.onefilm.android.tv.compose.feature.player.PlaybackSession
 import com.onefilm.android.tv.mobileui.component.MobileRemoteImage
 import com.onefilm.android.tv.mobileui.player.MobileVideoSurface
@@ -265,7 +268,132 @@ fun MobileDetailScreen(
         startPlay(episode, openPlayer = false)
     }
 
+    // 跨站换源：竖屏底部弹窗选源（也供非临时播放错误时自动/手动回退使用）
+    var showSiteSwitchSheet by remember { mutableStateOf(false) }
+    var siteSwitchCandidates by remember(key, id) { mutableStateOf<List<MediaCard>>(emptyList()) }
+    var siteSwitchSearching by remember { mutableStateOf(false) }
+
+    fun openCrossSiteSwitch(autoPick: Boolean) {
+        val data = info ?: return
+        if (data.title.isBlank()) return
+        if (siteSwitchSearching) return
+        siteSwitchSearching = true
+        scope.launch {
+            val triedKeys = mutableSetOf(data.key)
+            SiteFallback.reset(data.title)
+            val found = mutableListOf<MediaCard>()
+            runCatching {
+                kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                    ComposeDependencies.searchDataSource.search(data.title).collect { progress ->
+                        if (progress.items.isNotEmpty()) {
+                            found.clear()
+                            found.addAll(progress.items)
+                            val allKeys = found.map { it.key }.toSet()
+                        }
+                    }
+                }
+            }
+            val candidates = found
+                .filter { it.key.isNotBlank() && it.id.isNotBlank() && it.key !in triedKeys }
+                .distinctBy { it.key }
+            triedKeys.clear()
+            siteSwitchSearching = false
+            siteSwitchCandidates = candidates
+            SiteFallback.mark(data.key)
+            if (autoPick && candidates.isNotEmpty() && SiteFallback.hasBudget()) {
+                val target = candidates.first()
+                if (SiteFallback.mark(target.key)) {
+                    selectSite(target, auto = true)
+                    return@launch
+                }
+            }
+            showSiteSwitchSheet = true
+        }
+    }
+
+    // 非瞬时播放错误且同站线路回退无效时，自动尝试同片名其它站点（受 SiteFallback 预算限制，最多 3 站）
+    LaunchedEffect(PlaybackSession.error, info?.key, info?.id) {
+        val err = PlaybackSession.error ?: return@LaunchedEffect
+        if (PlaybackSession.errorTransient) return@LaunchedEffect
+        val data = info ?: return@LaunchedEffect
+        if (data.title.isBlank()) return@LaunchedEffect
+        SiteFallback.reset(data.title)
+        SiteFallback.mark(PlaybackSession.siteKey ?: data.key)
+        if (!SiteFallback.hasBudget()) return@LaunchedEffect
+        if (!siteSwitchSearching) openCrossSiteSwitch(autoPick = true)
+    }
+
     BackHandler { onBack() }
+
+    // 跨站换源底部弹窗（手机竖屏触控样式，不套 TV 画布）
+    if (showSiteSwitchSheet) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showSiteSwitchSheet = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                androidx.compose.material3.Surface(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding(),
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        Text("跨站换源（同片名其它站点）", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (siteSwitchSearching) "正在搜索其它站点…"
+                            else "当前线路播放异常，可选择一个可用站点继续播放（已自动优先尝试首个可用源）：",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        if (siteSwitchCandidates.isEmpty() && !siteSwitchSearching) {
+                            Text("未搜到其它可用站点", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        androidx.compose.foundation.lazy.LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.heightIn(max = 320.dp),
+                        ) {
+                            items(siteSwitchCandidates.size, key = { "${siteSwitchCandidates[it].key}:${siteSwitchCandidates[it].id}" }) { idx ->
+                                val c = siteSwitchCandidates[idx]
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                                        .clickable {
+                                            showSiteSwitchSheet = false
+                                            selectSite(c)
+                                        }
+                                        .padding(12.dp),
+                                ) {
+                                    Text(c.title.ifBlank { "未命名" }, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(
+                                        listOfNotNull(c.siteName, c.subtitle).filter { it.isNotBlank() }.joinToString(" · "),
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "关闭",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .align(Alignment.End)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showSiteSwitchSheet = false }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         when (val current = state) {
@@ -483,13 +611,27 @@ fun MobileDetailScreen(
                                     },
                                 )
                             }
-                            if (data.flags.size > 1) {
+                            if (data.flags.size > 1 || data.title.isNotBlank()) {
                                 Spacer(Modifier.height(12.dp))
-                                Text(
-                                    stringResource(AppR.string.mobile_line_title),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        stringResource(AppR.string.mobile_line_title),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    if (data.title.isNotBlank()) {
+                                        Text(
+                                            text = "跨站换源 ›",
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { openCrossSiteSwitch(autoPick = false) }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                }
                                 Spacer(Modifier.height(6.dp))
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     data.flags.forEach { item ->
@@ -507,8 +649,31 @@ fun MobileDetailScreen(
                                                         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                                                     )
                                                     .clickable {
+                                                        if (selected) return@clickable
                                                         selectedFlagName = item.name
-                                                        selectedEpisodeUrl = item.episodes.firstOrNull()?.url
+                                                        val playKeyNow = data.key.ifBlank { key }
+                                                        val playIdNow = data.id.ifBlank { id }
+                                                        val playerBusy = PlaybackSession.player?.let {
+                                                            it.playbackState != androidx.media3.common.Player.STATE_IDLE
+                                                        } ?: false
+                                                        val playingThisVod = PlaybackSession.siteKey == playKeyNow &&
+                                                            PlaybackSession.vodId == playIdNow &&
+                                                            !PlaybackSession.url.isNullOrBlank() && playerBusy
+                                                        val idx = PlaybackSession.currentIndex
+                                                            .coerceIn(0, (item.episodes.size - 1).coerceAtLeast(0))
+                                                        val targetUrl = item.episodes.getOrNull(idx)?.url
+                                                            ?: item.episodes.firstOrNull()?.url
+                                                        selectedEpisodeUrl = targetUrl
+                                                        if (playingThisVod && item.episodes.isNotEmpty()) {
+                                                            // 正在播放本剧：直接切线路，保持当前集索引与播放进度（D17 代次保护在 playEpisode 内）
+                                                            PlaybackSession.setAlternatives(
+                                                                data.flags.map { f -> f.name to f.episodes.map { ep -> PlaybackEpisode(ep.name, ep.url) } },
+                                                            )
+                                                            PlaybackSession.switchLineTo(item.name)
+                                                        } else if (targetUrl != null) {
+                                                            // 未在播本剧时直接手动起播新线路，不再受 autoStarted 拦截
+                                                            startPlay(targetUrl, openPlayer = false)
+                                                        }
                                                     }
                                                     .padding(horizontal = 12.dp, vertical = 7.dp),
                                             )

@@ -164,6 +164,7 @@ fun MobileLandscapeGrid(
     showSite: Boolean = false,
     onCardClick: (MediaCard) -> Unit,
     onCardLongClick: ((MediaCard) -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -179,6 +180,11 @@ fun MobileLandscapeGrid(
                 onClick = { onCardClick(card) },
                 onLongClick = onCardLongClick?.let { callback -> { callback(card) } },
             )
+        }
+        if (footer != null) {
+            item(key = "landscape_footer", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                footer()
+            }
         }
     }
 }

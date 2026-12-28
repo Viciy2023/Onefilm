@@ -29,13 +29,29 @@ class AppHomeDataSource : HomeDataSource {
     private fun cacheKey(): String {
         val configUrl = VodConfig.getUrl().orEmpty()
         val homeKey = pinnedHomeKey().orEmpty()
-        return "home_" + configUrl.hashCode() + "_" + homeKey.hashCode() + "_" +
+        return "home_v2_" + configUrl.hashCode() + "_" + homeKey.hashCode() + "_" +
             com.github.catvod.utils.LocaleManager.get()
     }
 
     private companion object {
         /** 首帧快照有效期：只影响冷启动第一帧能不能用旧快照，启动后仍会照常刷新。 */
         const val CACHE_TTL_MS = 7L * 24 * 60 * 60_000L
+    }
+
+    /** 磁盘反序列化快照统一重建并回填 WebConfigStore 基址（避免冷启动首帧丢失网页入口基址或旧字段）。 */
+    private fun rebuildSnapshot(cached: HomeFeed): HomeFeed {
+        fun rebuildCards(cards: List<com.onefilm.android.tv.compose.bridge.MediaCard>) = cards.map { c ->
+            c.webUrl?.let { com.onefilm.android.tv.compose.bridge.WebConfigStore.put(c.key, it) }
+            com.onefilm.android.tv.compose.bridge.MediaCard(
+                key = c.key, id = c.id, title = c.title, subtitle = c.subtitle, posterUrl = c.posterUrl,
+                landscapeUrl = c.landscapeUrl, siteName = c.siteName, folder = c.folder, webUrl = c.webUrl,
+                progress = c.progress, lastPlayedAt = c.lastPlayedAt, positionMs = c.positionMs, durationMs = c.durationMs,
+            )
+        }
+        return cached.copy(
+            hero = rebuildCards(cached.hero),
+            sections = cached.sections.map { sec -> sec.copy(items = rebuildCards(sec.items)) },
+        )
     }
 
     /** 冷启动预取：进 App 就开始拉配置 + 主页，把网络耗时藏在开屏动画后面。 */
@@ -50,7 +66,7 @@ class AppHomeDataSource : HomeDataSource {
         // 后台预读首帧快照：赶在 Compose 首次组合前把 feed 放进内存，冷启动可直接出卡片。
         // 放到子线程，避免 App.onCreate 主线程多做一次反序列化。
         Thread {
-            val cached = runCatching { DiskCache.read<HomeFeed>(cacheKey(), CACHE_TTL_MS) }.getOrNull()
+            val cached = runCatching { DiskCache.read<HomeFeed>(cacheKey(), CACHE_TTL_MS) }.getOrNull()?.let(::rebuildSnapshot)
             if (cached != null && HomeFeedCache.feed == null) {
                 HomeFeedCache.feed = cached
             }
@@ -64,7 +80,7 @@ class AppHomeDataSource : HomeDataSource {
 
     /** 磁盘快照读取（IO 线程，不阻塞主线程）。 */
     override suspend fun cachedFeed(): HomeFeed? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val cached = runCatching { DiskCache.read<HomeFeed>(cacheKey(), CACHE_TTL_MS) }.getOrNull()
+        val cached = runCatching { DiskCache.read<HomeFeed>(cacheKey(), CACHE_TTL_MS) }.getOrNull()?.let(::rebuildSnapshot)
         HomeFeedCache.feed = cached
         cached
     }

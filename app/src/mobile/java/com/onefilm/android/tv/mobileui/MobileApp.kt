@@ -400,6 +400,10 @@ fun MobileApp() {
             return
         }
         // 普通站点的分类页：影片卡直接进详情播放；接口自己的分类页（配置中心）与首页仍走搜索结果
+        if (card.folder && card.id.isNotBlank()) {
+            categoryTarget = HomeCategory(card.key, card.id, card.title)
+            return
+        }
         if (fromCategory && card.id.isNotBlank()) {
             screen = if (categoryToSearch) {
                 MobileScreen.SearchResults(card.title)
@@ -413,6 +417,10 @@ fun MobileApp() {
 
     /** 搜索结果 / 收藏 / 历史：已知站点与影片 id，直接进详情。 */
     fun openCardDirect(card: MediaCard) {
+        if (card.folder && card.id.isNotBlank()) {
+            categoryTarget = HomeCategory(card.key, card.id, card.title)
+            return
+        }
         // 网盘历史不走普通站点详情接口（否则 SiteApi.detailContent 不认 _netdisk 报错），直接按路径重解析恢复播放
         if (card.key == "_netdisk" && card.id.isNotBlank()) {
             val path = card.id
@@ -777,7 +785,10 @@ useTvCanvas = false)
                     // 手机设置直接复用 TV 的设置页：同一套分组与设置项，TV 侧更新自动同步。
                     MobileTab.SETTINGS -> SettingsScreen(
                         dataSource = ComposeDependencies.settingsDataSource,
-                        onConfigChanged = { homeRefresh++ },
+                        onConfigChanged = {
+                            com.onefilm.android.tv.compose.bridge.WebConfigStore.clear()
+                            homeRefresh++
+                        },
                         panelMode = true,
                         onRequestClose = { tab = MobileTab.HOME },
                         onCheckUpdate = {

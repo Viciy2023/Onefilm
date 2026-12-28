@@ -19,7 +19,8 @@ class AppCategoryDataSource : CategoryDataSource {
         selected: Map<String, String>,
     ): CategoryPage = withContext(Dispatchers.IO) {
         val cacheKey = "category_${key}_${tid}_${page}_${selected.hashCode()}_${com.github.catvod.utils.LocaleManager.get()}"
-        DiskCache.read<CategoryPage>(cacheKey)?.let { cached ->
+        // 仅首页读磁盘缓存：分页请求必须打真实接口，避免第二页永远拿旧快照/漏页
+        if (page <= 1) DiskCache.read<CategoryPage>(cacheKey)?.let { cached ->
             if (cached.filters.isNotEmpty()) {
                 CategoryFilterStore.putGroups(tid, cached.filters, key)
                 CategoryFilterController.refreshFilters()
@@ -40,11 +41,15 @@ class AppCategoryDataSource : CategoryDataSource {
             CategoryFilterStore.putGroups(tid, filterGroups, key)
             CategoryFilterController.refreshFilters()
         }
+        val pc = result.pageCount ?: 0
+        val hasMore = if (pc > 0) page < pc else result.list.size >= 10
         CategoryPage(
             title = type?.typeName.orEmpty(),
             items = HomeFeedMapper.fromVods(result.list, key),
             filters = filterGroups,
-        ).also { DiskCache.write(cacheKey, it) }
+            page = page,
+            hasMore = hasMore,
+        ).also { if (page <= 1) DiskCache.write(cacheKey, it) }
     }
 
     override fun hasFilters(tid: String): Boolean =
