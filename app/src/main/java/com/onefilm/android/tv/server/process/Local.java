@@ -39,6 +39,9 @@ public class Local implements Process {
     public Response doResponse(IHTTPSession session, String url, Map<String, String> files) {
         try {
             if (isFile(url)) return getFile(session, url);
+            if (!SharedFilePolicy.isMethodAllowed(url, session.getMethod().name())) {
+                return Nano.error(Response.Status.METHOD_NOT_ALLOWED, "POST required");
+            }
             Map<String, String> params = session.getParms();
             if (url.equals("/upload")) upload(params, files);
             else if (url.equals("/newFolder")) newFolder(params);
@@ -76,7 +79,7 @@ public class Local implements Process {
 
     private void storeUpload(File source, File directory, String name) throws IOException {
         if (name.toLowerCase(Locale.ROOT).endsWith(".zip")) {
-            if (!FileUtil.zipDecompress(source, directory)) throw new IOException("Unable to extract archive");
+            if (!FileUtil.zipDecompress(source, directory, SharedFilePolicy.MAX_ZIP_ENTRIES, SharedFilePolicy.MAX_ZIP_BYTES)) throw new IOException("Unable to extract archive");
         } else {
             FileUtil.copyAtomically(source, resolveChild(directory, name));
         }
@@ -165,9 +168,8 @@ public class Local implements Process {
     }
 
     private static File resolveFile(IHTTPSession session, String path) throws IOException {
-        File file = Path.local(path).getCanonicalFile();
-        if (isLoopback(session) || isWithin(file, Path.root())) return file;
-        throw new SecurityException("Path outside shared storage");
+        // 不区分回环与局域网来源：一律限制在外置共享根目录内，防本机第三方 App 越权读私有文件
+        return SharedFilePolicy.resolveInsideRoot(Path.root(), path);
     }
 
     private static File resolveChild(File directory, String name) throws IOException {
@@ -204,11 +206,6 @@ public class Local implements Process {
             for (File child : children) deleteRecursively(child);
         }
         if (!file.delete() && file.exists()) throw new IOException("Unable to delete file");
-    }
-
-    private static boolean isLoopback(IHTTPSession session) {
-        String address = session.getRemoteIpAddress();
-        return address != null && (address.startsWith("127.") || address.equals("::1") || address.equals("0:0:0:0:0:0:0:1"));
     }
 
     private static String relativeTo(File file, String rootPath) {
