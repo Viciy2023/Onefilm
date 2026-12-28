@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -226,25 +227,39 @@ fun MobileApp() {
         onDispose { ComposeDependencies.aiSettingsOpener = null }
     }
     if (subtitleTokenDialog) {
-        var tokenDraft by remember { mutableStateOf(ComposeDependencies.settingsDataSource.getSubtitleSearchToken()) }
+        var tokenDraft by remember { mutableStateOf(runCatching { ComposeDependencies.settingsDataSource.getSubtitleSearchToken() }.getOrNull().orEmpty()) }
         com.onefilm.android.tv.mobileui.design.MobileDialogShell(
             title = "字幕搜索 Token",
             subtitle = "填写在线字幕搜索（Assrt）接口 Token，留空则使用接口默认配置。",
             onDismiss = { subtitleTokenDialog = false },
             actions = {
-                androidx.compose.material3.TextButton(onClick = { subtitleTokenDialog = false }) { Text("取消") }
-                androidx.compose.material3.Button(onClick = {
-                    ComposeDependencies.settingsDataSource.setSubtitleSearchToken(tokenDraft)
-                    subtitleTokenDialog = false
-                }) { Text("保存") }
+                // 复用统一弹窗按钮（不指定深色文字避免在深色底不可读，不抢输入框焦点）
+                com.onefilm.android.tv.compose.design.component.AppDialogAction(
+                    label = "取消",
+                    modifier = Modifier.weight(1f),
+                    primary = false,
+                    autoFocus = false,
+                    onClick = { subtitleTokenDialog = false },
+                )
+                Spacer(Modifier.width(8.dp))
+                com.onefilm.android.tv.compose.design.component.AppDialogAction(
+                    label = "保存",
+                    modifier = Modifier.weight(1f),
+                    primary = true,
+                    autoFocus = false,
+                    onClick = {
+                        ComposeDependencies.settingsDataSource.setSubtitleSearchToken(tokenDraft)
+                        subtitleTokenDialog = false
+                    },
+                )
             },
         ) {
-            androidx.compose.foundation.text.BasicTextField(
+            // 复用 AGENTS 9 标准输入框组件（自带边框/聚焦主色边/占位），手机触控最小高 44dp
+            com.onefilm.android.tv.compose.design.component.PanTextField(
                 value = tokenDraft,
                 onValueChange = { tokenDraft = it },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface),
+                placeholder = "粘贴字幕 Token",
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp),
             )
         }
     }

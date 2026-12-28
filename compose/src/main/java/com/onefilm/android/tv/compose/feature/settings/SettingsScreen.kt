@@ -1669,14 +1669,18 @@ fun SettingsScreen(
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ActionRow(stringResource(R.string.settings_subtitle_color), snapshot.subtitleColorLabel) { refresh { cycleSubtitleColor() } }
-                if (onEditSubtitleToken != null) {
+            }
+            }
+            if (onEditSubtitleToken != null) {
+                item(span = { GridItemSpan(1) }) {
+                SettingsPanelRow {
                     ActionRow(
                         title = "字幕搜索 Token",
-                        value = dataSource.getSubtitleSearchToken().let { if (it.isBlank()) "未设置" else "已设置" },
+                        value = if (runCatching { dataSource.getSubtitleSearchToken() }.getOrNull().isNullOrBlank()) "未设置" else "已设置",
                         onClick = { onEditSubtitleToken.invoke() },
                     )
                 }
-            }
+                }
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {

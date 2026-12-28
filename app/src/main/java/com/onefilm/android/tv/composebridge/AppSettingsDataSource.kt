@@ -345,7 +345,8 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         runCatching { com.onefilm.android.tv.setting.PreloadSetting.isNextEpisodeEnabled() }.getOrDefault(true)
 
     override fun getSubtitleSearchToken(): String =
-        runCatching { com.onefilm.android.tv.setting.SubtitleSetting.getEffectiveToken() }.getOrDefault("")
+        // runCatching.getOrDefault 只在抛异常时替换；getEffectiveToken() 正常返回 Java null 时也必须经 orEmpty 兜底
+        runCatching { com.onefilm.android.tv.setting.SubtitleSetting.getEffectiveToken() }.getOrNull().orEmpty()
 
     override fun setSubtitleSearchToken(token: String) {
         com.onefilm.android.tv.setting.SubtitleSetting.putSearchToken(token.trim())
