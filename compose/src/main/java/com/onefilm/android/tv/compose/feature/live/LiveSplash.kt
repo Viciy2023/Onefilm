@@ -49,7 +49,7 @@ fun LiveSplash(modifier: Modifier = Modifier) {
             .background(Color(0xFF1C1C1E)),
     ) {
         SplashLetterLogo(
-            variant = SplashLettersRenderer.Variant.ONETV,
+            variant = SplashLettersRenderer.Variant.ONEFILM,
             modifier = Modifier.fillMaxSize(),
         )
 

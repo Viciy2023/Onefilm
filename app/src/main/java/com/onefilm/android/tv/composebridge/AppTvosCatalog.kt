@@ -148,7 +148,7 @@ class AppTvosCatalog(private val context: Context) : TvosCatalog {
     override fun drawSplashLetters(canvas: Canvas, boxWidth: Float, variant: Int) {
         val renderer = splashRenderers.getOrPut(variant) {
             SplashLettersRenderer(
-                if (variant == 1) SplashLettersRenderer.Variant.ONETV else SplashLettersRenderer.Variant.ONEFILM,
+                SplashLettersRenderer.Variant.ONEFILM,
             )
         }
         renderer.layout(boxWidth)

@@ -65,12 +65,28 @@ public final class LocaleManager {
     /** 每个 Activity 在 attachBaseContext 中调用。 */
     public static Context wrap(Context context) {
         String tag = get();
-        if (TextUtils.isEmpty(tag)) return context;
+        if (TextUtils.isEmpty(tag)) {
+            // 跟随系统：还原进程默认 Locale 为系统当前语言，避免切回系统后仍残留上次 wrap 的语言
+            Locale systemLocale = systemLocale(context);
+            Locale.setDefault(systemLocale);
+            Configuration sysConfig = new Configuration(context.getResources().getConfiguration());
+            sysConfig.setLocale(systemLocale);
+            return context.createConfigurationContext(sysConfig);
+        }
         Locale locale = Locale.forLanguageTag(tag);
         Locale.setDefault(locale);
         Configuration config = new Configuration(context.getResources().getConfiguration());
         config.setLocale(locale);
         return context.createConfigurationContext(config);
+    }
+
+    private static Locale systemLocale(Context context) {
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            android.os.LocaleList locales = android.content.res.Resources.getSystem().getConfiguration().getLocales();
+            if (!locales.isEmpty()) return locales.get(0);
+        }
+        Locale sys = android.content.res.Resources.getSystem().getConfiguration().locale;
+        return sys != null ? sys : Locale.getDefault();
     }
 
     /** 当前语言在设置页的展示名（用该语言自身书写，便于识别）。 */

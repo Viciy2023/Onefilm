@@ -79,6 +79,11 @@ public class WebLoginActivity extends AppCompatActivity {
     private boolean finished;
 
     @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(com.github.catvod.utils.LocaleManager.wrap(newBase));
+    }
+
+    @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         options = Web.objectFrom(getIntent().getStringExtra(EXTRA_WEB));

@@ -53,6 +53,10 @@ import java.time.ZoneId
  */
 class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.github.catvod.utils.LocaleManager.wrap(newBase))
+    }
+
     private lateinit var legacy: AppLegacyPlayer
     private lateinit var viewModel: LiveViewModel
     private lateinit var controller: LivePlaybackController

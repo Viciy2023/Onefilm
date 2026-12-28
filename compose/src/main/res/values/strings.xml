@@ -280,6 +280,7 @@
     <string name="player_resize_fill">Fill</string>
     <string name="player_no_subtitle">No subtitles</string>
     <string name="player_color_white">White</string>
+    <string name="tvos_preload_size_hint">Note: This limit applies to preload cache storage for upcoming episodes; use Clear cache above to free current disk usage.</string>
     <string name="player_no_audio_track">No audio track</string>
     <string name="player_no_video_track">No video track</string>
     <string name="player_line_unavailable">Line unavailable, switching to “%1$s”</string>

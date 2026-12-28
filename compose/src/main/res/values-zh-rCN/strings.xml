@@ -280,6 +280,7 @@
     <string name="player_resize_fill">填充</string>
     <string name="player_no_subtitle">无字幕</string>
     <string name="player_color_white">白</string>
+    <string name="tvos_preload_size_hint">说明：此数值为「预加载缓存上限」（预加载下一集的磁盘占用额度）；释放当前已占用的磁盘缓存请使用上方「清除缓存」。</string>
     <string name="player_no_audio_track">无音轨</string>
     <string name="player_no_video_track">无视轨</string>
     <string name="player_line_unavailable">线路不可用，正在切换到「%1$s」</string>

@@ -476,7 +476,15 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     categoryIndex == 4 -> when (item.label) {
                         "字幕位置" -> item.copy(value = (snapshot?.subtitlePosition ?: 0f).toInt().toString())
                         "字幕颜色" -> item.copy(
-                            value = snapshot?.subtitleColorLabel?.takeIf { it.isNotBlank() } ?: "白",
+                            value = snapshot?.subtitleColorLabel?.takeIf { it.isNotBlank() } ?: stringResource(R.string.player_color_white),
+                            // 与 AppSettingsDataSource.subtitleColors 标签完全一致，杜绝「白色」≠「白」导致 indexOf 错位
+                            options = listOf(
+                                stringResource(R.string.player_color_white),
+                                stringResource(R.string.player_color_yellow),
+                                stringResource(R.string.player_color_cyan),
+                                stringResource(R.string.player_color_green),
+                                stringResource(R.string.player_color_orange),
+                            ),
                         )
                         "字幕描边" -> item.copy(value = "%.0f".format(snapshot?.subtitleEdgeWidth ?: 1f))
                         "字幕大小" -> item.copy(value = "%.1fx".format(snapshot?.subtitleScale ?: 1f))
@@ -708,8 +716,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                             "渲染方式" -> ds.setRenderTexture(optionIndex == 1)
                             "Dolby Vision 输出" -> ds.setDolbyVisionPolicy(optionIndex)
                             "播放超时" -> ds.setPlayTimeout(
-                                current.options.getOrNull(optionIndex)
-                                    ?.removeSuffix(" 秒")?.trim()?.toIntOrNull() ?: 15,
+                                SettingValueRules.playTimeoutAtIndex(optionIndex, snapshot?.playTimeoutSeconds ?: 15),
                             )
                         }
                         8 -> when (label) {
@@ -1436,6 +1443,11 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                         shape = RoundedCornerShape(12.dp),
                                         baseColor = p.sel,
                                         onClick = {
+                                            // 显示「当前不生效」的开关不写偏好也不改本地显示状态，避免假开关写入
+                                            if (unavailableReason != null) {
+                                                tipMessage = unavailableReason
+                                                return@TvosFocusable
+                                            }
                                             val next = !on
                                             toggles[key] = next
                                             rowOverrides[categoryIndex * 100 + itemIndex] = if (next) "开启" else "关闭"
@@ -1497,6 +1509,12 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                     }
                                                 }
                                                 snapshot = runCatching { ds.load() }.getOrNull()
+                                                // 持久化并重新读取真实快照后移除本地乐观覆盖值，不再让 toggles 永久压过真实状态
+                                                toggles.remove(key)
+                                            }
+                                            if (categoryIndex == 1 && current.label == "隐身模式") {
+                                                snapshot = runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+                                                toggles.remove(key)
                                             }
                                         },
                                     ) { focused ->
@@ -1742,14 +1760,14 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                     } else if (current.options.size <= 6) {
                                         TvosSegmentedControl(
                                             options = current.options,
-                                            selectedIndex = current.options.indexOf(selectedValue).coerceAtLeast(0),
+                                            selectedIndex = SettingValueRules.resolveOptionIndex(selectedValue, current.options),
                                             onSelect = { applyChoice(current.label, it, current.options[it]) },
                                             firstFocus = detailFocus,
                                         )
                                     } else {
                                         TvosOptionGrid(
                                             options = current.options,
-                                            selectedIndex = current.options.indexOf(selectedValue).coerceAtLeast(0),
+                                            selectedIndex = SettingValueRules.resolveOptionIndex(selectedValue, current.options),
                                             onSelect = { applyChoice(current.label, it, current.options[it]) },
                                             columns = if (current.options.size >= 8) 3 else 2,
                                             firstFocus = detailFocus,
@@ -1924,6 +1942,12 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                     usedLabel = snapshot?.cacheSizeLabel ?: "—",
                                                     limitMb = snapshot?.preloadSizeMb ?: 512,
                                                     days = snapshot?.cacheDays ?: 30,
+                                                )
+                                                Spacer(Modifier.height(10.dp))
+                                                Text(
+                                                    text = stringResource(R.string.tvos_preload_size_hint),
+                                                    style = TvosType.hint,
+                                                    color = p.label3,
                                                 )
                                             }
                                             "历史保留天数" -> {
