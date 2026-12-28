@@ -61,12 +61,10 @@ public abstract class AppDatabase extends RoomDatabase {
     private static final String TAG = "AppDatabase";
 
     /**
-     * 数据库版本对不上时先整库备份，再让 Room 走销毁重建。
+     * 仅在无迁移路径（版本过低或降级，将触发 destructive fallback）时预先复制 .bak 快照留档。
      *
-     * <p>{@code fallbackToDestructiveMigration} 会静默删掉所有表，配置、收藏、
-     * 历史全部消失且无法追查。这里在 Room 打开之前按 user_version 检测一次，
-     * 把旧库改名留档（{@code tv.db.bak.<时间戳>}），配置再通过
-     * {@code Config#restoreFromPrefers} 兜底恢复。
+     * <p>有连续迁移链覆盖的升级直接交给 Room 执行 {@link Migrations}，绝不提前移走或改名旧库，
+     * 否则 Room 会新建空库导致历史、收藏、网盘配置全部丢失。
      */
     private static void backupIfVersionMismatch(Context context) {
         try {
@@ -79,16 +77,10 @@ public abstract class AppDatabase extends RoomDatabase {
             } finally {
                 legacy.close();
             }
-            if (version == VERSION) return;
+            if (!DbBackupPolicy.needsSnapshot(version, VERSION)) return;
             String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
-            File dir = db.getParentFile();
-            for (String suffix : new String[]{"", "-wal", "-shm"}) {
-                File src = new File(db.getPath() + suffix);
-                if (!src.exists()) continue;
-                File dst = new File(dir, NAME + ".bak." + stamp + suffix);
-                if (!src.renameTo(dst)) Log.w(TAG, "db backup failed: " + src.getName());
-            }
-            Log.w(TAG, "db version changed " + version + " -> " + VERSION + ", backup suffix=" + stamp);
+            DbBackupPolicy.copyDatabaseFiles(db, stamp);
+            Log.w(TAG, "db version " + version + " -> " + VERSION + " has no full migration path, copied snapshot suffix=" + stamp);
         } catch (Throwable e) {
             Log.w(TAG, "db version check failed", e);
         }
