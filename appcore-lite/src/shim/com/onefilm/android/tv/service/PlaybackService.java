@@ -296,15 +296,38 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     @Nullable
     @Override
     public MediaLibrarySession onGetSession(@NonNull MediaSession.ControllerInfo controllerInfo) {
+        if (PlaybackAccessPolicy.evaluate(controllerInfo.getPackageName(), getPackageName(), isTrustedController(controllerInfo))
+                == PlaybackAccessPolicy.Level.REJECT) return null;
         return session;
     }
 
     @NonNull
     @Override
     public MediaSession.ConnectionResult onConnect(@NonNull MediaSession session, @NonNull MediaSession.ControllerInfo controller) {
+        PlaybackAccessPolicy.Level level = PlaybackAccessPolicy.evaluate(controller.getPackageName(), getPackageName(), isTrustedController(controller));
+        if (level == PlaybackAccessPolicy.Level.REJECT) {
+            return MediaSession.ConnectionResult.reject();
+        }
         clients.connect(controller, getPackageName());
+        if (level == PlaybackAccessPolicy.Level.TRUSTED_SYSTEM) {
+            // 系统媒体面板 / 蓝牙按键：仅给标准播放控制命令，不开放媒体库写入
+            SessionCommands systemCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(COMMAND_REPEAT).build();
+            return new MediaLibrarySession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(systemCommands).build();
+        }
         SessionCommands commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(COMMAND_REPEAT).build();
         return new MediaLibrarySession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build();
+    }
+
+    private boolean isTrustedController(@NonNull MediaSession.ControllerInfo controller) {
+        try {
+            int uid = controller.getUid();
+            if (uid > 0 && uid < 10000) return true; // SYSTEM_UID、蓝牙等系统核心 UID
+            String pkg = controller.getPackageName();
+            return pkg != null && getPackageManager().checkSignatures(pkg, getPackageName())
+                    == android.content.pm.PackageManager.SIGNATURE_MATCH;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private boolean isAppController(@NonNull MediaSession.ControllerInfo controller) {
@@ -610,8 +633,12 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     @Override
     public ListenableFuture<MediaSession.MediaItemsWithStartPosition> onSetMediaItems(@NonNull MediaSession session, @NonNull MediaSession.ControllerInfo controller, @NonNull List<MediaItem> mediaItems, int startIndex, long startPositionMs) {
         saveProgress();
+        final boolean self = isAppController(controller);
         return Task.executor().submit(() -> {
-            List<MediaItem> resolved = mediaItems.stream().map(BrowseTree::resolveOrKeep).toList();
+            // 非自家 controller 仅允许选择媒体库内已有条目，禁止注入任意外部 URI
+            List<MediaItem> source = self ? mediaItems
+                    : mediaItems.stream().filter(it -> BrowseTree.getItem(it.mediaId) != null).toList();
+            List<MediaItem> resolved = source.stream().map(BrowseTree::resolveOrKeep).toList();
             int index = resolved.isEmpty() ? 0 : Math.clamp(startIndex, 0, resolved.size() - 1);
             long resumePositionMs = BrowseTree.consumeResumePosition();
             long positionMs = startPositionMs != C.TIME_UNSET ? startPositionMs : resumePositionMs;

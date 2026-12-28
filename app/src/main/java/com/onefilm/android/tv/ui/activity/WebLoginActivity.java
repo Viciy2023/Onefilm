@@ -163,7 +163,7 @@ public class WebLoginActivity extends AppCompatActivity {
         settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         // 关闭多窗口：登录页里 window.open 的跳转直接在当前页面打开，
@@ -180,8 +180,40 @@ public class WebLoginActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             @SuppressLint("WebViewClientOnReceivedSslError")
-            public void onReceivedSslError(WebView view, SslErrorHandler handler, android.net.http.SslError error) {
-                handler.proceed();
+            public void onReceivedSslError(final WebView view, final SslErrorHandler handler, final android.net.http.SslError error) {
+                // 安全默认：不再静默 proceed。弹出明确风险提示，由用户决定 proceed 或 cancel，且保证只回调一次。
+                final java.util.concurrent.atomic.AtomicBoolean decided = new java.util.concurrent.atomic.AtomicBoolean(false);
+                runOnUiThread(() -> {
+                    try {
+                        if (isFinishing() || isDestroyed()) {
+                            if (decided.compareAndSet(false, true)) handler.cancel();
+                            return;
+                        }
+                        new AlertDialog.Builder(WebLoginActivity.this)
+                                .setTitle(R.string.web_login_ssl_title)
+                                .setMessage(getString(R.string.web_login_ssl_msg, error.getUrl()))
+                                .setPositiveButton(R.string.web_login_ssl_continue, (d, which) -> {
+                                    if (decided.compareAndSet(false, true)) {
+                                        try { handler.proceed(); } catch (Throwable ignored) { }
+                                    }
+                                })
+                                .setNegativeButton(R.string.web_login_ssl_cancel, (d, which) -> {
+                                    if (decided.compareAndSet(false, true)) {
+                                        try { handler.cancel(); } catch (Throwable ignored) { }
+                                    }
+                                })
+                                .setOnCancelListener(d -> {
+                                    if (decided.compareAndSet(false, true)) {
+                                        try { handler.cancel(); } catch (Throwable ignored) { }
+                                    }
+                                })
+                                .show();
+                    } catch (Throwable t) {
+                        if (decided.compareAndSet(false, true)) {
+                            try { handler.cancel(); } catch (Throwable ignored) { }
+                        }
+                    }
+                });
             }
 
             @Override
@@ -329,7 +361,7 @@ public class WebLoginActivity extends AppCompatActivity {
         if (!"tv-spider".equalsIgnoreCase(scheme)) return false;
         String host = uri.getHost();
         String path = uri.getPath();
-        if ("close".equalsIgnoreCase(host) || (path != null && path.contains("close"))) {
+        if (WebLoginSecurity.isCloseCommand(host, path)) {
             close(true);
         }
         return true;
@@ -385,9 +417,12 @@ public class WebLoginActivity extends AppCompatActivity {
     private void saveCookies() {
         if (options == null) return;
         CookieManager manager = CookieManager.getInstance();
-        java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>(options.cookieUrls());
-        // 登录过程中可能停在别的域名（SSO / 风控页），当前页面也一并保存
-        if (webView != null && !TextUtils.isEmpty(webView.getUrl())) urls.add(webView.getUrl());
+        java.util.List<String> allowedUrls = options.cookieUrls();
+        java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>(allowedUrls);
+        // 登录过程中可能停在别的域名（SSO / 风控页）：仅当当前页仍属于目标网盘域名时才纳入保存，防脏 Cookie 写入
+        if (webView != null && WebLoginSecurity.isUrlUnderAllowedDomains(webView.getUrl(), allowedUrls)) {
+            urls.add(webView.getUrl());
+        }
         for (String url : urls) {
             String cookie = manager.getCookie(url);
             if (TextUtils.isEmpty(cookie)) continue;

@@ -442,4 +442,8 @@
     <string name="web_login_done">完成</string>
     <string name="web_login_risk">對方要求安全驗證，本次網頁登入不可用，請改用掃碼登入</string>
     <string name="web_login_tv_hint">方向鍵移動指標，確認鍵點擊</string>
+    <string name="web_login_ssl_title">憑證安全警告</string>
+    <string name="web_login_ssl_msg">該網站憑證驗證未通過（%1$s）。繼續登入可能導致密碼或 Cookie 被竊取，確定繼續存取嗎？</string>
+    <string name="web_login_ssl_continue">仍要繼續</string>
+    <string name="web_login_ssl_cancel">取消</string>
 </resources>

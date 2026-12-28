@@ -104,7 +104,7 @@
         <activity
             android:name=".ui.activity.LivePlayerActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|uiMode|orientation"
-            android:exported="true"
+            android:exported="false"
             android:launchMode="singleTop"
             android:parentActivityName=".ui.activity.MobileComposeActivity"
             android:screenOrientation="sensorLandscape"

@@ -452,4 +452,8 @@
     <string name="web_login_done">Done</string>
     <string name="web_login_risk">Security check required by the provider. Please sign in with a QR code instead.</string>
     <string name="web_login_tv_hint">Arrow keys move the pointer, OK to tap</string>
+    <string name="web_login_ssl_title">Certificate warning</string>
+    <string name="web_login_ssl_msg">The site certificate could not be verified (%1$s). Continuing may expose your password or cookies. Proceed anyway?</string>
+    <string name="web_login_ssl_continue">Proceed anyway</string>
+    <string name="web_login_ssl_cancel">Cancel</string>
 </resources>

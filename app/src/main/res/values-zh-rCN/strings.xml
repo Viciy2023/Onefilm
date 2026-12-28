@@ -442,4 +442,8 @@
     <string name="web_login_done">完成</string>
     <string name="web_login_risk">对方要求安全验证，本次网页登录不可用，请改用扫码登录</string>
     <string name="web_login_tv_hint">方向键移动指针，确认键点击</string>
+    <string name="web_login_ssl_title">证书安全警告</string>
+    <string name="web_login_ssl_msg">该网站证书验证未通过（%1$s）。继续登录可能导致密码或 Cookie 被窃取，确定继续访问吗？</string>
+    <string name="web_login_ssl_continue">仍要继续</string>
+    <string name="web_login_ssl_cancel">取消</string>
 </resources>
