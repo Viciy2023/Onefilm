@@ -81,6 +81,7 @@ fun buildPlayerMenu(
     val defaultLabel = s(R.string.common_default)
     // 外部 MPV runtime 未安装时不露出 MPV/引擎切换入口，避免点了被静默归回 Exo 的假按钮
     val mpvEngineAvailable = runCatching { session.legacyPlayer?.isMpvEngineAvailable() == true }.getOrDefault(false)
+    val softDecodeAvailable = runCatching { ComposeDependencies.settingsDataSource.isSoftDecodeAvailable() }.getOrDefault(false)
 
     if (isLive) {
         // 直播与点播共用方案 A 底栏：上/下一频道由左侧 transport 承载，这里只放菜单项。
@@ -114,7 +115,9 @@ fun buildPlayerMenu(
         }
         add(PlayerMenuEntry(s(R.string.player_refresh), glyph = MenuGlyph.Refresh) { session.retry() })
         add(PlayerMenuEntry(s(R.string.player_cast), glyph = MenuGlyph.Cast) { actions.onDlna() })
-        add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel), glyph = MenuGlyph.Decode) { session.toggleDecode() })
+        if (softDecodeAvailable) {
+            add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel), glyph = MenuGlyph.Decode) { session.toggleDecode() })
+        }
         return@buildList
     }
 
@@ -200,7 +203,9 @@ fun buildPlayerMenu(
             MenuGlyph.Subtitle,
         ) { actions.onOpenSubtitlePanel?.invoke() },
     )
-    add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel), glyph = MenuGlyph.Decode) { session.toggleDecode() })
+    if (softDecodeAvailable) {
+        add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel), glyph = MenuGlyph.Decode) { session.toggleDecode() })
+    }
     add(PlayerMenuEntry(s(R.string.player_render, session.renderLabel), glyph = MenuGlyph.Render) { session.toggleRenderMode() })
     add(
         PlayerMenuEntry(

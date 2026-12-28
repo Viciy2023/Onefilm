@@ -333,6 +333,9 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     override fun isMpvAvailable(): Boolean =
         runCatching { com.onefilm.android.tv.player.mpv.MpvUtil.isAvailable() }.getOrDefault(false)
 
+    override fun isSoftDecodeAvailable(): Boolean =
+        runCatching { com.onefilm.android.tv.player.SoftDecodeSupport.isSoftDecodeMenuAvailable() }.getOrDefault(false)
+
     override fun setEngine(mpv: Boolean) {
         val target = mpv && isMpvAvailable()
         PlayerSetting.putEngine(if (target) PlayerSetting.ENGINE_MPV else PlayerSetting.ENGINE_EXO)

@@ -376,9 +376,11 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
 
         // 这里要拼「5 秒」「30 天」等模板文案，需要 stringResource，
         // 所以用 inline 的 run 而不是 remember（列表很小，重算成本可忽略）。
+        val softDecodeAvailable = runCatching { ComposeDependencies.settingsDataSource.isSoftDecodeAvailable() }.getOrDefault(true)
         val catalogItems = run {
             category.items
                 .filterNot { !aiFeatureAvailable && it.label == "AI字幕模型接口" }
+                .filterNot { !softDecodeAvailable && (it.label == "音频偏软解" || it.label == "视频偏软解") }
                 .map { item ->
                 when {
                     categoryIndex == 2 -> when (item.label) {

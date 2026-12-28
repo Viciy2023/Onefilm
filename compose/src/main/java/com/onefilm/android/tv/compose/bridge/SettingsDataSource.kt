@@ -142,6 +142,8 @@ interface SettingsDataSource {
 
     /** 当前设备是否具备可用的 MPV 运行时（默认 true，未覆盖时保持原有可选行为）。 */
     fun isMpvAvailable(): Boolean = true
+    /** 当前包是否内置了可用的软解扩展（LITE 无软解扩展返回 false 隐藏软硬解切换假入口）。 */
+    fun isSoftDecodeAvailable(): Boolean = true
     fun setEngine(mpv: Boolean)
     fun setBackground(mode: Int)
     fun setBufferSeconds(seconds: Int)

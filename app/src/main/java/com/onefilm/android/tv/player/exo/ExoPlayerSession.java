@@ -50,11 +50,19 @@ final class ExoPlayerSession {
     private final DefaultPreloadManager preloadManager;
     private final boolean libassEnabled;
     private final ExoPlayer player;
+    private final int initialDecode;
+    private final boolean initialAudioSoft;
+    private final boolean initialVideoSoft;
 
     @Nullable
     private PreloadRequest preloadRequest;
 
     ExoPlayerSession(int decode, Player.Listener listener, AudioProcessor audioProcessor) {
+        this.initialDecode = decode;
+        this.initialAudioSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT
+                && com.onefilm.android.tv.setting.DecodeSetting.isAudioPrefer();
+        this.initialVideoSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT
+                && com.onefilm.android.tv.setting.DecodeSetting.isVideoPrefer();
         this.decodeTrackSelectorFactory = new DecodeTrackSelectorFactory(decode);
         SecondaryTextTrackSelector.Factory secondaryTextTrackSelectorFactory = new SecondaryTextTrackSelector.Factory(decodeTrackSelectorFactory);
         SecondaryTextOutput secondaryTextOutput = new SecondaryTextOutput();
@@ -109,6 +117,15 @@ final class ExoPlayerSession {
         decodeTrackSelectorFactory.setDecode(decode);
     }
 
+    /** 当前 decode 期望的软解优先级是否与构建本 ExoPlayer 时一致（不一致则 Renderer 顺序需重建播放器生效）。 */
+    boolean hasDecodeSoftPreferenceChanged(int decode) {
+        boolean wantAudioSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT
+                && com.onefilm.android.tv.setting.DecodeSetting.isAudioPrefer();
+        boolean wantVideoSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT
+                && com.onefilm.android.tv.setting.DecodeSetting.isVideoPrefer();
+        return wantAudioSoft != initialAudioSoft || wantVideoSoft != initialVideoSoft;
+    }
+
     void preload(MediaItem mediaItem, long startPositionMs) {
         PreloadRequest request = new PreloadRequest(mediaItem, Math.max(0, startPositionMs));
         if (request.equals(preloadRequest)) return;
@@ -154,7 +171,7 @@ final class ExoPlayerSession {
     }
 
     private DefaultPreloadManager.Builder createPreloadManagerBuilder(AudioProcessor audioProcessor, SecondaryTextTrackSelector.Factory secondaryTextTrackSelectorFactory, SecondaryTextOutput secondaryTextOutput) {
-        return new DefaultPreloadManager.Builder(App.get(), ignored -> DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(getPreloadStartPositionMs(), PRELOAD_DURATION_MS)).setRenderersFactory(ExoUtil.buildRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession)).setTrackSelectorFactory(secondaryTextTrackSelectorFactory).setLoadControl(ExoUtil.buildLoadControl(MAX_PRELOAD_BUFFER_BYTES))
+        return new DefaultPreloadManager.Builder(App.get(), ignored -> DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(getPreloadStartPositionMs(), PRELOAD_DURATION_MS)).setRenderersFactory(ExoUtil.buildRenderersFactory(initialDecode, audioProcessor, secondaryTextOutput, libassPlaybackSession)).setTrackSelectorFactory(secondaryTextTrackSelectorFactory).setLoadControl(ExoUtil.buildLoadControl(MAX_PRELOAD_BUFFER_BYTES))
                 // 关键：把带请求头的媒体源工厂装到播放器上，否则 WebDAV/白名单源拿不到 Authorization/Referer。
                 .setMediaSourceFactory(ExoMediaSourceFactory.supplier(libassPlaybackSession, assHandler).get());
     }

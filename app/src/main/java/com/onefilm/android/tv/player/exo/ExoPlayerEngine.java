@@ -28,8 +28,10 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     private final ExoDiskPreload preload;
     private final ExoPlayer player;
     private PlaySpec spec;
+    private int currentDecode;
 
     public ExoPlayerEngine(int decode, Player.Listener listener) {
+        this.currentDecode = decode;
         this.effect = new ExoPlayerEffect();
         this.preload = new ExoDiskPreload();
         this.provider = new ExoErrorMessageProvider();
@@ -62,7 +64,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public boolean needsRebuild() {
-        return session.hasLibassSettingChanged();
+        return session.hasLibassSettingChanged() || session.hasDecodeSoftPreferenceChanged(currentDecode);
     }
 
     @Override
@@ -92,6 +94,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public void setDecode(int decode) {
+        this.currentDecode = decode;
         session.setDecode(decode);
     }
 

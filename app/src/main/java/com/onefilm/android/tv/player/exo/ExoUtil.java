@@ -105,11 +105,19 @@ public final class ExoUtil {
     }
 
     static RenderersFactory buildRenderersFactory() {
-        return new ExoRenderersFactory(null, null, null, false);
+        return new ExoRenderersFactory(null, null, null, false, false, false);
+    }
+
+    static RenderersFactory buildRenderersFactory(int decode) {
+        return new ExoRenderersFactory(null, null, null, false, isAudioSoftwareDecode(decode), isVideoSoftwareDecode(decode));
     }
 
     static RenderersFactory buildRenderersFactory(AudioProcessor audioProcessor, TextOutput secondaryTextOutput, LibassPlaybackSession libassPlaybackSession) {
-        return new ExoRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession, true);
+        return buildRenderersFactory(com.onefilm.android.tv.player.engine.PlayerEngine.HARD, audioProcessor, secondaryTextOutput, libassPlaybackSession);
+    }
+
+    static RenderersFactory buildRenderersFactory(int decode, AudioProcessor audioProcessor, TextOutput secondaryTextOutput, LibassPlaybackSession libassPlaybackSession) {
+        return new ExoRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession, true, isAudioSoftwareDecode(decode), isVideoSoftwareDecode(decode));
     }
 
     private static AudioSink buildAudioSink(Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams, @Nullable AudioProcessor audioProcessor) {
@@ -142,15 +150,41 @@ public final class ExoUtil {
         @Nullable private final LibassPlaybackSession libassPlaybackSession;
 
         private final boolean attachAudioClock;
+        private final boolean audioSoft;
+        private final boolean videoSoft;
 
-        private ExoRenderersFactory(@Nullable AudioProcessor audioProcessor, @Nullable TextOutput secondaryTextOutput, @Nullable LibassPlaybackSession libassPlaybackSession, boolean attachAudioClock) {
+        private ExoRenderersFactory(@Nullable AudioProcessor audioProcessor, @Nullable TextOutput secondaryTextOutput, @Nullable LibassPlaybackSession libassPlaybackSession, boolean attachAudioClock, boolean audioSoft, boolean videoSoft) {
             super(App.get());
             this.attachAudioClock = attachAudioClock;
+            this.audioSoft = audioSoft;
+            this.videoSoft = videoSoft;
             this.audioProcessor = audioProcessor;
             this.secondaryTextOutput = secondaryTextOutput;
             this.libassPlaybackSession = libassPlaybackSession;
             setEnableDecoderFallback(true);
             setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON);
+        }
+
+        @Override
+        protected void buildAudioRenderers(@NonNull Context context, int extensionRendererMode, @NonNull androidx.media3.exoplayer.mediacodec.MediaCodecSelector mediaCodecSelector, boolean enableDecoderFallback, @NonNull androidx.media3.exoplayer.audio.AudioSink audioSink, @NonNull Handler eventHandler, @NonNull androidx.media3.exoplayer.audio.AudioRendererEventListener eventListener, @NonNull java.util.ArrayList<androidx.media3.exoplayer.Renderer> out) {
+            super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out);
+            reorderBySoftPreference(out, audioSoft);
+        }
+
+        @Override
+        protected void buildVideoRenderers(@NonNull Context context, int extensionRendererMode, @NonNull androidx.media3.exoplayer.mediacodec.MediaCodecSelector mediaCodecSelector, boolean enableDecoderFallback, @NonNull Handler eventHandler, @NonNull androidx.media3.exoplayer.video.VideoRendererEventListener eventListener, long allowedVideoJoiningTimeMs, @NonNull java.util.ArrayList<androidx.media3.exoplayer.Renderer> out) {
+            super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out);
+            reorderBySoftPreference(out, videoSoft);
+        }
+
+        private static void reorderBySoftPreference(java.util.ArrayList<androidx.media3.exoplayer.Renderer> out, boolean preferSoft) {
+            java.util.List<androidx.media3.exoplayer.Renderer> snapshot = new java.util.ArrayList<>(out);
+            boolean[] softFlags = new boolean[snapshot.size()];
+            for (int i = 0; i < snapshot.size(); i++) {
+                softFlags[i] = !(snapshot.get(i) instanceof androidx.media3.exoplayer.mediacodec.MediaCodecRenderer);
+            }
+            out.clear();
+            out.addAll(DecodeTrackSelector.orderBySoftPreference(snapshot, softFlags, preferSoft));
         }
 
         @Override

@@ -520,6 +520,12 @@ public class PlayerManager implements ParseCallback {
     private void setDecode(int decode) {
         this.decode = decode;
         engine.setDecode(decode);
+        // 软解偏好改变了渲染器优先级时必须重建 ExoPlayer 才能真实切换解码器（保持原位置与画面状态恢复）
+        if (!isMpvEngine() && spec != null && !PlayerEngineFactory.matches(engine, spec)) {
+            PlaybackSnapshot snapshot = PlaybackSnapshot.capture(player);
+            startCurrent(snapshot.positionMs());
+            snapshot.restore(player);
+        }
         callback.onDecodeChanged();
     }
 
