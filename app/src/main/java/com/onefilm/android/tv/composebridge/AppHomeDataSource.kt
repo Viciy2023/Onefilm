@@ -99,10 +99,16 @@ class AppHomeDataSource : HomeDataSource {
         return site.takeIf { it.key.isNotBlank() } ?: VodConfig.get().getHome()
     }
 
+    /** LITE 无 Python 运行库：在运行包名为 .lite 时把 Python(.py) 站点从源列表过滤（其它端零影响）。 */
+    private fun isLitePythonSite(site: Site): Boolean {
+        if (!com.onefilm.android.tv.App.get().packageName.endsWith(".lite")) return false
+        return site.api?.contains(".py") == true || site.key?.contains(".py") == true
+    }
+
     override fun sites(): List<HomeSiteOption> {
         val homeKey = runCatching { VodConfig.get().getHome().key }.getOrNull().orEmpty()
         return VodConfig.get().getSites()
-            .filter { it.key.isNotBlank() && !it.isHide() }
+            .filter { it.key.isNotBlank() && !it.isHide() && !isLitePythonSite(it) }
             .map { HomeSiteOption(it.key, it.name.orEmpty(), it.key == homeKey) }
     }
 

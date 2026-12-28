@@ -74,8 +74,10 @@ class AppSearchDataSource : SearchDataSource {
 
         // quickSearch 源优先，其余源继续并行；返回一个追加一个。
         val disabledSites = SearchSettings.disabledSites(configUrl)
+        val isLite = com.onefilm.android.tv.App.get().packageName.endsWith(".lite")
         val sites = VodConfig.get().getSites()
-            .filter { it.isSearchable && it.key !in disabledSites }
+            // LITE 不支持 Python(.py) 源：聚合搜索列表过滤，避免必选必空
+            .filter { it.isSearchable && it.key !in disabledSites && !(isLite && (it.api?.contains(".py") == true || it.key?.contains(".py") == true)) }
             .sortedByDescending { it.isQuickSearch }
         // 网盘 / GoProxy 源单独拎出来，排在普通源之后串行跑。
         val heavy = sites.filter { SearchSitePolicy.isNativeHeavy(it) }

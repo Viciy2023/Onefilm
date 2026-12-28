@@ -193,6 +193,8 @@ dependencies {
     implementation libs.android.gif.drawable
     implementation 'com.github.bumptech.glide:glide:4.16.0'
     implementation 'com.github.bumptech.glide:okhttp3-integration:4.16.0'
+    // D32 AVIF 实验：对齐 Glide 4.16.0，验证 .so minSdk≤21 / dex API 21 / 包体增量 ≤1.5MB
+    implementation 'com.github.bumptech.glide:avif-integration:4.16.0'
     implementation libs.bundles.jupnp
     implementation libs.customactivityoncrash
     implementation libs.eventbus

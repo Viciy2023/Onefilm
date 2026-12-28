@@ -33,7 +33,7 @@ public class PyLoader {
         if (now - lastNoticeAt > 10_000L) {
             lastNoticeAt = now;
             com.onefilm.android.tv.App.post(
-                    () -> com.onefilm.android.tv.utils.Notify.show("LITE 精简版不支持 Python(.py) 源，请在配置中心隐藏该站点")
+                    () -> com.onefilm.android.tv.utils.Notify.show("LITE 精简版不支持 Python(.py) 源，请切换其他站点")
             );
         }
         return new SpiderNull();
