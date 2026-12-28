@@ -22,6 +22,8 @@ object ComposeDependencies {
     lateinit var updateDataSource: UpdateDataSource
     /** 宿主注册的手动检查结果回传（设置页点「立即检查更新」时弹宿主更新框）。 */
     var manualUpdateResultHandler: ((UpdateInfo?) -> Unit)? = null
+    /** 跳转到 AI 字幕设置页的回调（由宿主注入，支持手机底部设置 Tab 或 TV 设置路由）。 */
+    var aiSettingsOpener: (() -> Unit)? = null
     var dlnaDataSource: DlnaDataSource? = null
     var fileLauncher: FileLauncher? = null
     /** 打开接口下发的网页（配置中心这类站点的动作项）。 */

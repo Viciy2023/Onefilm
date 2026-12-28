@@ -126,6 +126,7 @@ fun SettingsScreen(
     panelMode: Boolean = false,
     onRequestClose: () -> Unit = {},
     onCheckUpdate: () -> Unit = {},
+    onEditSubtitleToken: (() -> Unit)? = null,
     onSubpageChanged: (Boolean) -> Unit = {},
 ) {
     var snapshot by remember { mutableStateOf(dataSource.load()) }
@@ -1617,6 +1618,13 @@ fun SettingsScreen(
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ActionRow(stringResource(R.string.settings_subtitle_color), snapshot.subtitleColorLabel) { refresh { cycleSubtitleColor() } }
+                if (onEditSubtitleToken != null) {
+                    ActionRow(
+                        title = "字幕搜索 Token",
+                        value = dataSource.getSubtitleSearchToken().let { if (it.isBlank()) "未设置" else "已设置" },
+                        onClick = { onEditSubtitleToken.invoke() },
+                    )
+                }
             }
             }
             item(span = { GridItemSpan(1) }) {

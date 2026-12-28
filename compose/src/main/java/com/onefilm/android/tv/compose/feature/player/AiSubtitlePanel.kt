@@ -80,8 +80,8 @@ internal fun buildAiSubtitleItems(
             onClick = onPickLanguage,
         ),
         DanmakuItem(
-            label = "${s(R.string.settings_ai_subtitle_model)} " +
-                if (bridge.available) s(R.string.settings_ai_subtitle_on) else s(R.string.settings_ai_subtitle_off),
+            // 不再把「是否已安装模型」伪装成可切换的 开/关 开关，改为点击进入模型管理
+            label = "${s(R.string.settings_ai_subtitle_model)} · " + if (bridge.available) "已就绪 ›" else "去下载 ›",
             onClick = onModelTap,
         ),
         DanmakuItem(

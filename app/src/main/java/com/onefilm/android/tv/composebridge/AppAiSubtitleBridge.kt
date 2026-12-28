@@ -115,7 +115,10 @@ class AppAiSubtitleBridge(private val context: Context) : AiSubtitleBridge {
     }
 
     override fun openSettings() {
-        // P3：跳转到「AI 字幕」设置子页
+        val opener = com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSettingsOpener
+        if (opener != null) {
+            runCatching { android.os.Handler(android.os.Looper.getMainLooper()).post { opener.invoke() } }
+        }
     }
 
     override fun observeCues(sink: (AiSubtitleCue) -> Unit): AutoCloseable {

@@ -42,7 +42,8 @@ class MobileComposeActivity : ComponentActivity() {
         if (mode == 1) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         if (isInPictureInPictureMode) return
-        if (!MobilePlayerState.active) return
+        // 允许 PiP 的后台模式下，详情小窗按 Home 也尝试进入画中画（原只认全屏 active 导致既不 PiP 也不暂停）
+        if (!MobilePlayerState.active && !PlaybackSession.isPlaying) return
         try {
             val params = PictureInPictureParams.Builder()
                 .setAspectRatio(Rational(16, 9))
@@ -51,6 +52,23 @@ class MobileComposeActivity : ComponentActivity() {
         } catch (ignored: Throwable) {
             // 部分设备/系统版本不支持时忽略。
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // PiP 被用户点关闭叉掉后进入 onStop 且不再处于 PiP 模式时停止出声
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isInPictureInPictureMode) {
+            val inPipBefore = MobilePlayerState.inPipSession
+            if (inPipBefore) {
+                MobilePlayerState.inPipSession = false
+                PlaybackSession.pause()
+            }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode)
+        MobilePlayerState.inPipSession = isInPictureInPictureMode
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,6 +85,12 @@ class MobileComposeActivity : ComponentActivity() {
             recreate()
         }
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        // Android 13+ 请求通知权限（拒绝不影响播放，仅影响普通状态通知）
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001) }
+        }
         // 播放历史写入依赖这个桥接：TV 宿主在 setContent 里设置，手机宿主此前漏了，导致历史页一直为空。
         PlaybackSession.historyStore = ComposeDependencies.playbackHistoryStore
         PosterStyleController.apply(ComposeDependencies.settingsDataSource.load().posterStyle)

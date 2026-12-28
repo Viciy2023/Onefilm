@@ -891,9 +891,14 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         com.github.catvod.utils.Prefers.getBoolean("ai_subtitle_enabled", false)
 
     override fun setAiSubtitleEnabled(enabled: Boolean) {
-        com.github.catvod.utils.Prefers.put("ai_subtitle_enabled", enabled)
-        // 关闭时立即释放模型/线程（抽头保留，重新开启无需重播）
-        if (!enabled) runCatching { com.onefilm.android.tv.aisubtitle.AiSubtitleEngine.get().shutdown() }
+        // 同步驱动 Bridge 内存 enabledState，使设置开关与播放器 AI 字幕 UI 状态一致，不再分裂空转
+        val bridge = com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSubtitle
+        if (bridge != null) {
+            bridge.setEnabled(enabled)
+        } else {
+            com.github.catvod.utils.Prefers.put("ai_subtitle_enabled", enabled)
+            if (!enabled) runCatching { com.onefilm.android.tv.aisubtitle.AiSubtitleEngine.get().shutdown() }
+        }
     }
 
     override fun aiSubtitleAvailable(): Boolean =

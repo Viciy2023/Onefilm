@@ -105,6 +105,8 @@ class AppLegacyPlayer(private val forceStandalone: Boolean = false) : LegacyPlay
             manager = svc.player()
             svc.removePlayerCallback(serviceCallback)
             svc.addPlayerCallback(serviceCallback)
+            // Compose 播放会话托管媒体导航：通知栏「下一集/上一集/停止」切当前剧集队列，不再回落到直播库 BrowseTree
+            runCatching { svc.setNavigationCallback(playbackSessionNavCallback, null) }
             boundView?.let { view ->
                 view.setRender(renderMode)
                 manager?.bindPlayerView(view)
@@ -366,10 +368,33 @@ class AppLegacyPlayer(private val forceStandalone: Boolean = false) : LegacyPlay
         manager?.applySubtitleStyle()
     }
 
+    private val playbackSessionNavCallback = object : PlaybackService.NavigationCallback {
+        override fun onPrev() {
+            com.onefilm.android.tv.compose.feature.player.PlaybackSession.playPrevious(
+                context, com.onefilm.android.tv.compose.bridge.ComposeDependencies.playbackResolver,
+            )
+        }
+
+        override fun onNext() {
+            com.onefilm.android.tv.compose.feature.player.PlaybackSession.playNext(
+                context, com.onefilm.android.tv.compose.bridge.ComposeDependencies.playbackResolver,
+            )
+        }
+
+        override fun onStop() {
+            com.onefilm.android.tv.compose.feature.player.PlaybackSession.stop()
+        }
+
+        override fun onReplay() {
+            com.onefilm.android.tv.compose.feature.player.PlaybackSession.replay()
+        }
+    }
+
     override fun release() {
         if (released) return
         released = true
         mainHandler.removeCallbacks(fallbackRunnable)
+        if (!standalone) runCatching { service?.setNavigationCallback(null, null) }
         // 先注销服务回调并清空监听者，避免停止/解绑过程或后续外部 MediaClient 触发已销毁页面的回调。
         runCatching { service?.removePlayerCallback(serviceCallback) }
         if (standalone) {

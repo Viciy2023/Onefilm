@@ -35,6 +35,8 @@ import com.onefilm.android.tv.compose.feature.player.PlayerControls
 object MobilePlayerState {
     @Volatile
     var active: Boolean = false
+    @Volatile
+    var inPipSession: Boolean = false
 }
 
 /**

@@ -524,8 +524,7 @@ object PlaybackSession {
             error = str(R.string.player_episode_resolve_failed)
             return
         }
-        // 点播默认关闭 AI 字幕：每次开始播放都重置，需要时播放中手动开启
-        runCatching { ComposeDependencies.aiSubtitle?.setEnabled(false) }
+        // 不再每次起播强制关闭 AI 字幕：尊重用户在设置页开启的总开关与跨集保持状态
         appContext = context.applicationContext
         currentHeaders = headers
         // 广告过滤的 PTS 探测需要同一套请求头，否则部分 CDN 会 403/超时。

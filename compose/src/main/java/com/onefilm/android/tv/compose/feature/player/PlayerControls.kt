@@ -968,7 +968,12 @@ fun PlayerControls(
                         aiVersion++
                     },
                     onModelTap = {
-                        TvosToast.show(context, resContext.getString(R.string.ai_model_download_hint))
+                        // 点击直接跳转 AI 字幕模型设置页；未接入跳转回调时才回退提示
+                        aiBridge.openSettings()
+                        if (ComposeDependencies.aiSettingsOpener == null) {
+                            TvosToast.show(context, "请到「设置 → AI字幕」中下载管理识别模型")
+                        }
+                        showAiPanel = false
                     },
                     onPickLanguage = {
                         showAiPanel = false

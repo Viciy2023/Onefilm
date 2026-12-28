@@ -218,6 +218,36 @@ fun MobileApp() {
     /** 设置页当前是否在子页（子页隐藏顶部品牌行）。 */
     var settingsSubpage by remember { mutableStateOf(false) }
     val appScope = rememberCoroutineScope()
+    var subtitleTokenDialog by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        ComposeDependencies.aiSettingsOpener = {
+            tab = MobileTab.SETTINGS
+        }
+        onDispose { ComposeDependencies.aiSettingsOpener = null }
+    }
+    if (subtitleTokenDialog) {
+        var tokenDraft by remember { mutableStateOf(ComposeDependencies.settingsDataSource.getSubtitleSearchToken()) }
+        com.onefilm.android.tv.mobileui.design.MobileDialogShell(
+            title = "字幕搜索 Token",
+            subtitle = "填写在线字幕搜索（Assrt）接口 Token，留空则使用接口默认配置。",
+            onDismiss = { subtitleTokenDialog = false },
+            actions = {
+                androidx.compose.material3.TextButton(onClick = { subtitleTokenDialog = false }) { Text("取消") }
+                androidx.compose.material3.Button(onClick = {
+                    ComposeDependencies.settingsDataSource.setSubtitleSearchToken(tokenDraft)
+                    subtitleTokenDialog = false
+                }) { Text("保存") }
+            },
+        ) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = tokenDraft,
+                onValueChange = { tokenDraft = it },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface),
+            )
+        }
+    }
     var categoryTarget by rememberSaveable(stateSaver = CategorySaver) { mutableStateOf<HomeCategory?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchHistory by remember { mutableStateOf(MobileSearchHistory.load(context)) }
@@ -766,6 +796,7 @@ useTvCanvas = false)
                                 }
                             }
                         },
+                        onEditSubtitleToken = { subtitleTokenDialog = true },
                         onSubpageChanged = { settingsSubpage = it },
                     )
                 }

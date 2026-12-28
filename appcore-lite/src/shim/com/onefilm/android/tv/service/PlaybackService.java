@@ -159,6 +159,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        running = true;
         if (intent != null) handleAction(intent.getAction());
         return super.onStartCommand(intent, flags, startId);
     }

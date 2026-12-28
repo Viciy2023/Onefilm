@@ -88,7 +88,8 @@ fun buildPlayerMenu(
         // 顺序按用户指定：AI字幕 → 线路 → 画面 → 引擎 → 收藏 → 其它。
         // 直播不支持的项（音画偏移 / 音轨 / 视频轨 / 视频输出 / 重播）不放入菜单。
         val aiBridge = ComposeDependencies.aiSubtitle
-        if (aiBridge != null) {
+        // MPV 内核无 PCM 抽头音源，不展示点了也无法识别的 AI 字幕入口
+        if (aiBridge != null && !session.engineMpv) {
             add(PlayerMenuEntry(s(R.string.player_ai_subtitle), actions.onOpenAiPanel != null, MenuGlyph.Ai) { actions.onOpenAiPanel?.invoke() })
         }
         add(
