@@ -700,7 +700,8 @@ useTvCanvas = false)
             info.force, updateProgress >= 0, !updateError.isNullOrBlank(), updateInstallReady,
         )
         BackHandler(enabled = canDismissUpdate) {
-            ComposeDependencies.updateDataSource.ignore()
+            // 强制版本关闭不写入 IgnoredVersion（仅非强制的「以后再说」忽略）
+            if (!info.force) ComposeDependencies.updateDataSource.ignore()
             updateProgress = -1
             updateError = null
             updateInstallReady = false
@@ -734,7 +735,7 @@ useTvCanvas = false)
             },
             onDismiss = {
                 if (canDismissUpdate) {
-                    ComposeDependencies.updateDataSource.ignore()
+                    if (!info.force) ComposeDependencies.updateDataSource.ignore()
                     ComposeDependencies.updateDataSource.cancelDownload()
                     updateProgress = -1
                     updateError = null

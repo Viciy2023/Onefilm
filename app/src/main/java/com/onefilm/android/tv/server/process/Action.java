@@ -40,6 +40,12 @@ public class Action implements Process {
 
     @Override
     public Response doResponse(IHTTPSession session, String url, Map<String, String> files) {
+        Map<String, String> headers = session.getHeaders();
+        String method = session.getMethod() != null ? session.getMethod().name() : "";
+        // D01/H5 安全收紧：do=push 立即起播与 do=setting 配置写入不再允许 GET CSRF 或跨站 Origin POST
+        if (!ActionSecurityPolicy.isActionAllowed(method, headers.get("origin"), headers.get("referer"), headers.get("host"))) {
+            return Nano.error(Response.Status.FORBIDDEN, "action requires POST and same origin");
+        }
         Map<String, String> params = session.getParms();
         String param = params.get("do");
         if ("danmaku".equals(param)) {

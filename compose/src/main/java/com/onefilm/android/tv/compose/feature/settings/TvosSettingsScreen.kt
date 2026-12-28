@@ -2301,28 +2301,29 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                         "手动检查不受「忽略版本」影响；可在「存储与维护 → 检查更新」彻底关闭自动检查",
                                                     ),
                                                 )
-                                                var manualChecking by remember(current.label) { mutableStateOf(false) }
-                                                Spacer(Modifier.height(12.dp))
-                                                TvosActionButton(
-                                                    text = if (manualChecking) "正在检查..." else "立即检查更新",
-                                                    onClick = {
-                                                        if (!manualChecking) {
-                                                            manualChecking = true
-                                                            runCatching {
-                                                                com.onefilm.android.tv.compose.bridge.ComposeDependencies.updateDataSource.checkManual { info ->
-                                                                    manualChecking = false
-                                                                    val handler = com.onefilm.android.tv.compose.bridge.ComposeDependencies.manualUpdateResultHandler
-                                                                    if (handler != null) {
-                                                                        handler(info)
-                                                                    }
-                                                                }
-                                                            }.onFailure { manualChecking = false }
-                                                        }
-                                                    },
-                                                    enabled = !manualChecking,
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                )
                                             }
+                                            // 按钮放在 if/else 外：用户曾「忽略」当前最新版本时同样需要手动检查入口，不能被藏掉
+                                            var manualChecking by remember(current.label) { mutableStateOf(false) }
+                                            Spacer(Modifier.height(12.dp))
+                                            TvosActionButton(
+                                                text = if (manualChecking) "正在检查..." else "立即检查更新",
+                                                onClick = {
+                                                    if (!manualChecking) {
+                                                        manualChecking = true
+                                                        runCatching {
+                                                            com.onefilm.android.tv.compose.bridge.ComposeDependencies.updateDataSource.checkManual { info ->
+                                                                manualChecking = false
+                                                                val handler = com.onefilm.android.tv.compose.bridge.ComposeDependencies.manualUpdateResultHandler
+                                                                if (handler != null) {
+                                                                    handler(info)
+                                                                }
+                                                            }
+                                                        }.onFailure { manualChecking = false }
+                                                    }
+                                                },
+                                                enabled = !manualChecking,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
                                         }
                                         "官方网址" -> {
                                             // 直接显示二维码，2 倍尺寸并水平居中；不再叠一层按钮或说明。

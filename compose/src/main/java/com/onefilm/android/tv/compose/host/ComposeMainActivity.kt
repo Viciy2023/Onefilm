@@ -568,7 +568,16 @@ class ComposeMainActivity : ComponentActivity() {
                         updateInstallReady = false
                         updateProgress = -1
                         updateError = null
-                        if (info != null) updateInfo = info
+                        if (info != null) {
+                            updateInfo = info
+                        } else {
+                            // 手动检查无结果（已最新/网络失败/无可装包）时给出明确反馈，避免点击毫无反应
+                            android.widget.Toast.makeText(
+                                this@ComposeMainActivity,
+                                "当前已是最新版本，或本次检查未获取到可安装更新",
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
                     }
                     onDispose { ComposeDependencies.manualUpdateResultHandler = null }
                 }
@@ -647,7 +656,8 @@ class ComposeMainActivity : ComponentActivity() {
                         info.force, updateProgress >= 0, !updateError.isNullOrBlank(), updateInstallReady,
                     )
                     BackHandler(enabled = canDismissUpdate) {
-                        ComposeDependencies.updateDataSource.ignore()
+                        // 强制版本因失败/安装器返回退出时不写 IgnoredVersion，避免下次自动检查永久跳过该强制版本
+                        if (!info.force) ComposeDependencies.updateDataSource.ignore()
                         updateInfo = null
                         updateError = null
                         updateInstallReady = false
@@ -679,7 +689,7 @@ class ComposeMainActivity : ComponentActivity() {
                         },
                         onDismiss = {
                             if (canDismissUpdate) {
-                                ComposeDependencies.updateDataSource.ignore()
+                                if (!info.force) ComposeDependencies.updateDataSource.ignore()
                                 ComposeDependencies.updateDataSource.cancelDownload()
                                 updateProgress = -1
                                 updateError = null
