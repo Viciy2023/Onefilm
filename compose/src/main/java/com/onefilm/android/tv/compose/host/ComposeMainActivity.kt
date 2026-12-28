@@ -1184,6 +1184,8 @@ class ComposeMainActivity : ComponentActivity() {
                 // 的 NavHost 内部自带一个 BackHandler（NavHost.kt:216，返回栈深度 > 1 时启用），
                 // 后注册的优先；放在它前面会被它抢先弹栈，表现就是“回到主页后按返回变成返回上一步”。
                 BackHandler(enabled = true) {
+                    // 子页面局部返回拦截优先消费（搜索结果回搜索框、网盘逐级返回、设置三栏回退等）
+                    if (TvBackIntercept.dispatch()) return@BackHandler
                     when {
                         // 只有主页按返回才弹退出确认；分类页一律先回主页。
                         route?.startsWith(Routes.HOME) == true -> showExitDialog = true

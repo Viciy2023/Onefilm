@@ -230,8 +230,15 @@ private fun NetdiskContent(
     }
 
     // 页面内有返回目标时先走页面层级：表单 → 空间列表；目录 → 上一级 → 空间列表。
-    // 空间列表根部不拦截，交给宿主（回到首页）。
-    BackHandler(enabled = inForm || currentDrive != null) { back() }
+    // 空间列表根部不拦截（返回 false），交给宿主（回到首页）。统一由宿主 BackIntercept 分发避免被外层截胡。
+    com.onefilm.android.tv.compose.host.RegisterBackIntercept(enabled = true) {
+        if (inForm || currentDrive != null) {
+            back()
+            true
+        } else {
+            false
+        }
+    }
 
     Column(Modifier.fillMaxSize().padding(start = SafeH, end = SafeH, top = 8.dp, bottom = SafeV)) {
         Row(

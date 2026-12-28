@@ -1089,7 +1089,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         // 交给 Activity 处理会直接退出 App（输入法不一定消费 Back）。
         val imeVisible = WindowInsets.isImeVisible
         val keyboardCtl = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-        androidx.activity.compose.BackHandler(enabled = zone != "cats") {
+        com.onefilm.android.tv.compose.host.RegisterBackIntercept(enabled = zone != "cats") {
             if (addressErrorDialog) {
                 addressErrorDialog = false
             } else if (addressLoading) {
@@ -1102,6 +1102,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             } else {
                 zone = "cats"
             }
+            true
         }
 
         LaunchedEffect(zone, categoryIndex, itemIndex) {

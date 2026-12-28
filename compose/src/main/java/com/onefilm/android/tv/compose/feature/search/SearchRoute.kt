@@ -56,9 +56,14 @@ fun SearchRoute(
         onResultVisibilityChange(state !is SearchUiState.Idle)
     }
     val scope = rememberCoroutineScope()
-    // 从搜索页搜索进入结果页时，返回先回搜索页；外部带 q 进入的结果页返回上一页。
-    BackHandler(enabled = initialQuery.isNullOrBlank() && state !is SearchUiState.Idle) {
-        SearchSession.cancel()
+    // 搜索结果态按返回先回搜索输入界面（含外部带 q 进入的结果页）；Idle 搜索框态放行给外层回主页。
+    com.onefilm.android.tv.compose.host.RegisterBackIntercept(enabled = true) {
+        if (state !is SearchUiState.Idle) {
+            SearchSession.cancel()
+            true
+        } else {
+            false
+        }
     }
     SearchScreen(
         state = state,
