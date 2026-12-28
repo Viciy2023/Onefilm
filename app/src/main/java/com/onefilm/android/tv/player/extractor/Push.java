@@ -16,9 +16,13 @@ public class Push implements Source.Extractor {
 
     @Override
     public String fetch(String url) throws Exception {
-        if (App.activity() != null) VideoActivity.start(App.activity(), url.substring(7));
-        SystemClock.sleep(500);
-        return "";
+        // 去掉 sleep 后私拉旧 VideoActivity 并返回空串的旧行为：直接返回解包后的真实目标地址交给当前播放会话
+        String target = url.startsWith("push://") ? url.substring(7) : url;
+        String decoded = Uri.decode(target);
+        if (decoded.startsWith("http://") || decoded.startsWith("https://") || decoded.startsWith("content://") || decoded.startsWith("file://")) {
+            return decoded;
+        }
+        return target;
     }
 
     @Override

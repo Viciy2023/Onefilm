@@ -33,11 +33,22 @@ class MobileEntryActivity : Activity() {
             null -> routeLauncher()
             else -> when (incoming.action) {
                 Intent.ACTION_MAIN -> routeLauncher()
-                Intent.ACTION_SEARCH -> startCompose()
-                Intent.ACTION_SEND, Intent.ACTION_VIEW -> {
-                    ComposeDependencies.externalIntentHandler.handle(this, incoming)
-                    // 入口只负责把地址写进 pending，必须再起 Compose 宿主消费，否则冷启动会丢掉
+                Intent.ACTION_SEARCH -> {
+                    val kw = incoming.getStringExtra(android.app.SearchManager.QUERY)?.trim().orEmpty()
+                        .ifBlank { incoming.data?.getQueryParameter("q").orEmpty().trim() }
+                    if (kw.isNotBlank()) {
+                        com.onefilm.android.tv.compose.bridge.ExternalSearchRequest.pending = kw
+                    }
                     startCompose()
+                }
+                Intent.ACTION_SEND, Intent.ACTION_VIEW -> {
+                    // 不支持的外链只给明确提示，不重启/打断当前播放中的 Compose 宿主
+                    if (com.onefilm.android.tv.composebridge.AppExternalIntentHandler.isSupportedIntent(this, incoming)) {
+                        ComposeDependencies.externalIntentHandler.handle(this, incoming)
+                        startCompose()
+                    } else {
+                        com.onefilm.android.tv.composebridge.AppExternalIntentHandler.notifyUnsupported(this)
+                    }
                 }
                 else -> startCompose()
             }

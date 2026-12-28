@@ -127,9 +127,6 @@
             android:screenOrientation="portrait"
             android:supportsPictureInPicture="true" />
 
-        <receiver
-            android:name=".receiver.ShortcutReceiver"
-            android:exported="false" />
 
         <service
             android:name=".service.DLNACastService"

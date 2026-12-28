@@ -12,7 +12,30 @@ class AppPlaybackResolver : PlaybackResolver {
     override suspend fun resolve(key: String, flag: String, episodeUrl: String): ResolvedPlayback? =
         withContext(Dispatchers.IO) {
             runCatching {
-                val result = SiteApi.playerContent(key, flag, episodeUrl)
+                var result = SiteApi.playerContent(key, flag, episodeUrl)
+                // 站点要求网页登录授权：拉起 AppWebLogin（手机走 MobileWebLoginActivity）等用户登录后重试一次
+                val web = result.takeWeb() ?: result.web?.takeIf { it.isValid }
+                if (web != null || result.hasWeb()) {
+                    val loginTarget = web ?: result.getWeb()
+                    val loggedIn = loginTarget != null && AppWebLogin.login(loginTarget)
+                    if (!loggedIn) {
+                        withContext(Dispatchers.Main) {
+                            android.widget.Toast.makeText(
+                                com.onefilm.android.tv.App.get(),
+                                "网页登录未完成或已取消，无法继续播放",
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                        return@runCatching null
+                    }
+                    result = SiteApi.playerContent(key, flag, episodeUrl)
+                    val retryWeb = result.takeWeb()
+                    if (retryWeb != null) {
+                        val again = AppWebLogin.login(retryWeb)
+                        if (!again) return@runCatching null
+                        result = SiteApi.playerContent(key, flag, episodeUrl)
+                    }
+                }
                 val url = result.realUrl
                 if (url.isBlank() || url.equals("null", ignoreCase = true)) return@runCatching null
                 ResolvedPlayback(

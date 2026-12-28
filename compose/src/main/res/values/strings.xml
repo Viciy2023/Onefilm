@@ -554,6 +554,7 @@
     <string name="settings_epg_follow">Follow live source</string>
     <string name="settings_epg_hint">Leave empty to follow the live source EPG (x-tvg-url). When set, this address is used first. Supports .xml / .xml.gz</string>
     <string name="settings_epg_probe_ok">EPG address is reachable</string>
+    <string name="settings_epg_probe_btn">Test EPG</string>
     <string name="settings_epg_probe_fail">EPG address is unreachable</string>
     <string name="live_epg_empty">No programme</string>
     <string name="live_epg_failed">Failed to load EPG</string>

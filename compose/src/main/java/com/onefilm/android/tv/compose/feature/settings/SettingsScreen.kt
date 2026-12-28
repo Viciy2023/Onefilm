@@ -565,7 +565,23 @@ fun SettingsScreen(
                 depotLines = editDepotLines,
                 depotTitle = editDepotTitle,
                 onLoadSaved = { line ->
-                    runConfigLoad(
+                    if (type == 3) {
+                        // 弹幕接口：直接应用弹幕端点并失效弹幕源缓存，绝不走点播/壁纸接口加载
+                        dataSource.applyEndpointLine(3, line.url)
+                        com.onefilm.android.tv.compose.feature.player.DanmakuController.invalidate()
+                        snapshot = dataSource.load()
+                        editLines = runCatching { dataSource.configLines(3) }.getOrDefault(emptyList())
+                        editUrl = line.url
+                        editName = line.name
+                        editType = null
+                        panelPage = 0
+                        reportConfig(
+                            3, resContext.getString(R.string.settings_danmaku_api), true,
+                            resContext.getString(R.string.settings_danmaku_saved),
+                            resContext.getString(R.string.settings_saved),
+                        )
+                        restoreConfigRowFocus(3)
+                    } else runConfigLoad(
                         type, line.url, line.name,
                         onStart = {
                             configLoading = true
@@ -586,10 +602,18 @@ fun SettingsScreen(
                         },
                     )
                 },
-                onDeleteSaved = { line ->
+                onDeleteSaved = deleteLineLabel@{ line ->
                     runCatching { dataSource.deleteConfigLine(type, line.url) }
                     editLines = runCatching { dataSource.configLines(type) }.getOrDefault(emptyList())
                     snapshot = dataSource.load()
+                    if (type == 3) {
+                        // 弹幕删除只刷新弹幕端点，绝不触发 runConfigLoad 或碰壁纸设置
+                        com.onefilm.android.tv.compose.feature.player.DanmakuController.invalidate()
+                        val cur = editLines.firstOrNull { it.current } ?: editLines.firstOrNull()
+                        editUrl = cur?.url.orEmpty()
+                        editName = cur?.name.orEmpty()
+                        return@deleteLineLabel
+                    }
                     // 删掉的是当前接口：自动切到剩余列表的第一条，避免直接变成「无接口」
                     if (line.current) {
                         val next = editLines.firstOrNull()
@@ -760,11 +784,38 @@ fun SettingsScreen(
                     epgDraft = next.epgUrl
                 },
                 onSave = {
-                    dataSource.saveEpg(epgNameDraft.trim(), epgDraft.trim())
-                    snapshot = dataSource.load()
+                    val trimmed = epgDraft.trim()
+                    dataSource.saveEpg(epgNameDraft.trim(), trimmed)
+                    val next = dataSource.load()
+                    snapshot = next
                     panelPage = 0
-                    TvosToast.show(resContext, resContext.getString(R.string.settings_saved))
+                    val applied = next.epgUrl.trim() == trimmed
+                    TvosToast.show(
+                        resContext,
+                        when {
+                            !applied -> "EPG 保存未生效，请检查地址格式"
+                            trimmed.isEmpty() -> "已清空 EPG 接口（将跟随直播接口）"
+                            else -> resContext.getString(R.string.settings_saved)
+                        },
+                    )
                     restoreConfigRowFocus(8)
+                },
+                probing = reloadingEpg,
+                onProbe = { target ->
+                    if (!reloadingEpg) {
+                        if (target.isBlank()) {
+                            TvosToast.show(resContext, resContext.getString(R.string.settings_epg_probe_fail))
+                        } else {
+                            reloadingEpg = true
+                            scope.launch {
+                                val result = runCatching { dataSource.probeEpg(target.trim()) }
+                                    .getOrElse { com.onefilm.android.tv.compose.bridge.DanmakuProbeResult(false, it.message.orEmpty()) }
+                                reloadingEpg = false
+                                val base = resContext.getString(if (result.ok) R.string.settings_epg_probe_ok else R.string.settings_epg_probe_fail)
+                                TvosToast.show(resContext, if (result.detail.isBlank()) base else "$base · ${result.detail}")
+                            }
+                        }
+                    }
                 },
                 onBack = {
                     panelPage = 0
@@ -988,7 +1039,7 @@ fun SettingsScreen(
                 },
             )
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            if (!panelMode) item(span = { GridItemSpan(maxLineSpan) }) {
             ConfigBlock(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_wall_url),
@@ -1118,7 +1169,7 @@ fun SettingsScreen(
                 }
             }
             }
-            item(span = { GridItemSpan(1) }) {
+            if (!panelMode) item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ActionRow(stringResource(R.string.settings_wall_switch), snapshot.wallpaperLabel) { refresh { cycleWallpaper() } }
             }
@@ -3002,6 +3053,8 @@ private fun EpgEditPanel(
     onSelectSaved: (EpgEntry) -> Unit,
     onDeleteSaved: (EpgEntry) -> Unit,
     onSave: () -> Unit,
+    probing: Boolean,
+    onProbe: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     val fieldFocus = remember { FocusRequester() }
@@ -3064,6 +3117,11 @@ private fun EpgEditPanel(
             SettingsButton(
                 text = stringResource(R.string.settings_cancel),
                 onClick = onBack,
+                modifier = Modifier.weight(1f),
+            )
+            SettingsButton(
+                text = stringResource(R.string.settings_epg_probe_btn),
+                onClick = { if (!probing) onProbe(value) },
                 modifier = Modifier.weight(1f),
             )
             SettingsButton(

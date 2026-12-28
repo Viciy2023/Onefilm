@@ -18,7 +18,12 @@ interface ExternalIntentHandler {
  * @param direct true 表示本地 content/file URI，直接交给 Media3，跳过 push_agent 解析。
  */
 object ExternalPlaybackRequest {
-    data class Request(val url: String, val direct: Boolean = false)
+    data class Request(val url: String, val direct: Boolean = false, val expand: Boolean = false)
 
     var pending by mutableStateOf<Request?>(null)
+}
+
+/** 外部 ACTION_SEARCH 关键词请求：入口 Activity 写入，Compose 宿主消费进搜索页。 */
+object ExternalSearchRequest {
+    var pending by mutableStateOf<String?>(null)
 }

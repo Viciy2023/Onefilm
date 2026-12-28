@@ -118,7 +118,12 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun saveEpg(name: String, url: String) {
         val target = url.trim()
-        if (target.isEmpty()) return
+        if (target.isEmpty()) {
+            // 空串明确清空当前 EPG（回到跟随直播接口），不再静默 return 后由 UI 谎报「已保存」
+            setEpgName("")
+            setEpgUrl("")
+            return
+        }
         val n = name.trim()
         val list = epgEntries()
         // 首次升级或旧版只存了当前地址：先把旧接口补进列表，保存新接口后它会显示「删除」

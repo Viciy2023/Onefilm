@@ -268,6 +268,50 @@ fun MobileApp() {
             episodes = listOf(PlaybackEpisode("外部播放", url)),
             index = 0,
         )
+        if (request.expand) {
+            // 磁力 / 电驴 / 迅雷 / .torrent 种子：走 push_agent 详情把种子文件展开成剧集列表再逐集解析
+            appScope.launch {
+                val realSource = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    if (url.startsWith("content://")) {
+                        runCatching {
+                            val cacheFile = java.io.File(context.cacheDir, "ext_seed_${url.hashCode()}.torrent")
+                            context.contentResolver.openInputStream(android.net.Uri.parse(url))?.use { input ->
+                                cacheFile.outputStream().use { out -> input.copyTo(out) }
+                            }
+                            if (cacheFile.exists() && cacheFile.length() > 0L) cacheFile.absolutePath else url
+                        }.getOrDefault(url)
+                    } else url
+                }
+                val detail = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { ComposeDependencies.detailDataSource.load("push_agent", realSource) }.getOrNull()
+                }
+                val d = detail
+                val flag = d?.flags?.firstOrNull { it.episodes.isNotEmpty() }
+                    ?: d?.flags?.firstOrNull()
+                if (d != null && flag != null && flag.episodes.isNotEmpty()) {
+                    PlaybackSession.setQueue(
+                        key = "push_agent", id = url, vodTitle = d.title.ifBlank { url }, vodPoster = null,
+                        flag = flag.name,
+                        episodes = flag.episodes.map { PlaybackEpisode(it.name.ifBlank { "播放" }, it.url) },
+                        index = 0,
+                    )
+                    PlaybackSession.setAlternatives(
+                        d.flags.filter { it.episodes.isNotEmpty() }.map { f ->
+                            f.name to f.episodes.map { PlaybackEpisode(it.name.ifBlank { "播放" }, it.url) }
+                        }
+                    )
+                    PlaybackSession.playEpisode(context, 0, ComposeDependencies.playbackResolver)
+                } else {
+                    PlaybackSession.setQueue(
+                        key = "push_agent", id = url, vodTitle = url, vodPoster = null, flag = "push",
+                        episodes = listOf(PlaybackEpisode("外部播放", realSource)), index = 0,
+                    )
+                    PlaybackSession.playEpisode(context, 0, ComposeDependencies.playbackResolver)
+                }
+            }
+            screen = MobileScreen.ExternalPlayer()
+            return@LaunchedEffect
+        }
         // 本地文件直接播；网络地址走解析流程（站点解析 + 网页解析引擎）
         if (request.direct) {
             PlaybackSession.play(context, url)
@@ -276,6 +320,7 @@ fun MobileApp() {
         }
         screen = MobileScreen.ExternalPlayer()
     }
+
     // 手机端更新检查：进主界面 30 秒后查一次，是否强制由数据源按设置判定。
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateProgress by remember { mutableIntStateOf(-1) }
@@ -299,6 +344,14 @@ fun MobileApp() {
         searchActive = true
         categoryTarget = null
         SearchSession.start(ComposeDependencies.searchDataSource, keyword)
+    }
+
+    val pendingExternalSearch = com.onefilm.android.tv.compose.bridge.ExternalSearchRequest.pending
+    LaunchedEffect(pendingExternalSearch) {
+        if (!pendingExternalSearch.isNullOrBlank()) {
+            com.onefilm.android.tv.compose.bridge.ExternalSearchRequest.pending = null
+            submitSearch(pendingExternalSearch)
+        }
     }
 
     // 手机网页远程搜索：由手机主壳常驻订阅并直接触发手机搜索（原实现无人订阅导致 100% 丢失）
@@ -369,7 +422,8 @@ fun MobileApp() {
                 panLink = card.webUrl
                     ?: com.onefilm.android.tv.compose.bridge.WebConfigStore.get(card.key)
                     ?: runCatching {
-                        com.onefilm.android.tv.server.Server.get().getAddress(4)
+                        // 兜底为本机回环地址（手机本机浏览器可直接访问），不再给带 ?tab=4 的旧局域网推送页
+                        com.onefilm.android.tv.server.Server.get().getAddress(true) + "?tab=4"
                     }.getOrNull()
                 return
             }
@@ -573,13 +627,42 @@ useTvCanvas = false)
 useTvCanvas = false)
     }
     panLink?.let { url ->
-        com.onefilm.android.tv.mobileui.design.MobileQrDialog(
-            title = "扫码打开网页版配置中心",
-            message = "用手机扫码打开链接。",
-            content = url,
-            closeText = stringResource(com.onefilm.android.tv.compose.R.string.pan_close),
-            onClose = { panLink = null },
-        )
+        // 手机端网页版配置中心：主按钮「本机浏览器打开」+ 复制链接（原只给二维码让手机扫自己，不可用）
+        com.onefilm.android.tv.mobileui.design.MobileDialogShell(
+            title = "网页版配置中心",
+            subtitle = "可直接在本机浏览器中打开下方地址完成配置，无需扫码。",
+            onDismiss = { panLink = null },
+            actions = {
+                androidx.compose.material3.TextButton(onClick = { panLink = null }) {
+                    Text("关闭")
+                }
+                androidx.compose.material3.TextButton(onClick = {
+                    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("url", url))
+                    android.widget.Toast.makeText(context, "已复制链接", android.widget.Toast.LENGTH_SHORT).show()
+                }) { Text("复制链接") }
+                androidx.compose.material3.Button(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                .addCategory(android.content.Intent.CATEGORY_BROWSABLE),
+                        )
+                    }.onFailure {
+                        android.widget.Toast.makeText(context, "未找到可用浏览器", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    panLink = null
+                }) { Text("本机浏览器打开") }
+            },
+        ) {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(
+                    text = url,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 
     // 直播改为可停留的竖屏页面（保留在 MobileTab.LIVE 高亮），全屏时通知外层隐藏顶栏与底部导航。
