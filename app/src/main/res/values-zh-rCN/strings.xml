@@ -446,4 +446,5 @@
     <string name="web_login_ssl_msg">该网站证书验证未通过（%1$s）。继续登录可能导致密码或 Cookie 被窃取，确定继续访问吗？</string>
     <string name="web_login_ssl_continue">仍要继续</string>
     <string name="web_login_ssl_cancel">取消</string>
+    <string name="app_update_unknown_sources">安装包已下载。请先在系统设置中允许本应用「安装未知应用」，返回后再次点击「立即更新」。</string>
 </resources>

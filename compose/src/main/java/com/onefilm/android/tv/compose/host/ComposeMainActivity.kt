@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -551,6 +552,17 @@ class ComposeMainActivity : ComponentActivity() {
                 var updateInfo by remember { mutableStateOf<com.onefilm.android.tv.compose.bridge.UpdateInfo?>(null) }
                 var updateProgress by remember { mutableIntStateOf(-1) }
                 var updateError by remember { mutableStateOf<String?>(null) }
+                var updateInstallReady by remember { mutableStateOf(false) }
+
+                DisposableEffect(Unit) {
+                    ComposeDependencies.manualUpdateResultHandler = { info ->
+                        updateInstallReady = false
+                        updateProgress = -1
+                        updateError = null
+                        if (info != null) updateInfo = info
+                    }
+                    onDispose { ComposeDependencies.manualUpdateResultHandler = null }
+                }
 
                 LaunchedEffect(Unit) {
                     // 启动进入主界面后等待 60 秒再检查更新，避免打扰首屏播放。
@@ -622,13 +634,14 @@ class ComposeMainActivity : ComponentActivity() {
                     )
                 }
                 updateInfo?.let { info ->
-                    BackHandler(enabled = true) {
-                        if (!info.force && updateProgress < 0) {
-                            // 「以后再说」只跳过当前版本，不再关闭检查更新总开关。
-                            ComposeDependencies.updateDataSource.ignore()
-                            updateInfo = null
-                            updateError = null
-                        }
+                    val canDismissUpdate = com.onefilm.android.tv.compose.bridge.UpdateDialogPolicy.canDismiss(
+                        info.force, updateProgress >= 0, !updateError.isNullOrBlank(), updateInstallReady,
+                    )
+                    BackHandler(enabled = canDismissUpdate) {
+                        ComposeDependencies.updateDataSource.ignore()
+                        updateInfo = null
+                        updateError = null
+                        updateInstallReady = false
                     }
                     com.onefilm.android.tv.compose.design.tvos.TvosUpdateDialog(
                         version = info.version,
@@ -636,15 +649,18 @@ class ComposeMainActivity : ComponentActivity() {
                         progress = updateProgress,
                         error = updateError,
                         force = info.force,
+                        installReady = updateInstallReady,
                         onConfirm = {
                             updateProgress = 0
                             updateError = null
+                            updateInstallReady = false
                             ComposeDependencies.updateDataSource.download(
                                 url = info.url,
                                 onProgress = { updateProgress = it },
                                 onSuccess = {
+                                    // 已调起系统安装器：不强留也不谎报关闭，保留弹窗供取消安装后重试/手动关闭
                                     updateProgress = -1
-                                    updateInfo = null
+                                    updateInstallReady = true
                                 },
                                 onError = { message ->
                                     updateProgress = -1
@@ -653,12 +669,12 @@ class ComposeMainActivity : ComponentActivity() {
                             )
                         },
                         onDismiss = {
-                            if (!info.force) {
-                                // 「以后再说」只跳过当前版本，不再关闭检查更新总开关。
+                            if (canDismissUpdate) {
                                 ComposeDependencies.updateDataSource.ignore()
                                 ComposeDependencies.updateDataSource.cancelDownload()
                                 updateProgress = -1
                                 updateError = null
+                                updateInstallReady = false
                                 updateInfo = null
                             }
                         },

@@ -229,6 +229,9 @@ public class FileUtil {
     }
 
     private static String getMimeType(String fileName) {
+        if (fileName != null && fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".apk")) {
+            return "application/vnd.android.package-archive";
+        }
         String mimeType = URLConnection.guessContentTypeFromName(fileName);
         return TextUtils.isEmpty(mimeType) ? "*/*" : mimeType;
     }

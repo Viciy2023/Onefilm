@@ -42,15 +42,17 @@ fun MobileUpdateDialog(
     force: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    installReady: Boolean = false,
 ) {
     val downloading = progress >= 0
+    val canDismiss = com.onefilm.android.tv.compose.bridge.UpdateDialogPolicy.canDismiss(force, downloading, !error.isNullOrBlank(), installReady)
     val percent = progress.coerceIn(0, 100)
     val colors = rememberMobileColors()
     Dialog(
-        onDismissRequest = { if (!force && !downloading) onDismiss() },
+        onDismissRequest = { if (canDismiss) onDismiss() },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            dismissOnBackPress = !force && !downloading,
+            dismissOnBackPress = canDismiss,
             dismissOnClickOutside = false,
         ),
     ) {
@@ -103,7 +105,7 @@ fun MobileUpdateDialog(
                     }
                 },
             ) {
-                if (!force) {
+                if (canDismiss) {
                     MobileDialogButton(
                         text = stringResource(R.string.app_update_later),
                         modifier = Modifier.weight(1f),

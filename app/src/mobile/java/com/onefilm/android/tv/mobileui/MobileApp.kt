@@ -249,6 +249,7 @@ fun MobileApp() {
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateProgress by remember { mutableIntStateOf(-1) }
     var updateError by remember { mutableStateOf<String?>(null) }
+    var updateInstallReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(30_000L)
         runCatching { ComposeDependencies.updateDataSource.check { info -> updateInfo = info } }
@@ -535,14 +536,15 @@ fun MobileApp() {
 
     // 更新弹窗：放在子页面 return 之前渲染，详情/播放页同样能弹出。
     updateInfo?.let { info ->
-        BackHandler(enabled = true) {
-            if (!info.force && updateProgress < 0) {
-                // 「以后再说」只跳过当前版本，不再关闭检查更新总开关。
-                ComposeDependencies.updateDataSource.ignore()
-                updateProgress = -1
-                updateError = null
-                updateInfo = null
-            }
+        val canDismissUpdate = com.onefilm.android.tv.compose.bridge.UpdateDialogPolicy.canDismiss(
+            info.force, updateProgress >= 0, !updateError.isNullOrBlank(), updateInstallReady,
+        )
+        BackHandler(enabled = canDismissUpdate) {
+            ComposeDependencies.updateDataSource.ignore()
+            updateProgress = -1
+            updateError = null
+            updateInstallReady = false
+            updateInfo = null
         }
         MobileUpdateDialog(
             version = info.version,
@@ -550,15 +552,17 @@ fun MobileApp() {
             progress = updateProgress,
             error = updateError,
             force = info.force,
+            installReady = updateInstallReady,
             onConfirm = {
                 updateProgress = 0
                 updateError = null
+                updateInstallReady = false
                 ComposeDependencies.updateDataSource.download(
                     url = info.url,
                     onProgress = { updateProgress = it },
                     onSuccess = {
                         updateProgress = -1
-                        updateInfo = null
+                        updateInstallReady = true
                     },
                     onError = { message ->
                         updateProgress = -1
@@ -569,12 +573,12 @@ fun MobileApp() {
                 )
             },
             onDismiss = {
-                if (!info.force) {
-                    // 「以后再说」只跳过当前版本，不再关闭检查更新总开关。
+                if (canDismissUpdate) {
                     ComposeDependencies.updateDataSource.ignore()
                     ComposeDependencies.updateDataSource.cancelDownload()
                     updateProgress = -1
                     updateError = null
+                    updateInstallReady = false
                     updateInfo = null
                 }
             },
@@ -736,9 +740,9 @@ fun MobileApp() {
                         panelMode = true,
                         onRequestClose = { tab = MobileTab.HOME },
                         onCheckUpdate = {
-                            // 手动检查更新：复用启动时同一条检查链路；没有新版本时给出提示。
+                            // 手动检查更新：忽略「忽略版本」与自动检查开关过滤；没有新版本时才提示已最新。
                             runCatching {
-                                ComposeDependencies.updateDataSource.check { info ->
+                                ComposeDependencies.updateDataSource.checkManual { info ->
                                     if (info == null) {
                                         android.widget.Toast.makeText(
                                             context,

@@ -422,10 +422,12 @@ fun TvosUpdateDialog(
     force: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    installReady: Boolean = false,
 ) {
     val downloading = progress >= 0
+    val canDismiss = com.onefilm.android.tv.compose.bridge.UpdateDialogPolicy.canDismiss(force, downloading, !error.isNullOrBlank(), installReady)
     TvosDialogWindow(
-        onDismiss = { if (!force && !downloading) onDismiss() },
+        onDismiss = { if (canDismiss) onDismiss() },
     ) {
         val p = LocalTvosPalette.current
         val notesScroll = rememberScrollState()
@@ -536,7 +538,7 @@ fun TvosUpdateDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (!force) {
+                if (canDismiss) {
                     TvosActionButton(
                         text = stringResource(R.string.app_update_later),
                         onClick = onDismiss,

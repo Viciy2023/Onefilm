@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -2205,8 +2206,29 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                     title = "检查更新",
                                                     lines = listOf(
                                                         "最新版本来自更新清单，启动时自动读取",
-                                                        "可在「存储与维护 → 检查更新」彻底关闭",
+                                                        "手动检查不受「忽略版本」影响；可在「存储与维护 → 检查更新」彻底关闭自动检查",
                                                     ),
+                                                )
+                                                var manualChecking by remember(current.label) { mutableStateOf(false) }
+                                                Spacer(Modifier.height(12.dp))
+                                                TvosActionButton(
+                                                    text = if (manualChecking) "正在检查..." else "立即检查更新",
+                                                    onClick = {
+                                                        if (!manualChecking) {
+                                                            manualChecking = true
+                                                            runCatching {
+                                                                com.onefilm.android.tv.compose.bridge.ComposeDependencies.updateDataSource.checkManual { info ->
+                                                                    manualChecking = false
+                                                                    val handler = com.onefilm.android.tv.compose.bridge.ComposeDependencies.manualUpdateResultHandler
+                                                                    if (handler != null) {
+                                                                        handler(info)
+                                                                    }
+                                                                }
+                                                            }.onFailure { manualChecking = false }
+                                                        }
+                                                    },
+                                                    enabled = !manualChecking,
+                                                    modifier = Modifier.fillMaxWidth(),
                                                 )
                                             }
                                         }

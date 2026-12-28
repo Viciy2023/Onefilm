@@ -456,4 +456,5 @@
     <string name="web_login_ssl_msg">The site certificate could not be verified (%1$s). Continuing may expose your password or cookies. Proceed anyway?</string>
     <string name="web_login_ssl_continue">Proceed anyway</string>
     <string name="web_login_ssl_cancel">Cancel</string>
+    <string name="app_update_unknown_sources">APK downloaded. Please allow installing unknown apps for OneFilm in system settings, then tap update again.</string>
 </resources>

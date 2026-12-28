@@ -17,16 +17,20 @@ class AppUpdateDataSource : UpdateDataSource {
     /** 最近一次提示的版本号，供 ignore() 精确跳过这一个版本。 */
     private var lastPromptCode: Int = 0
 
-    override fun check(onResult: (UpdateInfo?) -> Unit) {
-        if (!Setting.getUpdate()) {
+    override fun check(onResult: (UpdateInfo?) -> Unit) = doCheck(manual = false, onResult)
+
+    override fun checkManual(onResult: (UpdateInfo?) -> Unit) = doCheck(manual = true, onResult)
+
+    private fun doCheck(manual: Boolean, onResult: (UpdateInfo?) -> Unit) {
+        if (!manual && !Setting.getUpdate()) {
             onResult(null)
             return
         }
         Task.execute {
             val info = runCatching { UpdateManifest.fetch() }.getOrNull()
             val result = if (info != null && UpdateManifest.isNewer(info)) {
-                // 用户点过「以后再说」的版本不再追问；换新版本仍然提示。
-                if (info.code > 0 && info.code <= Setting.getIgnoredVersion()) {
+                // 「忽略版本」只跳过自动检查；用户手动点击「检查更新」时必须能看到并下载。
+                if (com.onefilm.android.tv.compose.bridge.UpdateDialogPolicy.shouldSkipIgnoredVersion(info.code, Setting.getIgnoredVersion(), manual)) {
                     null
                 } else {
                     lastPromptCode = info.code
@@ -63,7 +67,21 @@ class AppUpdateDataSource : UpdateDataSource {
             }
 
             override fun success(file: File) {
-                FileUtil.openFile(file)
+                val ctx = App.get()
+                // Android 8+ 未授予「安装未知应用」权限时先引导授权，不盲目调安装器也不把更新当成功关闭
+                if (android.os.Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
+                    runCatching {
+                        val intent = android.content.Intent(
+                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            android.net.Uri.parse("package:${ctx.packageName}"),
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        ctx.startActivity(intent)
+                    }
+                    onError(ctx.getString(com.onefilm.android.tv.R.string.app_update_unknown_sources))
+                    return
+                }
+                runCatching { FileUtil.openFile(file) }
+                    .onFailure { onError(it.message.orEmpty()); return }
                 onSuccess()
             }
         })
