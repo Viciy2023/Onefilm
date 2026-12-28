@@ -170,18 +170,20 @@ private fun DetailContent(
     var manualFlagSelection by remember(info.title) { mutableStateOf(false) }
     var reversed by remember(info.title) { mutableStateOf(false) }
     var inlineReady by remember(info.title) { mutableStateOf(false) }
+    var initialFocusAssigned by remember(info.title) { mutableStateOf(false) }
     val firstActionFocus = remember { FocusRequester() }
-    // 进入详情页默认焦点放在左侧小屏播放器上：按一次确认键即全屏（InlinePlayer 自带提示）。
-    // 播放器要等自动起播 + 250ms（inlineReady）才组合，太早请求焦点会落空。
+    // 仅首次进入详情页时把焦点放到左侧小屏播放器一次；用户后续手动点集不再把焦点拉回小窗。
     LaunchedEffect(info.title, inlineReady) {
-        if (inlineReady) runCatching { firstActionFocus.requestFocus() }
-    }
-    LaunchedEffect(playingUrl, info.title) {
-        inlineReady = false
-        if (playingUrl != null) {
-            delay(250)
-            inlineReady = true
+        if (inlineReady && !initialFocusAssigned) {
+            initialFocusAssigned = true
+            runCatching { firstActionFocus.requestFocus() }
         }
+    }
+    // inlineReady 只随影片变化延迟组合一次播放器容器，切集不销毁重建容器（由播放器内部换流）
+    LaunchedEffect(info.title) {
+        inlineReady = false
+        delay(250)
+        inlineReady = true
     }
     val selectedFlag = info.flags.getOrNull(selectedFlagIndex) ?: info.flags.firstOrNull()
     val playingFlagIndex = info.flags.indexOfFirst { flag -> flag.episodes.any { it.url == playingEpisodeUrl } }

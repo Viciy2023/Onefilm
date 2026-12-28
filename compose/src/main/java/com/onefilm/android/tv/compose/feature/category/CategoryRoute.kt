@@ -42,9 +42,14 @@ fun CategoryRoute(
         onDispose { CategoryFilterController.unbind(key, current.tid) }
     }
     LaunchedEffect(key, current.tid) { viewModel.ensureLoaded() }
-    // 进入子目录后，系统返回键先退回上一级，而不是直接离开分类页。
-    BackHandler(enabled = stack.size > 1) {
-        stack = stack.dropLast(1)
+    // 进入子目录后返回键先退回上一级（注册到宿主 BackIntercept 统一优先分发，防外层按 category 一刀切回首页）。
+    com.onefilm.android.tv.compose.host.RegisterBackIntercept(enabled = true) {
+        if (stack.size > 1) {
+            stack = stack.dropLast(1)
+            true
+        } else {
+            false
+        }
     }
     CategoryScreen(
         title = current.title,

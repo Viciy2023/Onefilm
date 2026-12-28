@@ -785,12 +785,10 @@ private fun SearchResults(
         }
         val target = SearchFocusState.cardKey
         if (target != null && SearchFocusState.query == content?.keyword) {
-            // Compose navigation restores focus late on some TV devices.
-            // Retry briefly so returning from detail lands on the card again.
-            repeat(8) {
-                runCatching { cardFocusRequesters[target]?.requestFocus() }
-                delay(60)
-            }
+            // 返回详情回原卡片：仅立即一次 + 100ms 兜底一次（原连拽 8 次达 480ms 会把刚移动的焦点反复拽回）
+            runCatching { cardFocusRequesters[target]?.requestFocus() }
+            delay(100)
+            runCatching { cardFocusRequesters[target]?.requestFocus() }
             restoreComplete = true
         } else {
             restoreComplete = true

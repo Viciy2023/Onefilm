@@ -140,7 +140,7 @@ class AppHomeDataSource : HomeDataSource {
         val vods = HomeFeedMapper.fromVods(list, homeSite.key)
         val hero = (vods.filter { !it.posterUrl.isNullOrBlank() }.ifEmpty { vods }).take(5)
         val categories = types.map { HomeCategory(selected.key.ifBlank { homeSite.key }, it.typeId, it.typeName) }
-        CategoryFilterStore.put(types)
+        CategoryFilterStore.put(selected.key.ifBlank { homeSite.key }, types)
         val sections = buildList {
             HomeFeedMapper.fromHistory(History.get()).takeIf { it.isNotEmpty() }?.let {
                 add(HomeSection("", it, key = "history"))

@@ -344,16 +344,40 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         var tipMessage by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var siteListRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         var cacheRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-        val searchSitesNow = remember(snapshot?.configUrl, siteListRevision) {
-            // 站点列表也缓存：第一次进设置时由接口解析，之后直接复用；用户改开关时才重新读。
-            if (siteListRevision == 0 && TvosSettingsCache.sites != null) {
-                TvosSettingsCache.sites.orEmpty()
-            } else {
+        var searchSitesNow by remember {
+            mutableStateOf(
+                if (TvosSettingsCache.sites != null && TvosSettingsCache.sitesConfigUrl != null) {
+                    TvosSettingsCache.sites.orEmpty()
+                } else {
+                    emptyList()
+                },
+            )
+        }
+        // 后台异步拉取当前接口最新站点列表并校验 configUrl 缓存归属，防止换接口后勾旧接口源 key；
+        // 同时避免在主线程同步解析站点列表卡 UI。
+        LaunchedEffect(snapshot?.configUrl, siteListRevision) {
+            val cached = TvosSettingsCache.sites
+            val cacheMatches = TvosSettingsCache.sitesConfigUrl != null &&
+                TvosSettingsCache.sitesConfigUrl == snapshot?.configUrl
+            if (cacheMatches && cached != null && siteListRevision == 0) searchSitesNow = cached
+            val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { ComposeDependencies.settingsDataSource.searchSites() }.getOrDefault(emptyList())
             }
+            searchSitesNow = loaded
+            if (loaded.isNotEmpty()) {
+                TvosSettingsCache.sites = loaded
+                TvosSettingsCache.sitesConfigUrl = snapshot?.configUrl
+            } else {
+                TvosSettingsCache.sites = null
+                TvosSettingsCache.sitesConfigUrl = null
+            }
         }
-        LaunchedEffect(searchSitesNow, siteListRevision) {
-            if (searchSitesNow.isNotEmpty()) TvosSettingsCache.sites = searchSitesNow
+        // 进入设置页后台刷新一次真实快照，避免全局旧缓存显示已切换前的旧接口状态
+        LaunchedEffect(Unit) {
+            val fresh = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+            }
+            if (fresh != null) snapshot = fresh
         }
         val officialUrl = "https://film.onetv.de5.net/"
         val githubUrl = "https://github.com/Viciy2023/Onefilm"
@@ -770,6 +794,10 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
 
         fun reloadSnapshot() {
             snapshot = runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+            // 接口/配置变更后作废旧站点缓存并触发站点列表重载，防止新接口下勾旧源 key
+            TvosSettingsCache.sites = null
+            TvosSettingsCache.sitesConfigUrl = null
+            siteListRevision++
             // 接口/线路发生变化时通知首页刷新，避免关闭设置后首页仍是旧接口内容。
             onConfigChanged()
         }
@@ -2543,6 +2571,7 @@ private fun tvosOffsetLabel(ms: Long): String {
 internal object TvosSettingsCache {
     var snapshot: com.onefilm.android.tv.compose.bridge.SettingsSnapshot? = null
     var sites: List<com.onefilm.android.tv.compose.bridge.SearchSiteItem>? = null
+    var sitesConfigUrl: String? = null
     var officialQr: android.graphics.Bitmap? = null
     var githubQr: android.graphics.Bitmap? = null
 

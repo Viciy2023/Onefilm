@@ -21,7 +21,7 @@ class AppCategoryDataSource : CategoryDataSource {
         val cacheKey = "category_${key}_${tid}_${page}_${selected.hashCode()}_${com.github.catvod.utils.LocaleManager.get()}"
         DiskCache.read<CategoryPage>(cacheKey)?.let { cached ->
             if (cached.filters.isNotEmpty()) {
-                CategoryFilterStore.putGroups(tid, cached.filters)
+                CategoryFilterStore.putGroups(tid, cached.filters, key)
                 CategoryFilterController.refreshFilters()
             }
             return@withContext cached
@@ -34,10 +34,10 @@ class AppCategoryDataSource : CategoryDataSource {
         val filterGroups = if (!type?.filters.isNullOrEmpty()) {
             type!!.filters.map(CategoryFilterStore::fromFilter)
         } else {
-            CategoryFilterStore.get(tid)
+            CategoryFilterStore.get(tid, key)
         }
         if (filterGroups.isNotEmpty()) {
-            CategoryFilterStore.putGroups(tid, filterGroups)
+            CategoryFilterStore.putGroups(tid, filterGroups, key)
             CategoryFilterController.refreshFilters()
         }
         CategoryPage(
@@ -49,4 +49,7 @@ class AppCategoryDataSource : CategoryDataSource {
 
     override fun hasFilters(tid: String): Boolean =
         tid.isNotBlank() && CategoryFilterStore.get(tid).isNotEmpty()
+
+    override fun hasFilters(key: String, tid: String): Boolean =
+        tid.isNotBlank() && CategoryFilterStore.get(tid, key).isNotEmpty()
 }

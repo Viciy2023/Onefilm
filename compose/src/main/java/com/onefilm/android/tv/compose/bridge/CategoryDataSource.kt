@@ -26,4 +26,6 @@ interface CategoryDataSource {
 
     /** 该分类是否有筛选条件（用于分类页标签上的漏斗图标）。 */
     fun hasFilters(tid: String): Boolean = false
+    /** 按站点隔离查询是否有筛选条件（默认回退旧接口兼容其它端实现）。 */
+    fun hasFilters(key: String, tid: String): Boolean = hasFilters(tid)
 }

@@ -769,7 +769,7 @@ class ComposeMainActivity : ComponentActivity() {
                                 onHomeClick = { showHomeSitePicker = true },
                                 hasCategoryFilters = { category ->
                                     val version = CategoryFilterController.filtersVersion
-                                    version >= 0 && ComposeDependencies.categoryDataSource.hasFilters(category.id)
+                                    version >= 0 && ComposeDependencies.categoryDataSource.hasFilters(category.key, category.id)
                                 },
                                 onHomeFocused = { home ->
                                     TvHeaderFocusState.homeCategoryFocused = home
