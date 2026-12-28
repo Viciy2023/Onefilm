@@ -103,7 +103,7 @@ fun MobilePlayerScreen(onBack: () -> Unit) {
         )
         // 未锁屏时叠加手机专属触控手势层（中央区域亮度/音量/滑动进度/双击），侧键与解锁层在其上方
         if (!locked) {
-            MobilePlayerGestureOverlay()
+            MobilePlayerGestureOverlay(onSingleTap = { chromeHost.toggleControlsOrClosePanel() })
         }
         // 手机专属：右侧锁屏 / 旋转，叠在共享控制层之上（TV 端不显示）。
         // 用与播放器相同的画布密度，按钮才与直播端同一尺寸（96dp = 96px）。

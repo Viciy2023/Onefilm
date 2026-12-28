@@ -4,5 +4,5 @@ import com.onefilm.android.tv.compose.bridge.LegacyPlayer
 import com.onefilm.android.tv.compose.bridge.LegacyPlayerFactory
 
 class AppLegacyPlayerFactory : LegacyPlayerFactory {
-    override fun create(): LegacyPlayer = AppLegacyPlayer()
+    override fun create(): LegacyPlayer = AppLegacyPlayer(registerVodQueueNav = true)
 }

@@ -28,7 +28,8 @@ object MobileNetdiskQueue {
 
     private val endListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_ENDED) playNext()
+            // 退出网盘后监听器可能仍挂在共享播放器上：非网盘会话播完绝不触发旧网盘队列下一集
+            if (playbackState == Player.STATE_ENDED && PlaybackSession.siteKey == "_netdisk") playNext()
         }
     }
 
@@ -65,7 +66,7 @@ object MobileNetdiskQueue {
 
     fun playSingleDirect(context: Context, playback: com.onefilm.android.tv.compose.bridge.NetdiskPlayback, entry: com.onefilm.android.tv.compose.bridge.NetdiskEntry) {
         entries = listOf(entry)
-        drive = drive
+        if (drive == null) drive = runCatching { ComposeDependencies.netdiskDataSource.listDrives().firstOrNull() }.getOrNull()
         currentIndex = 0
         val startMs = runCatching { ComposeDependencies.playbackHistoryStore.find("_netdisk", entry.path)?.positionMs ?: 0L }.getOrDefault(0L)
         val name = entry.name.ifBlank { "网盘视频" }
@@ -84,12 +85,22 @@ object MobileNetdiskQueue {
         scope.launch { playIndex(ctx, currentIndex + 1, resumeHistory = false) }
     }
 
-    private suspend fun playIndex(context: Context, targetIndex: Int, resumeHistory: Boolean): Boolean {
+    private suspend fun playIndex(
+        context: Context,
+        targetIndex: Int,
+        resumeHistory: Boolean,
+        resolvedPlayback: com.onefilm.android.tv.compose.bridge.NetdiskPlayback? = null,
+    ): Boolean {
         val d = drive ?: return false
         val entry = entries.getOrNull(targetIndex) ?: return false
-        val playback = runCatching { ComposeDependencies.netdiskDataSource.resolve(d, entry) }.getOrNull()
+        // 网络解析必须跑 IO，不能阻塞调用方主线程导致 ANR
+        val playback = resolvedPlayback ?: withContext(Dispatchers.IO) {
+            runCatching { ComposeDependencies.netdiskDataSource.resolve(d, entry) }.getOrNull()
+        }
         if (playback == null || playback.url.isBlank()) {
-            Toast.makeText(context, "网盘文件解析失败，请检查网盘登录态或路径", Toast.LENGTH_SHORT).show()
+            withContext(Dispatchers.Main) {
+                Toast.makeText(context, "网盘文件解析失败，请检查网盘登录态或路径", Toast.LENGTH_SHORT).show()
+            }
             return false
         }
         currentIndex = targetIndex
@@ -99,17 +110,20 @@ object MobileNetdiskQueue {
             0L
         }
         val name = entry.name.ifBlank { "网盘视频" }
-        PlaybackSession.setQueue(
-            key = "_netdisk",
-            id = entry.path,
-            vodTitle = name,
-            vodPoster = null,
-            flag = "netdisk",
-            episodes = listOf(PlaybackEpisode(name, playback.url)),
-            index = 0,
-        )
-        PlaybackSession.play(context, playback.url, startMs = startMs, headers = playback.headers)
-        attachListener()
+        // ExoPlayer/PlayerManager 只能在主线程（ApplicationThread）操作，必须从协程切回 Main 再 setQueue/play
+        withContext(Dispatchers.Main) {
+            PlaybackSession.setQueue(
+                key = "_netdisk",
+                id = entry.path,
+                vodTitle = name,
+                vodPoster = null,
+                flag = "netdisk",
+                episodes = listOf(PlaybackEpisode(name, playback.url)),
+                index = 0,
+            )
+            PlaybackSession.play(context, playback.url, startMs = startMs, headers = playback.headers)
+            attachListener()
+        }
         return true
     }
 
@@ -118,14 +132,22 @@ object MobileNetdiskQueue {
         if (path.isBlank()) return@withContext false
         val drives = runCatching { ComposeDependencies.netdiskDataSource.listDrives() }.getOrDefault(emptyList())
         val entry = NetdiskEntry(name = path.substringAfterLast('/'), path = path, isDirectory = false, fileUrl = null)
-        val matched = drives.firstOrNull { d ->
-            runCatching { ComposeDependencies.netdiskDataSource.resolve(d, entry).url.isNotBlank() }.getOrDefault(false)
+        var matchedDrive: NetdiskDrive? = null
+        var matchedPlayback: com.onefilm.android.tv.compose.bridge.NetdiskPlayback? = null
+        for (d in drives) {
+            val p = runCatching { ComposeDependencies.netdiskDataSource.resolve(d, entry) }.getOrNull()
+            if (p != null && p.url.isNotBlank()) {
+                matchedDrive = d
+                matchedPlayback = p
+                break
+            }
         }
-        if (matched != null) {
-            drive = matched
+        if (matchedDrive != null && matchedPlayback != null) {
+            drive = matchedDrive
             entries = listOf(entry)
             currentIndex = 0
-            playIndex(context, 0, resumeHistory = true)
+            // playIndex 内部对播放器操作再切回 Main；此处复用已解析结果避免二次网络请求
+            playIndex(context, 0, resumeHistory = true, resolvedPlayback = matchedPlayback)
         } else {
             withContext(Dispatchers.Main) {
                 Toast.makeText(context, "网盘文件解析失败，请前往网盘页检查目录与账号状态", Toast.LENGTH_SHORT).show()

@@ -38,7 +38,8 @@ class AppPlaybackHistoryStore : PlaybackHistoryStore {
     ) {
         // 隐身模式：不写入历史
         if (Setting.isIncognito()) return
-        if (positionMs <= 0L || durationMs <= 0L) return
+        // positionMs == 0 合法：自然播完显式归零（看完标记）时必须能落库，否则重进仍从片尾续播
+        if (positionMs < 0L || durationMs <= 0L) return
         val cid = VodConfig.getCid()
         val fullKey = fullKey(key, id)
         val history = History.find(fullKey) ?: History().apply {

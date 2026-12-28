@@ -40,7 +40,7 @@ import kotlinx.coroutines.delay
  * - 双击：播放/暂停。
  */
 @Composable
-fun MobilePlayerGestureOverlay(modifier: Modifier = Modifier) {
+fun MobilePlayerGestureOverlay(modifier: Modifier = Modifier, onSingleTap: () -> Unit = {}) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -112,7 +112,11 @@ fun MobilePlayerGestureOverlay(modifier: Modifier = Modifier) {
                         }
                     }
                     .pointerInput(Unit) {
-                        detectTapGestures(onDoubleTap = { PlaybackSession.toggle() })
+                        // 补 onTap：单击关闭面板/唤出或隐藏控制栏，双击仍切播放暂停（由 detectTapGestures 自动区分）
+                        detectTapGestures(
+                            onTap = { onSingleTap() },
+                            onDoubleTap = { PlaybackSession.toggle() },
+                        )
                     },
             )
             // 右半屏：音量 + 水平 seek
@@ -158,7 +162,11 @@ fun MobilePlayerGestureOverlay(modifier: Modifier = Modifier) {
                         }
                     }
                     .pointerInput(Unit) {
-                        detectTapGestures(onDoubleTap = { PlaybackSession.toggle() })
+                        // 补 onTap：单击关闭面板/唤出或隐藏控制栏，双击仍切播放暂停（由 detectTapGestures 自动区分）
+                        detectTapGestures(
+                            onTap = { onSingleTap() },
+                            onDoubleTap = { PlaybackSession.toggle() },
+                        )
                     },
             )
         }

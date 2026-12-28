@@ -150,11 +150,13 @@ object DanmakuController {
 
     fun attach(target: DanmakuView, host: PlayerView? = null, player: Player? = null, key: String? = null) {
         if (key != null && key != currentKey) {
-            // 新视频/新集：立即丢弃上一部的缓存与弹幕，避免串台。
+            // 新视频/新集：立即丢弃上一部的缓存与弹幕（含已解析列表和远程弹幕），避免 attach 先于 ensureLoaded 导致串片
             cancelLoad()
             currentKey = key
             loadedKey = ""
             xml = null
+            loadedItems = emptyList()
+            userItems.clear()
         }
         view = target
         syncSettings()
@@ -221,7 +223,8 @@ object DanmakuController {
         val merged = (loadedItems + userItems).sortedBy { it.timeMs }
         val target = view ?: return false
         target.setItems(merged)
-        target.setEnabled(true)
+        // 不强行点亮用户已关闭的弹幕开关（避免视图 setEnabled(true) 与状态字段 enabled=false 不一致）
+        target.setEnabled(enabled)
         return true
     }
 

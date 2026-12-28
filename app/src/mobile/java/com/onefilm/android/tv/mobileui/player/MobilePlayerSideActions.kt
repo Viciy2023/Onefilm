@@ -45,6 +45,8 @@ class MobilePlayerChromeHost : PlayerChromeHost {
         private set
 
     private var hideControlsAction: (() -> Unit)? = null
+    private var revealAction: (() -> Unit)? = null
+    private var closeTopAction: (() -> Boolean)? = null
 
     override fun onControlsVisible(visible: Boolean) {
         controlsVisible = visible
@@ -63,6 +65,14 @@ class MobilePlayerChromeHost : PlayerChromeHost {
         userInteraction: () -> Unit,
     ) {
         hideControlsAction = hide
+        revealAction = reveal
+        closeTopAction = closeTop
+    }
+
+    /** 画面中央单击：优先关闭打开的选集/更多等面板，否则切换控制栏显隐。 */
+    fun toggleControlsOrClosePanel() {
+        if (closeTopAction?.invoke() == true) return
+        if (controlsVisible) hideControlsAction?.invoke() else revealAction?.invoke()
     }
 
     /** 锁屏时收起控制条，避免按钮被遮罩后仍可见造成误以为可点。 */

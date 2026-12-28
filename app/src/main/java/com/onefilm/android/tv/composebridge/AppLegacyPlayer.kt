@@ -31,7 +31,11 @@ import com.onefilm.android.tv.setting.PlayerSetting
 import com.onefilm.android.tv.setting.SubtitleSetting
 
 /** 包装旧 PlayerManager，优先复用 PlaybackService 的实例以保留 MediaSession/后台播放。 */
-class AppLegacyPlayer(private val forceStandalone: Boolean = false) : LegacyPlayer {
+class AppLegacyPlayer(
+    private val forceStandalone: Boolean = false,
+    /** 仅 VOD 点播播放器注册剧集导航回调；直播默认 false，避免劫持直播通知栏上一台/下一台/停止。 */
+    private val registerVodQueueNav: Boolean = false,
+) : LegacyPlayer {
 
     private data class PendingStart(
         val url: String,
@@ -105,8 +109,12 @@ class AppLegacyPlayer(private val forceStandalone: Boolean = false) : LegacyPlay
             manager = svc.player()
             svc.removePlayerCallback(serviceCallback)
             svc.addPlayerCallback(serviceCallback)
-            // Compose 播放会话托管媒体导航：通知栏「下一集/上一集/停止」切当前剧集队列，不再回落到直播库 BrowseTree
-            runCatching { svc.setNavigationCallback(playbackSessionNavCallback, null) }
+            // 仅 VOD 点播播放器接管媒体导航：直播实例（registerVodQueueNav=false）不覆盖服务回调，
+            // 保留 PlaybackService 自带的直播上一台/下一台、停止与 STATE_ENDED 换台逻辑。
+            if (registerVodQueueNav) {
+                runCatching { svc.setNavigationCallback(playbackSessionNavCallback, null) }
+                vodNavOwner = this@AppLegacyPlayer
+            }
             boundView?.let { view ->
                 view.setRender(renderMode)
                 manager?.bindPlayerView(view)
@@ -394,7 +402,11 @@ class AppLegacyPlayer(private val forceStandalone: Boolean = false) : LegacyPlay
         if (released) return
         released = true
         mainHandler.removeCallbacks(fallbackRunnable)
-        if (!standalone) runCatching { service?.setNavigationCallback(null, null) }
+        // 只清理本实例注册过的导航回调，避免旧播放器 release 误清新播放器回调；直播实例从不触碰该回调
+        if (vodNavOwner === this) {
+            vodNavOwner = null
+            if (!standalone) runCatching { service?.setNavigationCallback(null, null) }
+        }
         // 先注销服务回调并清空监听者，避免停止/解绑过程或后续外部 MediaClient 触发已销毁页面的回调。
         runCatching { service?.removePlayerCallback(serviceCallback) }
         if (standalone) {
@@ -413,5 +425,11 @@ class AppLegacyPlayer(private val forceStandalone: Boolean = false) : LegacyPlay
         pendingSurface = null
         boundView = null
         listener = null
+    }
+
+    private companion object {
+        /** 当前把 VOD 队列导航回调注册到 PlaybackService 的实例（用于 release 时只清自己的回调）。 */
+        @Volatile
+        var vodNavOwner: AppLegacyPlayer? = null
     }
 }
