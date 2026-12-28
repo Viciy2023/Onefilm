@@ -199,6 +199,32 @@ object DanmakuController {
         view?.setClock(positionMs)
     }
 
+    private var loadedItems: List<DanmakuItem> = emptyList()
+    private val userItems = ArrayList<DanmakuItem>()
+
+    /**
+     * 远程发送弹幕（网页 do=danmaku）：按当前播放进度 + 偏移量插入弹幕项并刷新弹幕视图。
+     * @return true 表示已成功解析并投递到当前已连接的弹幕视图；false 表示无活跃弹幕视图或格式为空。
+     */
+    fun addUserDanmaku(raw: String): Boolean {
+        val parsed = com.onefilm.android.tv.compose.bridge.RemotePushRules.parseDanmaku(raw, lastPosition) ?: return false
+        val timeSec = String.format(java.util.Locale.US, "%.3f", parsed.timeMs / 1000.0)
+        val escaped = parsed.body
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+        val xml = "<i><d p=\"$timeSec,${parsed.mode},${parsed.size},${parsed.color},0,0,0,0\">$escaped</d></i>"
+        val items = runCatching { DanmakuParser.parseXml(xml) }.getOrDefault(emptyList())
+        val item = items.firstOrNull() ?: return false
+        userItems.add(item)
+        val merged = (loadedItems + userItems).sortedBy { it.timeMs }
+        val target = view ?: return false
+        target.setItems(merged)
+        target.setEnabled(true)
+        return true
+    }
+
     fun updateEnabled(value: Boolean) {
         enabled = value
         ComposeDependencies.settingsDataSource.setDanmakuShow(value)
@@ -233,6 +259,8 @@ object DanmakuController {
             currentKey = key
             loadedKey = ""
             xml = null
+            loadedItems = emptyList()
+            userItems.clear()
             view?.setItems(emptyList())
             view?.setEnabled(false)
         } else if (loadJob?.isActive == true) {
@@ -382,9 +410,10 @@ object DanmakuController {
             loading = false
             xml = content
             loadedKey = key
+            loadedItems = items
             statusRes = R.string.common_on
             view?.let { target ->
-                runCatching { target.setItems(items) }
+                runCatching { target.setItems((items + userItems).sortedBy { it.timeMs }) }
                 target.setEnabled(enabled)
                 target.setClock(lastPosition)
             }

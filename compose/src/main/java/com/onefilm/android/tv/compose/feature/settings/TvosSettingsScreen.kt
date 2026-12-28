@@ -1016,16 +1016,53 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             if (categoryIndex == 0) refreshAddressRowValues()
         }
 
-        // 网页端推送：地址/名称直接填进当前二屏草稿（与旧 ConfigScreen 行为一致）。
+        // 网页端推送：按统一键名路由到正确字段（EPG/弹幕/AI 翻译不再误写进接口地址草稿）。
         LaunchedEffect(Unit) {
             com.onefilm.android.tv.compose.bridge.ServerEventBridge.settings.collect { pushed ->
-                when (pushed.name) {
-                    // 推送约定：#key / #model 写进密钥 / 模型字段（网页端一次只能推一对）。
-                    "#key" -> if (pushed.text.isNotBlank()) addressKey = pushed.text
-                    "#model" -> if (pushed.text.isNotBlank()) addressModel = pushed.text
-                    else -> {
-                        if (pushed.text.isNotBlank()) addressUrl = pushed.text
+                val text = pushed.text.trim()
+                if (text.isBlank()) return@collect
+                when (com.onefilm.android.tv.compose.bridge.RemotePushRules.mapSettingKind(pushed.name)) {
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.ADDRESS_KEY -> addressKey = text
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.ADDRESS_MODEL -> addressModel = text
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.DANMAKU_API -> {
+                        runCatching {
+                            ComposeDependencies.settingsDataSource.setDanmakuApi(text)
+                            snapshot = ComposeDependencies.settingsDataSource.load()
+                            tipMessage = "已接收并保存弹幕接口"
+                        }
+                    }
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.EPG_URL -> {
+                        runCatching {
+                            ComposeDependencies.settingsDataSource.setEpgUrl(text)
+                            snapshot = ComposeDependencies.settingsDataSource.load()
+                            tipMessage = "已接收并保存 EPG 地址"
+                        }
+                    }
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_URL,
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_KEY,
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_URL,
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_KEY,
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_MODEL -> {
+                        val bridge = ComposeDependencies.aiSubtitle
+                        if (bridge != null) {
+                            runCatching {
+                                when (com.onefilm.android.tv.compose.bridge.RemotePushRules.mapSettingKind(pushed.name)) {
+                                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_URL -> bridge.setMTranUrl(text)
+                                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_KEY -> bridge.setMTranToken(text)
+                                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_URL -> bridge.setApiBaseUrl(text)
+                                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_KEY -> bridge.setApiKey(text)
+                                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_MODEL -> bridge.setApiModel(text)
+                                    else -> Unit
+                                }
+                                aiConfig = bridge.translationConfig()
+                                tipMessage = "已接收并保存 AI 翻译配置"
+                            }
+                        }
+                    }
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.ADDRESS_DRAFT -> {
+                        addressUrl = text
                         if (pushed.name.isNotBlank()) addressName = pushed.name
+                        tipMessage = "已填入接口地址草稿，请确认后保存"
                     }
                 }
             }

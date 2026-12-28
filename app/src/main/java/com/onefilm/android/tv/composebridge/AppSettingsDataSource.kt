@@ -192,8 +192,17 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onServerEvent(event: ServerEvent) {
         when (event.type()) {
-            ServerEvent.Type.SETTING -> ServerEventBridge.pushSetting(event.text(), event.name())
-            ServerEvent.Type.SEARCH -> ServerEventBridge.pushSearch(event.text())
+            ServerEvent.Type.SETTING -> com.onefilm.android.tv.compose.bridge.ServerEventBridge.pushSetting(event.text(), event.name())
+            ServerEvent.Type.SEARCH -> com.onefilm.android.tv.compose.bridge.ServerEventBridge.pushSearch(event.text())
+            ServerEvent.Type.PUSH -> {
+                // 网页推送播放：复用主壳已常驻订阅的 ExternalPlaybackRequest 播放桥（本地文件直链，网络地址走解析）
+                val url = event.text()?.trim().orEmpty()
+                if (url.isNotEmpty()) {
+                    val direct = url.startsWith("file:") || url.startsWith("content:")
+                    com.onefilm.android.tv.compose.bridge.ExternalPlaybackRequest.pending =
+                        com.onefilm.android.tv.compose.bridge.ExternalPlaybackRequest.Request(url, direct)
+                }
+            }
             else -> Unit
         }
     }

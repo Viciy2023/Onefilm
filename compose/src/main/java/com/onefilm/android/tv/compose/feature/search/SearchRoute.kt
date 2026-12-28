@@ -43,17 +43,8 @@ fun SearchRoute(
         hot = metaDataSource.refreshHot()
         rankings = metaDataSource.refreshRankings()
     }
-    // 手机网页「远程搜索」推送：收到关键词后按本地搜索同一路径处理。
-    LaunchedEffect(Unit) {
-        ServerEventBridge.search.collect { pushed ->
-            val keyword = pushed.trim()
-            if (keyword.isNotEmpty()) {
-                metaDataSource.record(keyword)
-                history = metaDataSource.history()
-                viewModel.search(keyword)
-            }
-        }
-    }
+    // 远程搜索统一由各主壳（TV/Mobile）消费 ServerEventBridge.pendingSearchQuery 后导航到搜索页带词搜索，
+    // 不再仅在停留在 SearchRoute 时才能收到（原 replay=0 SharedFlow 离开本页即丢词）。
     LaunchedEffect(initialQuery) {
         val keyword = initialQuery?.trim().orEmpty()
         if (keyword.isNotEmpty() && !viewModel.hasSession(keyword)) {

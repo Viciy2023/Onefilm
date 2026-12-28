@@ -270,6 +270,15 @@ fun MobileApp() {
         SearchSession.start(ComposeDependencies.searchDataSource, keyword)
     }
 
+    // 手机网页远程搜索：由手机主壳常驻订阅并直接触发手机搜索（原实现无人订阅导致 100% 丢失）
+    val bridgeRemoteSearch = com.onefilm.android.tv.compose.bridge.ServerEventBridge.pendingSearchQuery
+    LaunchedEffect(bridgeRemoteSearch) {
+        if (!bridgeRemoteSearch.isNullOrBlank()) {
+            val kw = com.onefilm.android.tv.compose.bridge.ServerEventBridge.consumePendingSearch()
+            if (!kw.isNullOrBlank()) submitSearch(kw)
+        }
+    }
+
     /**
      * 首页 / 分类：首页影片走搜索结果页；
      * 普通站点的分类页影片直接进详情；接口自己的分类页仍走搜索结果。

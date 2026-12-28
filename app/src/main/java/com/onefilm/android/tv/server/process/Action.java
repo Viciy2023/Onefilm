@@ -42,8 +42,34 @@ public class Action implements Process {
     public Response doResponse(IHTTPSession session, String url, Map<String, String> files) {
         Map<String, String> params = session.getParms();
         String param = params.get("do");
+        if ("danmaku".equals(param)) {
+            return onDanmakuResponse(params);
+        }
         if (!TextUtils.isEmpty(param)) doJob(param, params);
         return Nano.ok();
+    }
+
+    /** 远程弹幕投递到 Compose 弹幕层并等待主线程执行结果，未在播放时返回明确错误而非假成功。 */
+    private Response onDanmakuResponse(Map<String, String> params) {
+        String text = params.get("text");
+        if (TextUtils.isEmpty(text)) return Nano.error("empty danmaku text");
+        final boolean[] posted = new boolean[]{false};
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        App.post(() -> {
+            try {
+                posted[0] = com.onefilm.android.tv.compose.feature.player.DanmakuController.INSTANCE.addUserDanmaku(text);
+            } catch (Throwable ignored) {
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (posted[0]) return Nano.ok("OK");
+        return Nano.error(Response.Status.BAD_REQUEST, "no active player for danmaku");
     }
 
     private void doJob(String param, Map<String, String> params) {
@@ -84,7 +110,9 @@ public class Action implements Process {
         String text = params.get("text");
         String name = params.get("name");
         if (TextUtils.isEmpty(text)) return;
-        ServerEvent.setting(text, name);
+        String target = params.get("target");
+        // 直接投递到 Compose 设置桥并保留 name/target（原 EventBus 通道丢失 target 参数）
+        com.onefilm.android.tv.compose.bridge.ServerEventBridge.pushSetting(text, name == null ? "" : name, target == null ? "" : target);
     }
 
     private void onRefresh(Map<String, String> params) {

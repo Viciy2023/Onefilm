@@ -381,6 +381,15 @@ class ComposeMainActivity : ComponentActivity() {
                         pendingSearchQuery.value = null
                     }
                 }
+                // 网页远程搜索：由主壳常驻消费并跳到 TV 搜索路由（离开搜索页也能收到）
+                val bridgeSearchQuery = com.onefilm.android.tv.compose.bridge.ServerEventBridge.pendingSearchQuery
+                LaunchedEffect(bridgeSearchQuery) {
+                    if (!bridgeSearchQuery.isNullOrBlank()) {
+                        val q = bridgeSearchQuery
+                        com.onefilm.android.tv.compose.bridge.ServerEventBridge.consumePendingSearch()
+                        navController.navigate(Routes.search(q)) { launchSingleTop = true }
+                    }
+                }
                 val pendingExternalPlay = ExternalPlaybackRequest.pending
                 LaunchedEffect(pendingExternalPlay) {
                     if (pendingExternalPlay != null) {

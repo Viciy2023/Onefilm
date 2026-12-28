@@ -55,8 +55,10 @@ function pushAiLlm() {
 function sendDanmaku() {
     const text = $('#danmaku_text').val().trim();
     if (!text) return;
-    doAction('danmaku', { text: `[0.0,${danmakuMode},${danmakuSize},16777215]${text}` });
-    $('#danmaku_text').val('');
+    doAction('danmaku', { text: `[0.0,${danmakuMode},${danmakuSize},16777215]${text}` }, function (ok) {
+        // 仅在服务端确认弹幕已投递时才清空输入框，失败保留原文便于重发
+        if (ok) $('#danmaku_text').val('');
+    });
 }
 
 function showDanmakuModeDialog() {
@@ -83,8 +85,22 @@ function setDanmakuSize(val, key) {
     closeDialog('danmakuSizeDialog');
 }
 
-function doAction(action, kv) {
-    $.post('/action', { ...kv, do: action });
+function doAction(action, kv, doneCallback) {
+    const tips = {
+        search: '已发送远程搜索',
+        push: '已发送播放链接',
+        danmaku: '弹幕已发送'
+    };
+    $.post('/action', { ...kv, do: action })
+        .done(function () {
+            warnToast(tips[action] || t('push.ok'));
+            if (doneCallback) doneCallback(true);
+        })
+        .fail(function (xhr) {
+            const detail = xhr && xhr.responseText ? ': ' + xhr.responseText : '';
+            warnToast(t('push.fail') + detail);
+            if (doneCallback) doneCallback(false);
+        });
 }
 
 function openDialog(id) {
