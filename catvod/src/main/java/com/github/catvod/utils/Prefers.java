@@ -18,7 +18,12 @@ public class Prefers {
 
     public static String getString(String key, String defaultValue) {
         try {
-            return getPrefers().getString(key, defaultValue);
+            String raw = getPrefers().getString(key, defaultValue);
+            if (PrefersCrypto.isSensitiveKey(key)) {
+                String dec = PrefersCrypto.decryptIfNeeded(raw);
+                return dec != null ? dec : defaultValue;
+            }
+            return raw;
         } catch (Exception e) {
             return defaultValue;
         }
@@ -75,7 +80,8 @@ public class Prefers {
     public static void put(String key, Object obj) {
         if (obj == null) return;
         if (obj instanceof String val) {
-            getPrefers().edit().putString(key, val).apply();
+            String stored = PrefersCrypto.isSensitiveKey(key) ? PrefersCrypto.encryptIfNeeded(val) : val;
+            getPrefers().edit().putString(key, stored).apply();
         } else if (obj instanceof Boolean val) {
             getPrefers().edit().putBoolean(key, val).apply();
         } else if (obj instanceof Float val) {
