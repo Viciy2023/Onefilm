@@ -220,6 +220,7 @@ fun MobileApp() {
     var settingsSubpage by remember { mutableStateOf(false) }
     val appScope = rememberCoroutineScope()
     var subtitleTokenDialog by remember { mutableStateOf(false) }
+    var tokenSavedTick by remember { mutableIntStateOf(0) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         ComposeDependencies.aiSettingsOpener = {
             tab = MobileTab.SETTINGS
@@ -227,6 +228,7 @@ fun MobileApp() {
         onDispose { ComposeDependencies.aiSettingsOpener = null }
     }
     if (subtitleTokenDialog) {
+        val tokenFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
         var tokenDraft by remember { mutableStateOf(runCatching { ComposeDependencies.settingsDataSource.getSubtitleSearchToken() }.getOrNull().orEmpty()) }
         com.onefilm.android.tv.mobileui.design.MobileDialogShell(
             title = "字幕搜索 Token",
@@ -248,7 +250,10 @@ fun MobileApp() {
                     primary = true,
                     autoFocus = false,
                     onClick = {
+                        // 先让输入框失焦触发 IME finishComposingText，再读 tokenDraft（防拼音/组合态未上屏时存到旧值）
+                        tokenFocusManager.clearFocus()
                         ComposeDependencies.settingsDataSource.setSubtitleSearchToken(tokenDraft)
+                        tokenSavedTick++
                         subtitleTokenDialog = false
                     },
                 )
@@ -906,6 +911,7 @@ useTvCanvas = false)
                             }
                         },
                         onEditSubtitleToken = { subtitleTokenDialog = true },
+                        subtitleTokenSavedVersion = tokenSavedTick,
                         onSubpageChanged = { settingsSubpage = it },
                     )
                 }

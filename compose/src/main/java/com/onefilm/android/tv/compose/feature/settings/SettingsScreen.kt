@@ -127,6 +127,7 @@ fun SettingsScreen(
     onRequestClose: () -> Unit = {},
     onCheckUpdate: () -> Unit = {},
     onEditSubtitleToken: (() -> Unit)? = null,
+    subtitleTokenSavedVersion: Int = 0,
     onSubpageChanged: (Boolean) -> Unit = {},
 ) {
     var snapshot by remember { mutableStateOf(dataSource.load()) }
@@ -1674,9 +1675,12 @@ fun SettingsScreen(
             if (onEditSubtitleToken != null) {
                 item(span = { GridItemSpan(1) }) {
                 SettingsPanelRow {
+                    val tokenLabel = remember(subtitleTokenSavedVersion, snapshot) {
+                        if (runCatching { dataSource.getSubtitleSearchToken() }.getOrNull().isNullOrBlank()) "未设置" else "已设置"
+                    }
                     ActionRow(
                         title = "字幕搜索 Token",
-                        value = if (runCatching { dataSource.getSubtitleSearchToken() }.getOrNull().isNullOrBlank()) "未设置" else "已设置",
+                        value = tokenLabel,
                         onClick = { onEditSubtitleToken.invoke() },
                     )
                 }
