@@ -107,9 +107,9 @@ fun TvosAddressEditor(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
-    // 外层右栏已经是滚动容器，这里不再套第二层 verticalScroll。
+    // 使用调用方传入的 modifier（保留父容器 weight 高度约束），内部列表限高滚动，保证底部保存/返回按钮始终可见不被挤出
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (depotLines.isNotEmpty()) {
@@ -131,7 +131,7 @@ fun TvosAddressEditor(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .heightIn(max = 320.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {

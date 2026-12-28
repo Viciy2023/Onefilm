@@ -42,7 +42,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -891,9 +891,7 @@ private fun SearchResults(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = onRetry) {
-                        Text(stringResource(R.string.detail_retry), fontSize = 28.sp)
-                    }
+                    TvosActionButton(text = stringResource(R.string.detail_retry), onClick = onRetry)
                 }
                 is SearchUiState.Content -> LazyVerticalGrid(
                     columns = GridCells.Fixed(if (PosterStyleController.horizontal) 4 else 5),

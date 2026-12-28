@@ -31,7 +31,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -103,7 +103,7 @@ fun CategoryScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(state.message.ifBlank { stringResource(R.string.category_load_failed) }, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = onRetry) { Text(stringResource(R.string.detail_retry)) }
+                TvosActionButton(text = stringResource(R.string.detail_retry), onClick = onRetry)
             }
         }
         is CategoryUiState.Content -> CategoryContent(

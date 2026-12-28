@@ -35,7 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
+import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -460,7 +460,7 @@ private fun StatusMessage(message: String, onRetry: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(message, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 32.sp, lineHeight = 48.sp))
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onRetry) { Text(stringResource(R.string.detail_retry)) }
+            TvosActionButton(text = stringResource(R.string.detail_retry), onClick = onRetry)
         }
     }
 }

@@ -32,7 +32,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -230,9 +230,7 @@ private fun DetailContent(
                     ) {
                         Text(errorMessage, color = Color.White, fontSize = 28.sp)
                         Spacer(Modifier.height(10.dp))
-                        Button(onClick = onRetry) {
-                            Text(stringResource(R.string.detail_retry), fontSize = 28.sp)
-                        }
+                        TvosActionButton(text = stringResource(R.string.detail_retry), onClick = onRetry)
                     }
                 } else if (playingUrl != null) {
                     if (inlineReady) {

@@ -142,7 +142,7 @@ fun TvosField(
             text = tvosText(label),
             style = TvosType.hint.copy(fontSize = 28.sp),
             color = p.label2,
-            modifier = Modifier.width(112.dp).padding(start = 18.dp),
+            modifier = Modifier.width(148.dp).padding(start = 18.dp),
         )
         BasicTextField(
             value = value,
