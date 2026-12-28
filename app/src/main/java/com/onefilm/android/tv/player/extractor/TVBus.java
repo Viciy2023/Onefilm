@@ -35,11 +35,13 @@ public class TVBus implements Source.Extractor, Listener {
 
     private void init(Core core) {
         try {
+            tvcore = null;
             App.get().setHook(core.getHook());
             tvcore = new TVCore(getPath(core.getSo())).listener(this).auth(core.getAuth()).name(core.getName()).pass(core.getPass()).domain(core.getDomain()).broker(core.getBroker());
             for (Core.Option option : core.getOption()) tvcore.option(option.getKey(), option.getValues());
             tvcore.serv(0).play(8902).mode(1).init();
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
+            tvcore = null;
         } finally {
             App.get().setHook(null);
         }
@@ -54,18 +56,33 @@ public class TVBus implements Source.Extractor, Listener {
     @Override
     public String fetch(String url) throws Exception {
         Core c = LiveConfig.get().getHome().getCore();
-        if (core != null && !core.equals(c)) change();
+        if (core != null && !core.equals(c)) change(c);
         if (tvcore == null) init(core = c);
+        if (tvcore == null) throw new ExtractException(ResUtil.getString(R.string.error_play_url));
         latch = new CountDownLatch(1);
-        tvcore.start(url);
-        latch.await();
+        hls = null;
+        try {
+            tvcore.start(url);
+        } catch (Throwable t) {
+            throw new ExtractException(ResUtil.getString(R.string.error_play_url));
+        }
+        boolean signaled = latch.await(15, java.util.concurrent.TimeUnit.SECONDS);
+        if (!signaled) {
+            runCatchingStop();
+            throw new ExtractException(ResUtil.getString(R.string.error_play_url));
+        }
         return check();
     }
 
-    private void change() throws Exception {
-        LiveSetting.putBoot(true);
-        App.post(() -> System.exit(0), 100);
-        throw new ExtractException(ResUtil.getString(R.string.error_play_url));
+    private void runCatchingStop() {
+        try { if (tvcore != null) tvcore.stop(); } catch (Throwable ignored) {}
+    }
+
+    /** 切换核心不再 System.exit(0) 杀主进程，改为就地停止旧核心并用新配置重新初始化拉流。 */
+    private void change(Core newCore) throws Exception {
+        runCatchingStop();
+        tvcore = null;
+        core = newCore;
     }
 
     private String check() throws Exception {
