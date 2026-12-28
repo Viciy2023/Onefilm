@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 fun PanChoiceDialog(
     siteKey: String,
     setting: PanSetting.Choice,
+    useTvCanvas: Boolean = true,
     onDone: () -> Unit,
 ) {
     val actions = ComposeDependencies.panConfigActions
@@ -88,6 +89,7 @@ fun PanChoiceDialog(
                 },
             )
         },
+        useTvCanvas = useTvCanvas,
     ) {
         if (loading) {
             Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
@@ -110,6 +112,7 @@ fun PanChoiceDialog(
 fun PanOrderDialog(
     siteKey: String,
     title: String,
+    useTvCanvas: Boolean = true,
     onDone: () -> Unit,
 ) {
     val actions = ComposeDependencies.panConfigActions
@@ -182,6 +185,7 @@ fun PanOrderDialog(
                 },
             )
         },
+        useTvCanvas = useTvCanvas,
     ) {
         if (loading) {
             Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
@@ -204,6 +208,7 @@ fun PanOrderDialog(
 fun PanLogsDialog(
     siteKey: String,
     title: String,
+    useTvCanvas: Boolean = true,
     onDone: () -> Unit,
 ) {
     val actions = ComposeDependencies.panConfigActions
@@ -235,6 +240,7 @@ fun PanLogsDialog(
                 onClick = onDone,
             )
         },
+        useTvCanvas = useTvCanvas,
     ) {
         if (loading) {
             Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
@@ -262,6 +268,7 @@ fun PanLogsDialog(
 fun PanGoStatusDialog(
     siteKey: String,
     title: String,
+    useTvCanvas: Boolean = true,
     onDone: () -> Unit,
 ) {
     val actions = ComposeDependencies.panConfigActions
@@ -305,6 +312,7 @@ fun PanGoStatusDialog(
                 onClick = onDone,
             )
         },
+        useTvCanvas = useTvCanvas,
     ) {
         if (loading) {
             Text("正在读取 Go 运行状态…", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

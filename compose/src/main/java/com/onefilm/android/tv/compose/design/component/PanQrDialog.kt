@@ -49,6 +49,7 @@ fun PanQrDialog(
     title: String,
     message: String,
     content: String,
+    useTvCanvas: Boolean = true,
     onClose: () -> Unit,
 ) {
     val heightDp = LocalConfiguration.current.screenHeightDp
@@ -74,6 +75,7 @@ fun PanQrDialog(
                 onClick = onClose,
             )
         },
+        useTvCanvas = useTvCanvas,
     ) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (image != null) {
@@ -96,6 +98,7 @@ fun PanLoginDialog(
     siteKey: String,
     categoryId: String,
     title: String,
+    useTvCanvas: Boolean = true,
     onClose: () -> Unit,
 ) {
     val actions = ComposeDependencies.panConfigActions
@@ -130,7 +133,7 @@ fun PanLoginDialog(
             }
         }
     }
-    PanQrDialog(title = title, message = message, content = qr.orEmpty(), onClose = onClose)
+    PanQrDialog(title = title, message = message, content = qr.orEmpty(), onClose = onClose, useTvCanvas = useTvCanvas)
 }
 
 /** 注册二维码弹窗：链接取自接口 `action=status`。 */
@@ -139,6 +142,7 @@ fun PanRegisterDialog(
     siteKey: String,
     categoryId: String,
     title: String,
+    useTvCanvas: Boolean = true,
     onClose: () -> Unit,
 ) {
     val actions = ComposeDependencies.panConfigActions
@@ -154,7 +158,7 @@ fun PanRegisterDialog(
             message = "用手机扫码打开注册链接。"
         }
     }
-    PanQrDialog(title = title, message = message, content = link.orEmpty(), onClose = onClose)
+    PanQrDialog(title = title, message = message, content = link.orEmpty(), onClose = onClose, useTvCanvas = useTvCanvas)
 }
 
 /** Cookie / Token 手动输入：统一弹窗 + 多行输入框 + 保存。 */
@@ -164,6 +168,7 @@ fun PanCookieDialog(
     categoryId: String,
     title: String,
     onClose: () -> Unit,
+    useTvCanvas: Boolean = true,
     onSaved: () -> Unit = {},
 ) {
     var text by remember { mutableStateOf("") }
@@ -206,6 +211,7 @@ fun PanCookieDialog(
                 },
             )
         },
+        useTvCanvas = useTvCanvas,
     ) {
         if (setter == null) {
             Text("该平台暂不支持手动输入", fontSize = 20.sp)
@@ -225,6 +231,7 @@ fun PanCookieDialog(
 @Composable
 fun PanConfirmDialog(
     state: PanConfirmState,
+    useTvCanvas: Boolean = true,
     onDone: () -> Unit,
 ) {
     val actions = ComposeDependencies.panConfigActions
@@ -258,6 +265,7 @@ fun PanConfirmDialog(
                 },
             )
         },
+        useTvCanvas = useTvCanvas,
     ) {
         if (busy) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

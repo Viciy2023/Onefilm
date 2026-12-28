@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -52,81 +53,99 @@ fun AppDialog(
     subtitle: String? = null,
     onDismiss: () -> Unit,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    useTvCanvas: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val config = LocalConfiguration.current
-    val touch = config.screenWidthDp < 600
     val dark = when (ThemeController.mode) {
         0 -> false
         1 -> true
         else -> isSystemInDarkTheme()
     }
-    TvosTheme(darkTheme = dark) {
-        val p = LocalTvosPalette.current
-        val density = LocalDensity.current
-        val shape = RoundedCornerShape(20.dp)
-        Dialog(
-            onDismissRequest = onDismiss,
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+    if (useTvCanvas) {
+        TvosTheme(darkTheme = dark) {
+            AppDialogBody(title, subtitle, onDismiss, actions, content, useTvCanvas = true)
+        }
+    } else {
+        AppDialogBody(title, subtitle, onDismiss, actions, content, useTvCanvas = false)
+    }
+}
+
+@Composable
+private fun AppDialogBody(
+    title: String,
+    subtitle: String?,
+    onDismiss: () -> Unit,
+    actions: (@Composable RowScope.() -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+    useTvCanvas: Boolean,
+) {
+    val config = LocalConfiguration.current
+    val touch = config.screenWidthDp < 600
+    val p = LocalTvosPalette.current
+    val density = LocalDensity.current
+    val shape = RoundedCornerShape(20.dp)
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        CompositionLocalProvider(
+            LocalTvosPalette provides p,
+            LocalDensity provides density,
         ) {
-            CompositionLocalProvider(
-                LocalTvosPalette provides p,
-                LocalDensity provides density,
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.24f))
+                    .imePadding()
+                    .padding(if (useTvCanvas) 12.dp else 20.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.24f))
-                        .padding(12.dp),
+                BoxWithConstraints(
+                    Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    BoxWithConstraints(
-                        Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
+                    val maxCardHeight = maxHeight * 0.96f
+                    Column(
+                        Modifier
+                            .widthIn(max = if (useTvCanvas) (if (touch) 440.dp else 760.dp) else 480.dp)
+                            .fillMaxWidth(if (useTvCanvas) (if (touch) 0.92f else 0.62f) else 0.94f)
+                            .heightIn(max = maxCardHeight)
+                            .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha), shape)
+                            .border(1.dp, p.ring, shape)
+                            .padding(horizontal = if (useTvCanvas) 32.dp else 20.dp, vertical = if (useTvCanvas) 30.dp else 20.dp),
                     ) {
-                        val maxCardHeight = maxHeight * 0.96f
+                        Text(
+                            text = title,
+                            fontSize = if (useTvCanvas) 28.sp else 20.sp,
+                            lineHeight = if (useTvCanvas) 40.sp else 28.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = p.label,
+                        )
+                        if (!subtitle.isNullOrBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = subtitle,
+                                fontSize = if (useTvCanvas) 20.sp else 14.sp,
+                                lineHeight = if (useTvCanvas) 28.sp else 20.sp,
+                                color = p.label2,
+                            )
+                        }
                         Column(
                             Modifier
-                                .widthIn(max = if (touch) 440.dp else 760.dp)
-                                .fillMaxWidth(if (touch) 0.92f else 0.62f)
-                                .heightIn(max = maxCardHeight)
-                                .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha), shape)
-                                .border(1.dp, p.ring, shape)
-                                .padding(horizontal = 32.dp, vertical = 30.dp),
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState())
+                                .padding(top = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(
-                                text = title,
-                                fontSize = 28.sp,
-                                lineHeight = 40.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = p.label,
+                            content()
+                        }
+                        if (actions != null) {
+                            Spacer(Modifier.height(if (useTvCanvas) 24.dp else 16.dp))
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                content = actions,
                             )
-                            if (!subtitle.isNullOrBlank()) {
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = subtitle,
-                                    fontSize = 20.sp,
-                                    lineHeight = 28.sp,
-                                    color = p.label2,
-                                )
-                            }
-                            Column(
-                                Modifier
-                                    .weight(1f, fill = false)
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(top = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                content()
-                            }
-                            if (actions != null) {
-                                Spacer(Modifier.height(24.dp))
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    content = actions,
-                                )
-                            }
                         }
                     }
                 }

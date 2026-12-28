@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 fun PanFormDialog(
     siteKey: String,
     spec: PanFormSpec,
+    useTvCanvas: Boolean = true,
     onDone: () -> Unit,
 ) {
     val actions = ComposeDependencies.panConfigActions
@@ -96,6 +97,7 @@ fun PanFormDialog(
                 )
             }
         },
+        useTvCanvas = useTvCanvas,
     ) {
         spec.fields.forEach { field ->
             PanTextField(

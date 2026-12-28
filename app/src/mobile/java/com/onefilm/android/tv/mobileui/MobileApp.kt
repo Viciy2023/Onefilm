@@ -445,14 +445,14 @@ fun MobileApp() {
             siteKey = siteKey,
             categoryId = categoryId,
             title = panTitle,
-        ) { panRegister = null }
+useTvCanvas = false) { panRegister = null }
     }
     panLogin?.let { (siteKey, categoryId, panTitle) ->
         com.onefilm.android.tv.compose.design.component.PanLoginDialog(
             siteKey = siteKey,
             categoryId = categoryId,
             title = panTitle,
-        ) {
+useTvCanvas = false) {
             panLogin = null
             homeRefresh++
         }
@@ -464,10 +464,10 @@ fun MobileApp() {
             title = panTitle,
             onClose = { panCookie = null },
             onSaved = { homeRefresh++ },
-        )
+useTvCanvas = false)
     }
     panConfirm?.let { state ->
-        com.onefilm.android.tv.compose.design.component.PanConfirmDialog(state) {
+        com.onefilm.android.tv.compose.design.component.PanConfirmDialog(state, useTvCanvas = false) {
             panConfirm = null
             homeRefresh++
         }
@@ -483,25 +483,25 @@ fun MobileApp() {
                     siteKey = siteKey,
                     setting = setting,
                     onDone = closeAndRefresh,
-                )
+useTvCanvas = false)
             com.onefilm.android.tv.compose.bridge.PanSetting.Order ->
                 com.onefilm.android.tv.compose.design.component.PanOrderDialog(
                     siteKey = siteKey,
                     title = panTitle,
                     onDone = closeAndRefresh,
-                )
+useTvCanvas = false)
             com.onefilm.android.tv.compose.bridge.PanSetting.Logs ->
                 com.onefilm.android.tv.compose.design.component.PanLogsDialog(
                     siteKey = siteKey,
                     title = panTitle,
                     onDone = closeAndRefresh,
-                )
+useTvCanvas = false)
             com.onefilm.android.tv.compose.bridge.PanSetting.GoStatus ->
                 com.onefilm.android.tv.compose.design.component.PanGoStatusDialog(
                     siteKey = siteKey,
                     title = panTitle,
                     onDone = closeAndRefresh,
-                )
+useTvCanvas = false)
         }
     }
     panForm?.let { (siteKey, spec) ->
@@ -512,7 +512,7 @@ fun MobileApp() {
                 panForm = null
                 homeRefresh++
             },
-        )
+useTvCanvas = false)
     }
     panEmby?.let { (siteKey, _, panTitle) ->
         com.onefilm.android.tv.compose.design.component.PanEmbyDialog(
@@ -522,7 +522,7 @@ fun MobileApp() {
                 panEmby = null
                 homeRefresh++
             },
-        )
+useTvCanvas = false)
     }
     panLink?.let { url ->
         com.onefilm.android.tv.mobileui.design.MobileQrDialog(

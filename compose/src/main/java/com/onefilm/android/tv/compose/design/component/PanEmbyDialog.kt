@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 fun PanEmbyDialog(
     siteKey: String,
     title: String,
+    useTvCanvas: Boolean = true,
     onDone: () -> Unit,
 ) {
     val actions = ComposeDependencies.panConfigActions
@@ -116,6 +117,7 @@ fun PanEmbyDialog(
                 },
             )
         },
+        useTvCanvas = useTvCanvas,
     ) {
         if (loading) {
             Text("正在读取服务器列表…", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
