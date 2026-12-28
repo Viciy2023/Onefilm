@@ -117,7 +117,12 @@
 
 > 系统要求：TV / 手机版 **Android 7.0 及以上**；**LITE 版 Android 5.0 及以上**（API 21）；**Desktop 版 Windows 10 / 11 x64**（桌面版为独立清单 `onefilm-desktop.json`）。
 >
-> LITE 版说明：界面与业务和 TV 版同源，独立包名可与 TV 版共存。为兼容 Android 5.x，LITE 不含 Python 插件、迅雷下载、投屏内核（TVBus）与 AV1/FFmpeg/IAMF 解码扩展；首页、搜索、详情、播放、收藏/历史、直播等其余功能与 TV 版一致，只出 `armeabi-v7a` 单包（约 18 MB）。
+> LITE 版说明：界面与业务和 TV 版同源，独立包名可与 TV 版共存。为兼容 Android 5.x，LITE 的能力边界如下：
+> - **不支持 Python（`.py`）源**：LITE 不打包 Python 插件，首页源切换列表与聚合搜索源列表会自动过滤 `.py` 站点；若通过其它路径点到 Python 源，会明确提示「LITE 精简版不支持 Python(.py) 源，请切换其他站点」，而不是静默空结果。
+> - **不支持 AI 实时字幕、迅雷下载与投屏内核（TVBus）**：这三项依赖在 Android 5.x 上不可运行或需高 minSdk，LITE 以精简桩替代（AI 字幕模型永远视为未就绪、自动关闭）。
+> - **不含 AV1 / FFmpeg / IAMF 软解扩展库**：不支持硬解的音视频格式无法靠扩展软解补齐；设置中无软解库时会隐藏软解开关假入口。已支持 **AVIF 海报解码**（引入 Glide `avif-integration` 4.16.0，原生 `libavif` minSdk 14，单包增量约 360KB）。
+> - 首页、搜索（除 `.py` 源外）、详情、播放、收藏/历史、直播等其余功能与 TV 版一致，只出 `armeabi-v7a` 单包（约 20 MB）。
+> - 数据库与 Room 版本说明：为兼容 LITE 编译链，`appcore-lite` 锁定 **Room 2.7.2**（TV 版 `:app` 为 **Room 2.8.4**）；两端复用同一份 `AppDatabase.java`（数据库版本同为 `36`，`MIGRATION_30_31`～`35_36` 迁移链一致），仅 Room 运行库/注解处理器小版本不同，库结构不因此分叉。
 
 ## 性能与内存
 

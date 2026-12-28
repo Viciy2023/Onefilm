@@ -21,6 +21,11 @@ object PlaybackLogicRules {
         return if (idx < 0) 0 else (idx + 1) % palette.size
     }
 
+    /** 轨道唯一标识：同名不同轨 id 或不同语言的轨道不冲突。 */
+    @JvmStatic
+    fun trackIdentity(type: Int, id: String?, language: String?, name: String): String =
+        "$type|${id.orEmpty()}|${language.orEmpty()}|$name"
+
     private val BLOCK_WORD_SPLIT = Regex("[,，;；\\s]+")
 
     @JvmStatic

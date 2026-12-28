@@ -28,6 +28,16 @@ class PlaybackLogicRulesTest {
     }
 
     @Test
+    fun subtitleTrackIdentityDistinguishesSameNameTracks() {
+        val a = PlaybackLogicRules.trackIdentity(3, "1", "zh", "简体中文")
+        val b = PlaybackLogicRules.trackIdentity(3, "2", "zh", "简体中文")
+        val c = PlaybackLogicRules.trackIdentity(3, "1", "en", "简体中文")
+        assertTrue(a != b)
+        assertTrue(a != c)
+        assertEquals(a, PlaybackLogicRules.trackIdentity(3, "1", "zh", "简体中文"))
+    }
+
+    @Test
     fun blockWordsSplitByCommaSemicolonSpaceAndNewline() {
         assertEquals(listOf("广告", "推广", "测试"), PlaybackLogicRules.parseBlockWords("广告, 推广\n测试"))
         assertEquals(listOf("a", "b", "c"), PlaybackLogicRules.parseBlockWords("a，b;c"))

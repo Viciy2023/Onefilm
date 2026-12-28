@@ -25,4 +25,15 @@ class SettingValueRulesTest {
         assertEquals(3, SettingValueRules.resolveOptionIndex("10 秒", options))
         assertEquals(0, SettingValueRules.resolveOptionIndex("完全无匹配文本", options))
     }
+
+    @Test
+    fun timeoutRegexParsesSecondsAndMillisecondsSafely() {
+        assertEquals(15_000L, SettingValueRules.parseTimeoutMs("15s"))
+        assertEquals(30_000L, SettingValueRules.parseTimeoutMs("30 秒"))
+        assertEquals(2_000L, SettingValueRules.parseTimeoutMs("2000ms"))
+        assertEquals(12_500L, SettingValueRules.parseTimeoutMs("12.5秒"))
+        assertEquals(15_000L, SettingValueRules.parseTimeoutMs("abc"))
+        assertEquals(15_000L, SettingValueRules.parseTimeoutMs("0"))
+        assertEquals(15_000L, SettingValueRules.parseTimeoutMs(null))
+    }
 }

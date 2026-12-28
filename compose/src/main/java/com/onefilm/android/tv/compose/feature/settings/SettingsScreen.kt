@@ -565,7 +565,7 @@ fun SettingsScreen(
                 depotLines = editDepotLines,
                 depotTitle = editDepotTitle,
                 onLoadSaved = { line ->
-                    if (type == 3) {
+                    if (DanmakuSettingRules.isDanmakuType(type)) {
                         // 弹幕接口：直接应用弹幕端点并失效弹幕源缓存，绝不走点播/壁纸接口加载
                         dataSource.applyEndpointLine(3, line.url)
                         com.onefilm.android.tv.compose.feature.player.DanmakuController.invalidate()
@@ -606,7 +606,7 @@ fun SettingsScreen(
                     runCatching { dataSource.deleteConfigLine(type, line.url) }
                     editLines = runCatching { dataSource.configLines(type) }.getOrDefault(emptyList())
                     snapshot = dataSource.load()
-                    if (type == 3) {
+                    if (DanmakuSettingRules.isDanmakuType(type)) {
                         // 弹幕删除只刷新弹幕端点，绝不触发 runConfigLoad 或碰壁纸设置
                         com.onefilm.android.tv.compose.feature.player.DanmakuController.invalidate()
                         val cur = editLines.firstOrNull { it.current } ?: editLines.firstOrNull()
@@ -662,7 +662,7 @@ fun SettingsScreen(
                     )
                 },
                 onSave = {
-                    if (type == 3) {
+                    if (DanmakuSettingRules.isDanmakuType(type)) {
                         dataSource.saveEndpointLine(3, editName.trim(), editUrl.trim(), "", "")
                         // 地址变了：清掉源缓存与正在进行的请求，避免继续用旧服务端的结果
                         com.onefilm.android.tv.compose.feature.player.DanmakuController.invalidate()
@@ -713,7 +713,7 @@ fun SettingsScreen(
                     val target = editUrl.trim()
                     if (target.isBlank()) {
                         TvosToast.show(resContext, resContext.getString(R.string.settings_no_config_url))
-                    } else if (type == 3) {
+                    } else if (DanmakuSettingRules.isDanmakuType(type)) {
                         scope.launch {
                             val result = runCatching { dataSource.probeDanmakuApi(target) }
                                 .getOrElse {
