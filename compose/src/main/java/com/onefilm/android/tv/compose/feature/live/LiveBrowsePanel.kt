@@ -456,8 +456,8 @@ private fun GroupItem(
                 focused = it.isFocused || it.hasFocus
                 if (focused) onFocused()
             }
-            .focusable()
             .combinedClickable(onClick = onClick)
+            .focusable()
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -522,8 +522,8 @@ private fun ChannelItem(
                 focused = it.isFocused || it.hasFocus
                 if (it.isFocused) onFocus()
             }
-            .focusable()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .focusable()
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -655,8 +655,8 @@ private fun EpgItem(
                 },
             )
             .onFocusChanged { focused = it.isFocused || it.hasFocus }
-            .focusable()
             .combinedClickable(onClick = onClick)
+            .focusable()
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

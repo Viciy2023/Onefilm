@@ -27,6 +27,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.rememberScrollState
@@ -732,6 +733,13 @@ fun PlayerControls(
     Box(
         modifier
             .fillMaxSize()
+            .onPreviewKeyEvent { ev ->
+                // 任意 D-pad 按键都重置 10 秒自动隐藏计时（不消费按键本身）
+                if (ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                    lastInteractionAt = SystemClock.uptimeMillis()
+                }
+                false
+            }
             .pointerInput(inline) {
                 detectTapGestures(
                     onTap = {

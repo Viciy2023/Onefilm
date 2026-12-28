@@ -216,6 +216,11 @@ fun LivePlayerRoute(
         }
     }
     var lastAction by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
+    // 数字键选台缓冲（1.2 秒无继续输入后执行跳台）
+    var digitBuffer by remember { mutableStateOf("") }
+    var digitJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val digitScope = androidx.compose.runtime.rememberCoroutineScope()
+    var dismissedLiveError by remember { mutableStateOf<String?>(null) }
 
     // 手机端返回统一交给下方 PlayerControls 的 BackHandler 分层处理（通过 onBeforeBack 先关线路/频道面板，
     // 再收控制条，最后调 onBack 弹退出确认），不再在此另挂 BackHandler 造成双处理器优先级竞争。
@@ -260,7 +265,35 @@ fun LivePlayerRoute(
                 return@onPreviewKeyEvent true
             }
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            // 任意按键都刷新频道面板 15s 计时与共享控制栏 10s 计时
+            lastAction = SystemClock.uptimeMillis()
+            com.onefilm.android.tv.compose.feature.player.TvPlayerKeyState.onUserInteraction?.invoke()
+            val nativeCode = event.nativeKeyEvent.keyCode
+            if (nativeCode in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9) {
+                val ch = (nativeCode - android.view.KeyEvent.KEYCODE_0).toString()
+                if (digitBuffer.length < 4) digitBuffer += ch
+                digitJob?.cancel()
+                digitJob = digitScope.launch {
+                    kotlinx.coroutines.delay(1_200L)
+                    val target = LiveKeyRules.resolveDigitIndex(digitBuffer, channels.map { it.number })
+                    digitBuffer = ""
+                    if (target >= 0 && target < channels.size && target != channelIndex) {
+                        onSelectChannel(target)
+                    }
+                }
+                return@onPreviewKeyEvent true
+            }
             when {
+                nativeCode == android.view.KeyEvent.KEYCODE_CHANNEL_UP && !browseVisible -> {
+                    onNextChannel()
+                    true
+                }
+
+                nativeCode == android.view.KeyEvent.KEYCODE_CHANNEL_DOWN && !browseVisible -> {
+                    onPreviousChannel()
+                    true
+                }
+
                 event.key == Key.Back -> {
                     if (browseVisible) {
                         browseVisible = false
@@ -482,6 +515,31 @@ fun LivePlayerRoute(
                 onCancel = onStartupErrorDismiss,
                 onRetry = onRetryLive,
             )
+        }
+        // 播放错误浮层：原先 error 参数未渲染导致黑屏无提示
+        if (!error.isNullOrBlank() && startupError == null && dismissedLiveError != error) {
+            TvosLiveErrorDialog(
+                message = error,
+                onBackToVod = onBackToVod,
+                onCancel = { dismissedLiveError = error },
+                onRetry = {
+                    dismissedLiveError = null
+                    onRetryLive?.invoke() ?: onSelectChannel(channelIndex)
+                },
+            )
+        }
+        // 用户收起错误弹窗后仍保留底部可点的重试入口，避免只剩无提示黑屏
+        if (!error.isNullOrBlank() && dismissedLiveError == error) {
+            Box(Modifier.fillMaxSize().padding(bottom = 120.dp), contentAlignment = Alignment.BottomCenter) {
+                com.onefilm.android.tv.compose.design.tvos.TvosActionButton(
+                    text = stringResource(R.string.config_line_retry) + " · " + error.take(20),
+                    onClick = {
+                        dismissedLiveError = null
+                        onRetryLive?.invoke() ?: onSelectChannel(channelIndex)
+                    },
+                    style = com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle.Primary,
+                )
+            }
         }
         if (favoriteRemovalName != null) {
             com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
