@@ -1062,16 +1062,19 @@ fun PlayerControls(
             }
         }
         if (showEngine) {
-            val engineItems = listOf(
-                DanmakuItem(label = "MPV" + if (session.engineMpv) "  ✓" else "") {
-                    session.setEngine(true)
-                    showEngine = false
-                },
-                DanmakuItem(label = "Exo" + if (!session.engineMpv) "  ✓" else "") {
+            val mpvAvailable = runCatching { session.legacyPlayer?.isMpvEngineAvailable() == true }.getOrDefault(false)
+            val engineItems = buildList {
+                if (mpvAvailable) {
+                    add(DanmakuItem(label = "MPV" + if (session.engineMpv) "  ✓" else "") {
+                        session.setEngine(true)
+                        showEngine = false
+                    })
+                }
+                add(DanmakuItem(label = "Exo" + if (!session.engineMpv) "  ✓" else "") {
                     session.setEngine(false)
                     showEngine = false
-                },
-            )
+                })
+            }
             val engineColumns = panelColumns(engineItems.size)
             PanelScrim(onDismiss = { showEngine = false }, width = panelWidth(engineColumns, 6.dp)) {
                 PlayerPanelTitle("播放引擎")

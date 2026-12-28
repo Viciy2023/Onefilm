@@ -79,6 +79,8 @@ fun buildPlayerMenu(
 ): List<PlayerMenuEntry> = buildList {
     fun s(id: Int, vararg args: Any): String = context.getString(id, *args)
     val defaultLabel = s(R.string.common_default)
+    // 外部 MPV runtime 未安装时不露出 MPV/引擎切换入口，避免点了被静默归回 Exo 的假按钮
+    val mpvEngineAvailable = runCatching { session.legacyPlayer?.isMpvEngineAvailable() == true }.getOrDefault(false)
 
     if (isLive) {
         // 直播与点播共用方案 A 底栏：上/下一频道由左侧 transport 承载，这里只放菜单项。
@@ -96,9 +98,11 @@ fun buildPlayerMenu(
             ) { actions.onOpenLinePanel?.invoke() ?: actions.onSwitchLine?.invoke() },
         )
         add(PlayerMenuEntry(s(R.string.player_resize, session.resizeLabel), glyph = MenuGlyph.Resize) { session.cycleResizeMode() })
-        add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null, MenuGlyph.Engine) {
-            actions.onOpenEngine?.invoke()
-        })
+        if (mpvEngineAvailable) {
+            add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null, MenuGlyph.Engine) {
+                actions.onOpenEngine?.invoke()
+            })
+        }
         if (ComposeDependencies.settingsDataSource.liveFavoriteEnabled()) {
             add(
                 PlayerMenuEntry(
@@ -160,9 +164,11 @@ fun buildPlayerMenu(
             MenuGlyph.Favorite,
         ) { actions.onToggleFavorite() },
     )
-    add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null, MenuGlyph.Engine) {
-        actions.onOpenEngine?.invoke()
-    })
+    if (mpvEngineAvailable) {
+        add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null, MenuGlyph.Engine) {
+            actions.onOpenEngine?.invoke()
+        })
+    }
     add(
         PlayerMenuEntry(
             s(R.string.player_line_short),
