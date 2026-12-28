@@ -31,7 +31,7 @@ import com.onefilm.android.tv.setting.PlayerSetting
 import com.onefilm.android.tv.setting.SubtitleSetting
 
 /** 包装旧 PlayerManager，优先复用 PlaybackService 的实例以保留 MediaSession/后台播放。 */
-class AppLegacyPlayer : LegacyPlayer {
+class AppLegacyPlayer(private val forceStandalone: Boolean = false) : LegacyPlayer {
 
     private data class PendingStart(
         val url: String,
@@ -124,15 +124,20 @@ class AppLegacyPlayer : LegacyPlayer {
     }
 
     init {
-        val bound = runCatching {
-            context.bindService(
-                Intent(context, PlaybackService::class.java).setAction(PlaybackService.LOCAL_BIND_ACTION),
-                connection,
-                Context.BIND_AUTO_CREATE,
-            )
-        }.getOrDefault(false)
-        // 服务无法立即连接或 2 秒内未绑上时，退回独立 PlayerManager 保证播放可用。
-        if (!bound) fallbackStandalone() else mainHandler.postDelayed(fallbackRunnable, 2_000L)
+        if (forceStandalone) {
+            // 强制独立播放器（手机竖屏直播使用）：不与点播共享 PlaybackService.player()，避免回调串扰与释放互停
+            fallbackStandalone()
+        } else {
+            val bound = runCatching {
+                context.bindService(
+                    Intent(context, PlaybackService::class.java).setAction(PlaybackService.LOCAL_BIND_ACTION),
+                    connection,
+                    Context.BIND_AUTO_CREATE,
+                )
+            }.getOrDefault(false)
+            // 服务无法立即连接或 2 秒内未绑上时，退回独立 PlayerManager 保证播放可用。
+            if (!bound) fallbackStandalone() else mainHandler.postDelayed(fallbackRunnable, 2_000L)
+        }
     }
 
     private fun fallbackStandalone() {
@@ -367,13 +372,16 @@ class AppLegacyPlayer : LegacyPlayer {
         mainHandler.removeCallbacks(fallbackRunnable)
         // 先注销服务回调并清空监听者，避免停止/解绑过程或后续外部 MediaClient 触发已销毁页面的回调。
         runCatching { service?.removePlayerCallback(serviceCallback) }
-        // 解绑不足以停止播放：PlaybackService 是前台服务，可能仍有媒体客户端连着。
-        // 先显式停掉播放（直播的 media3 会话不会因为解绑自动停），再让服务关闭。
-        runCatching { manager?.player?.stop() }
-        runCatching { manager?.player?.clearMediaItems() }
-        runCatching { service?.shutdown() }
-        runCatching { context.unbindService(connection) }
-        if (standalone) runCatching { manager?.release() }
+        if (standalone) {
+            // 独立播放器只释放自身 PlayerManager，不停止也不 shutdown 任何共享 PlaybackService
+            runCatching { manager?.release() }
+        } else {
+            // 解绑不足以停止播放：PlaybackService 是前台服务，可能仍有媒体客户端连着。
+            runCatching { manager?.player?.stop() }
+            runCatching { manager?.player?.clearMediaItems() }
+            runCatching { service?.shutdown() }
+            runCatching { context.unbindService(connection) }
+        }
         manager = null
         service = null
         pendingStart = null

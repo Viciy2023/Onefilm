@@ -152,7 +152,8 @@ private class MobilePortraitLiveController(
     }
 
     val viewModel: LiveViewModel = ViewModelProvider(storeOwner)[LiveViewModel::class.java]
-    val legacy = AppLegacyPlayer()
+    // 竖屏直播强制使用独立播放器实例，不与点播 PlaybackSession 共享服务 player（防直播报错重试点播、进度串台、退出直播停掉点播）
+    val legacy = AppLegacyPlayer(forceStandalone = true)
     val previewLoader = MobileLivePreviewLoader(context.applicationContext)
     val controller: LivePlaybackController = viewModel.createPlaybackController(this)
     val session: LiveUiSession = LiveUiSession(legacy, controller) { channelState.value }

@@ -250,7 +250,12 @@ fun MobileDetailScreen(
         if (autoStarted) return@LaunchedEffect
         val playKey = data.key.ifBlank { key }
         val playId = data.id.ifBlank { id }
-        if (PlaybackSession.siteKey == playKey && PlaybackSession.vodId == playId && PlaybackSession.player != null) {
+        // 只有底层播放器存活、仍有媒体（非 STATE_IDLE 已释放/清空状态）时才跳过重播；否则重新起播避免黑屏
+        val activePlayer = PlaybackSession.player
+        val hasLivePlayback = activePlayer != null &&
+            activePlayer.playbackState != androidx.media3.common.Player.STATE_IDLE &&
+            !PlaybackSession.url.isNullOrBlank()
+        if (PlaybackSession.siteKey == playKey && PlaybackSession.vodId == playId && hasLivePlayback) {
             autoStarted = true
             return@LaunchedEffect
         }
