@@ -350,35 +350,31 @@ private fun DetailContent(
                             focusRequester = firstActionFocus,
                         )
                     } else {
-                        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                            AppLogoLoading(size = 72.dp)
-                        }
+                        InlineCompactLoading()
                     }
-                } else {
-                    val heroUrl = hdSlide(info.landscapeUrl?.takeIf { it.isNotBlank() } ?: info.posterUrl)
-                    if (!heroUrl.isNullOrBlank()) {
-                        RemoteImage(
-                            rawUrl = heroUrl,
-                            contentDescription = info.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
+                } else if (PlaybackSession.error != null) {
+                    // 自动起播解析失败：小窗内给清晰的重试入口（按钮复用详情统一 TvosActionButton），不再无限转圈
+                    Column(
+                        Modifier.fillMaxSize().background(Color.Black),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = PlaybackSession.error.orEmpty(),
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                        TvosActionButton(
+                            text = stringResource(R.string.detail_retry),
+                            onClick = { onPlay(selectedFlag?.name, episodes.getOrNull(0)?.url) },
                         )
                     }
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(Brush.verticalGradient(listOf(Color(0x22000000), Color(0xAA000000)))),
-                    )
-                    Text(
-                        text = stringResource(R.string.detail_click_play),
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .clickable {
-                                onPlay(selectedFlag?.name, episodes.firstOrNull()?.url)
-                            },
-                    )
+                } else {
+                    // 进入详情已自动发起解析：直接显示适配小屏的紧凑加载态（不先闪「点击播放」封面再切加载，消除跳变卡顿感）
+                    InlineCompactLoading()
                 }
             }
 
@@ -532,6 +528,26 @@ private fun DetailContent(
                 )
             }
         }
+    }
+}
+
+/** 详情内嵌小窗的紧凑加载态：与 PlayerControls inline buffering 尺寸一致（56dp 图标 + 14sp 单行文字）。 */
+@Composable
+private fun InlineCompactLoading() {
+    Column(
+        Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        AppLogoLoading(size = 56.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.player_loading_hint),
+            color = Color.White,
+            fontSize = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
