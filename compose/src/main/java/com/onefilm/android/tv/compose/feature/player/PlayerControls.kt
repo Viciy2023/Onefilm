@@ -776,15 +776,17 @@ fun PlayerControls(
     ) {
         if (session.isBuffering && session.error == null) {
             Column(
-                Modifier.align(Alignment.Center),
+                Modifier.align(Alignment.Center).then(if (inline) Modifier.padding(horizontal = 12.dp) else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AppLogoLoading(size = 220.dp)
-                Spacer(Modifier.height(22.dp))
+                AppLogoLoading(size = if (inline) 56.dp else 220.dp)
+                Spacer(Modifier.height(if (inline) 8.dp else 22.dp))
                 Text(
                     text = stringResource(R.string.player_loading_hint),
                     color = Ink,
-                    fontSize = 32.sp,
+                    fontSize = if (inline) 14.sp else 32.sp,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(10.dp))
                 // 缓冲时显示实时下载速度，与旧播放器中心加载区一致
