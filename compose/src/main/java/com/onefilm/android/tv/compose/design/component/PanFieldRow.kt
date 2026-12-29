@@ -46,10 +46,11 @@ fun PanFieldRow(
     content: @Composable () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val compact = LocalCompactDialogControls.current
     Box(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 34.dp)
+            .heightIn(min = if (compact) 44.dp else 34.dp)
             .onFocusChanged { focused = it.hasFocus }
             .clip(RoundedCornerShape(10.dp))
             .background(
@@ -87,6 +88,7 @@ fun PanTextField(
     visualTransformation: androidx.compose.ui.text.input.VisualTransformation =
         androidx.compose.ui.text.input.VisualTransformation.None,
 ) {
+    val compact = LocalCompactDialogControls.current
     PanFieldRow(
         modifier = modifier,
         contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
@@ -95,7 +97,7 @@ fun PanTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = singleLine,
-            textStyle = TextStyle(fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface),
+            textStyle = TextStyle(fontSize = if (compact) 16.sp else 20.sp, color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             visualTransformation = visualTransformation,
             modifier = Modifier
@@ -103,6 +105,7 @@ fun PanTextField(
                 .then(if (singleLine) Modifier else Modifier.fillMaxHeight())
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             decorationBox = { inner ->
+                val compact = LocalCompactDialogControls.current
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
@@ -110,7 +113,7 @@ fun PanTextField(
                     if (value.isBlank()) {
                         Text(
                             placeholder,
-                            fontSize = 20.sp,
+                            fontSize = if (compact) 14.sp else 20.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = if (singleLine) 1 else Int.MAX_VALUE,
                             overflow = TextOverflow.Ellipsis,

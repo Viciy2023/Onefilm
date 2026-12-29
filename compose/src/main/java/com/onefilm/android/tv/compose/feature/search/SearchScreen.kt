@@ -260,9 +260,10 @@ private fun RemoteSearchDialog(onDismiss: () -> Unit) {
         else -> isSystemInDarkTheme()
     }
     val url = remember { runCatching { ComposeDependencies.settingsDataSource.searchPushUrl() }.getOrDefault("") }
-    val qr = remember(url) {
-        if (url.isBlank()) null
-        else runCatching { ComposeDependencies.settingsDataSource.qrBitmap(url, 720) }.getOrNull()
+    val qr by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, url) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            if (url.isBlank()) null else runCatching { ComposeDependencies.settingsDataSource.qrBitmap(url, 720) }.getOrNull()
+        }
     }
     Dialog(
         onDismissRequest = onDismiss,
@@ -308,7 +309,7 @@ private fun RemoteSearchDialog(onDismiss: () -> Unit) {
                                 .padding(14.dp),
                         ) {
                             Image(
-                                bitmap = qr.asImageBitmap(),
+                                bitmap = qr!!.asImageBitmap(),
                                 contentDescription = stringResource(R.string.search_remote),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize(),

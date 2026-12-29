@@ -90,8 +90,8 @@ internal fun buildDanmakuItems(
 
     return listOf(
         DanmakuItem(
-            label = "${s(R.string.settings_danmaku_show)} ${if (snapshot.danmakuShow) on else off}",
-            onClick = { onToggleShow(!snapshot.danmakuShow) },
+            label = "${s(R.string.settings_danmaku_show)} ${if (DanmakuController.enabled) on else off}",
+            onClick = { onToggleShow(!DanmakuController.enabled) },
         ),
         DanmakuItem(
             label = "${s(R.string.settings_danmaku_load)} ${if (snapshot.danmakuLoad) on else off}",

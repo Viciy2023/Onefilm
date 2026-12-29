@@ -153,8 +153,9 @@ fun VideoSurface(modifier: Modifier = Modifier, session: PlayerUiSession = VodUi
     val mpv = session.engineMpv
     val episode = session.currentEpisode
     val danmakuKey = "${session.siteKey}:${session.vodId}:${episode?.url.orEmpty()}"
-    LaunchedEffect(danmakuKey, player) {
-        if (player != null) {
+    LaunchedEffect(danmakuKey, player, DanmakuController.enabled) {
+        // 用户未手动开启弹幕时不下载不解析弹幕（默认关闭保护性能与流量）
+        if (player != null && DanmakuController.enabled) {
             DanmakuController.ensureLoaded(context, danmakuKey, ComposeDependencies.danmakuDataSource)
         }
     }
@@ -302,7 +303,13 @@ fun PlayerControls(
     var showEditions by remember { mutableStateOf(false) }
     var showDescription by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
+    var showSleepTimer by remember { mutableStateOf(false) }
+    var showPlaybackInfo by remember { mutableStateOf(false) }
+    val sleepTimerFirstFocus = remember { FocusRequester() }
+    val playbackInfoFirstFocus = remember { FocusRequester() }
     var subtitleLoading by remember { mutableStateOf(false) }
+    var subtitleChoices by remember { mutableStateOf<List<com.onefilm.android.tv.compose.bridge.DownloadedSubtitle>>(emptyList()) }
+    val subtitleChoiceFirstFocus = remember { FocusRequester() }
     var subtitleSearchToken by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var subtitleList by remember {
         mutableStateOf<List<com.onefilm.android.tv.compose.bridge.SubtitleCandidate>>(emptyList())
@@ -354,7 +361,7 @@ fun PlayerControls(
     val internalOverlayOpen = showEpisodes || showMore || showDlna || showParse || showQuality ||
         showTracks || showAudio || showDanmakuPanel || showSubtitleSearch || showSubtitleSettings || showEngine ||
         showChapters || showEditions || showDescription || showSpeed || showAiPanel ||
-        showAiLanguage || showAiProvider
+        showAiLanguage || showAiProvider || showSleepTimer || subtitleChoices.isNotEmpty()
     val overlayOpen = internalOverlayOpen || extraOverlayOpen
 
     val resContext = LocalContext.current
@@ -408,12 +415,15 @@ fun PlayerControls(
             showAiLanguage -> { showAiLanguage = false; showAiPanel = true; true }
             showAiProvider -> { showAiProvider = false; showAiPanel = true; true }
             showAiPanel -> { showAiPanel = false; restoreMore(); true }
+            subtitleChoices.isNotEmpty() -> { subtitleChoices = emptyList(); true }
             showSubtitleSearch -> { showSubtitleSearch = false; restoreMore(); true }
             showSubtitleSettings -> { showSubtitleSettings = false; restoreMore(); true }
             showEngine -> { showEngine = false; restoreMore(); true }
             showChapters -> { showChapters = false; restoreMore(); true }
             showEditions -> { showEditions = false; restoreMore(); true }
             showDescription -> { showDescription = false; restoreMore(); true }
+            showSleepTimer -> { showSleepTimer = false; restoreMore(); true }
+            showPlaybackInfo -> { showPlaybackInfo = false; true }
             showSpeed -> { showSpeed = false; restoreMore(); true }
             showEpisodes -> { showEpisodes = false; restoreMore(); true }
             showMore -> { showMore = false; moreParent = false; true }
@@ -555,6 +565,8 @@ fun PlayerControls(
                 showDanmakuPanel = true
             }),
             onOpenSpeed = ({ openFromMore(); showSpeed = true }),
+            onOpenSleepTimer = ({ openFromMore(); showSleepTimer = true }),
+            onOpenPlaybackInfo = ({ openFromMore(); showPlaybackInfo = true }),
             onOpenEngine = ({ openFromMore(); showEngine = true }),
             onOpenSubtitlePanel = ({ openFromMore(); showSubtitleSettings = true }),
             onSearchSubtitle = if (runCatching { ComposeDependencies.subtitleRepository.available }.getOrDefault(false)) ({
@@ -791,7 +803,11 @@ fun PlayerControls(
             ) {
                 Text(message, color = Ink, fontSize = 12.sp)
                 Spacer(Modifier.width(8.dp))
-                TextAction(stringResource(R.string.detail_retry)) { session.retry() }
+                com.onefilm.android.tv.compose.design.tvos.TvosActionButton(
+                    text = stringResource(R.string.detail_retry),
+                    onClick = { session.retry() },
+                    style = com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle.Primary,
+                )
             }
         }
 
@@ -990,7 +1006,7 @@ fun PlayerControls(
             }
             val aiColumns = panelColumns(aiItems.size)
             PanelScrim(onDismiss = { showAiPanel = false }, width = panelWidth(aiColumns, 6.dp)) {
-                PlayerPanelTitle("AI 字幕")
+                PlayerPanelTitle(stringResource(R.string.panel_subtitles) + " AI")
                 if (aiItems.isNotEmpty()) {
                     DanmakuItemGrid(
                         items = aiItems,
@@ -1101,7 +1117,7 @@ fun PlayerControls(
             }
             val engineColumns = panelColumns(engineItems.size)
             PanelScrim(onDismiss = { showEngine = false }, width = panelWidth(engineColumns, 6.dp)) {
-                PlayerPanelTitle("播放引擎")
+                PlayerPanelTitle(stringResource(R.string.panel_engine))
                 DanmakuItemGrid(
                     items = engineItems,
                     firstFocus = engineFirstFocus,
@@ -1124,7 +1140,7 @@ fun PlayerControls(
             )
             val subtitleColumns = panelColumns(subtitleItems.size)
             PanelScrim(onDismiss = { showSubtitleSettings = false }, width = panelWidth(subtitleColumns, 6.dp)) {
-                PlayerPanelTitle("字幕")
+                PlayerPanelTitle(stringResource(R.string.panel_subtitles))
                 DanmakuItemGrid(
                     items = subtitleItems,
                     firstFocus = subtitleSettingsFirstFocus,
@@ -1136,12 +1152,22 @@ fun PlayerControls(
         }
         if (showEpisodes) {
             val episodeColumns = panelColumns(session.queue.size)
+            val episodesGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            val focusTargetIndex = session.currentIndex.coerceIn(0, (session.queue.size - 1).coerceAtLeast(0))
+            LaunchedEffect(Unit) {
+                if (session.queue.isNotEmpty()) {
+                    runCatching { episodesGridState.scrollToItem(focusTargetIndex) }
+                    delay(60)
+                    runCatching { episodesFirstFocus.requestFocus() }
+                }
+            }
             PanelScrim(
                 onDismiss = { showEpisodes = false },
                 width = panelWidth(episodeColumns),
             ) {
-                PlayerPanelTitle("选集", session.title.ifBlank { "" })
+                PlayerPanelTitle(stringResource(R.string.player_select_episode), session.title.ifBlank { "" })
                 LazyVerticalGrid(
+                    state = episodesGridState,
                     columns = GridCells.Fixed(episodeColumns),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -1154,7 +1180,7 @@ fun PlayerControls(
                             emphasis = selected,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(if (index == 0) Modifier.focusRequester(episodesFirstFocus) else Modifier),
+                                .then(if (index == focusTargetIndex) Modifier.focusRequester(episodesFirstFocus) else Modifier),
                         ) {
                             showEpisodes = false
                             onSelectEpisode?.invoke(index)
@@ -1167,7 +1193,7 @@ fun PlayerControls(
         if (showParse) {
             val parseColumns = panelColumns(parseEngines.size + 1)
             PanelScrim(onDismiss = { showParse = false }, width = panelWidth(parseColumns)) {
-                PlayerPanelTitle("解析", "选择解析源")
+                PlayerPanelTitle(stringResource(R.string.player_parse), stringResource(R.string.panel_parse_hint))
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(parseColumns),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1194,7 +1220,7 @@ fun PlayerControls(
         if (showQuality) {
             val qualityColumns = panelColumns(session.qualityOptions.size)
             PanelScrim(onDismiss = { showQuality = false }, width = panelWidth(qualityColumns)) {
-                PlayerPanelTitle("清晰度")
+                PlayerPanelTitle(stringResource(R.string.player_quality_title))
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(qualityColumns),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1219,7 +1245,7 @@ fun PlayerControls(
         if (showTracks) {
             val trackColumns = panelColumns(trackList.size)
             PanelScrim(onDismiss = { showTracks = false }, width = panelWidth(trackColumns)) {
-                PlayerPanelTitle("轨道")
+                PlayerPanelTitle(stringResource(R.string.player_track_panel))
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(trackColumns),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1247,8 +1273,8 @@ fun PlayerControls(
             val audioColumns = panelColumns(audioList.size)
             PanelScrim(onDismiss = { showAudio = false }, width = panelWidth(audioColumns)) {
                 PlayerPanelTitle(
-                    text = "音轨",
-                    hint = if (audioList.isEmpty()) "当前影片只有一条音轨" else "选择对白语言",
+                    text = stringResource(R.string.panel_audio_track),
+                    hint = if (audioList.isEmpty()) stringResource(R.string.panel_audio_only) else stringResource(R.string.panel_audio_hint),
                 )
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(audioColumns),
@@ -1290,7 +1316,7 @@ fun PlayerControls(
                 },
                 width = panelWidth(danmakuColumns, 6.dp),
             ) {
-                PlayerPanelTitle("弹幕设置")
+                PlayerPanelTitle(stringResource(R.string.player_danmaku_settings))
                 when {
                     snapshot == null -> Text(
                         text = stringResource(R.string.player_loading_hint),
@@ -1323,10 +1349,95 @@ fun PlayerControls(
             }
         }
 
+        if (showSleepTimer) {
+            val sleepOptions = listOf(
+                "关闭" to 0,
+                "15 分钟" to 15,
+                "30 分钟" to 30,
+                "45 分钟" to 45,
+                "60 分钟" to 60,
+            )
+            PanelScrim(onDismiss = { showSleepTimer = false }, width = panelWidth(1)) {
+                PlayerPanelTitle(stringResource(R.string.player_sleep_timer))
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(1),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp),
+                ) {
+                    itemsIndexed(sleepOptions) { index, opt ->
+                        FlatTile(
+                            text = opt.first,
+                            emphasis = opt.second > 0 && PlaybackSession.sleepTimerLabel.isNotBlank() && opt.second.toString() == PlaybackSession.sleepTimerLabel.removeSuffix("m"),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (index == 0) Modifier.focusRequester(sleepTimerFirstFocus) else Modifier),
+                        ) {
+                            PlaybackSession.setSleepTimerMinutes(opt.second)
+                            showSleepTimer = false
+                        }
+                    }
+                    item {
+                        FlatTile(
+                            text = "播完当前集停",
+                            emphasis = PlaybackSession.sleepStopAfterEpisodeEnabled,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            PlaybackSession.setSleepStopAfterEpisode(true)
+                            showSleepTimer = false
+                        }
+                    }
+                }
+            }
+            LaunchedEffect(Unit) {
+                delay(80)
+                runCatching { sleepTimerFirstFocus.requestFocus() }
+            }
+        }
+
+        // 非模态无遮罩播放信息 OSD 卡：右上角展示，不抢底层控制栏交互，10s 自动隐藏（R2D-107）
+        if (showPlaybackInfo) {
+            val infoPalette = com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette.current
+            var infoLines by remember { mutableStateOf<List<String>>(emptyList()) }
+            LaunchedEffect(Unit) {
+                val startAt = SystemClock.uptimeMillis()
+                while (SystemClock.uptimeMillis() - startAt < 10_000L) {
+                    infoLines = PlaybackSession.playbackInfoLines()
+                    kotlinx.coroutines.delay(1_000L)
+                }
+                showPlaybackInfo = false
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 56.dp, end = 40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(infoPalette.panel)
+                    .border(1.dp, infoPalette.ring, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+            ) {
+                Column {
+                    Text(
+                        stringResource(R.string.player_playback_info),
+                        color = infoPalette.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    infoLines.forEach { line ->
+                        Text(
+                            line,
+                            color = infoPalette.label2,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+        }
+
         if (showSpeed) {
             val speedColumns = panelColumns(session.speedPresets.size)
             PanelScrim(onDismiss = { showSpeed = false }, width = panelWidth(speedColumns)) {
-                PlayerPanelTitle("播放速度", "当前 ${session.speedText(session.speed)}")
+                PlayerPanelTitle(stringResource(R.string.panel_speed), stringResource(R.string.panel_speed_current, session.speedText(session.speed)))
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(speedColumns),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1383,25 +1494,28 @@ fun PlayerControls(
                                     subtitleLoading = true
                                     try {
                                         val repo = ComposeDependencies.subtitleRepository
-                                        val files = runCatching { repo.files(item.id) }.getOrDefault(emptyList())
-                                        val target = files.firstOrNull { it.url.isNotBlank() }
-                                        val path = if (target != null) {
-                                            kotlinx.coroutines.withTimeoutOrNull(45_000L) {
-                                                runCatching { repo.download(target) }.getOrNull()
-                                            }
-                                        } else {
-                                            null
-                                        }
+                                        // 下载/解压该字幕条目的全部本地候选文件（zip 多语言包不再只取第一个）
+                                        val targetSeed = com.onefilm.android.tv.compose.bridge.SubtitleCandidate(id = item.id, name = item.name, url = item.url, lang = item.lang)
+                                        val downloaded = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+                                            runCatching { repo.downloadAll(targetSeed) }.getOrNull()
+                                        }.orEmpty().filter { it.path.isNotBlank() }
                                         if (token == subtitleSearchToken) {
-                                            if (!path.isNullOrBlank() && target != null) {
-                                                session.addSubtitle(target.name, path, target.lang)
-                                                showSubtitleSearch = false
-                                            } else {
+                                            if (downloaded.isEmpty()) {
                                                 android.widget.Toast.makeText(
                                                     context,
-                                                    if (files.isEmpty()) "该字幕未提供可下载文件" else "字幕下载失败或超时，请重试",
+                                                    "字幕下载失败或超时，请重试",
                                                     android.widget.Toast.LENGTH_SHORT,
                                                 ).show()
+                                            } else if (downloaded.size == 1) {
+                                                val f = downloaded.first()
+                                                session.addSubtitle(f.name.ifBlank { item.name }, f.path, f.lang)
+                                                showSubtitleSearch = false
+                                            } else {
+                                                // 多候选按当前音轨语言确定性优选置顶，弹列表供用户选择切换
+                                                val preferredLang = runCatching {
+                                                    session.tracks().firstOrNull { it.type == 2 && it.selected }?.language
+                                                }.getOrNull().orEmpty().ifBlank { session.audioLabel }
+                                                subtitleChoices = com.onefilm.android.tv.compose.bridge.SubtitleLanguagePicker.rank(downloaded, preferredLang)
                                             }
                                         }
                                     } finally {
@@ -1415,10 +1529,51 @@ fun PlayerControls(
             }
         }
 
+        if (subtitleChoices.isNotEmpty()) {
+            PanelScrim(
+                onDismiss = { subtitleChoices = emptyList() },
+                width = panelWidth(2),
+            ) {
+                PlayerPanelTitle(
+                    text = stringResource(R.string.player_subtitle_choose_file),
+                    hint = subtitleChoices.size.toString(),
+                )
+                androidx.compose.foundation.lazy.LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    subtitleChoices.forEachIndexed { index, f ->
+                        item(key = "sub_choice_${f.path}") {
+                            FlatTile(
+                                text = buildString {
+                                    append(f.name.ifBlank { "Subtitle ${index + 1}" })
+                                    if (f.lang.isNotBlank()) append(" · ").append(f.lang)
+                                    if (index == 0) append(" ★")
+                                },
+                                emphasis = index == 0,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(if (index == 0) Modifier.focusRequester(subtitleChoiceFirstFocus) else Modifier),
+                            ) {
+                                val chosen = f
+                                session.addSubtitle(chosen.name, chosen.path, chosen.lang)
+                                subtitleChoices = emptyList()
+                                showSubtitleSearch = false
+                            }
+                        }
+                    }
+                }
+            }
+            LaunchedEffect(subtitleChoices) {
+                delay(80)
+                runCatching { subtitleChoiceFirstFocus.requestFocus() }
+            }
+        }
+
         if (showChapters) {
             val chapterColumns = panelColumns(session.chapters.size)
             PanelScrim(onDismiss = { showChapters = false }, width = panelWidth(chapterColumns)) {
-                PlayerPanelTitle("章节")
+                PlayerPanelTitle(stringResource(R.string.player_chapter))
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(chapterColumns),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1445,7 +1600,7 @@ fun PlayerControls(
         if (showEditions) {
             val editionColumns = panelColumns(session.editions.size)
             PanelScrim(onDismiss = { showEditions = false }, width = panelWidth(editionColumns)) {
-                PlayerPanelTitle("版次")
+                PlayerPanelTitle(stringResource(R.string.player_edition))
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(editionColumns),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1471,7 +1626,7 @@ fun PlayerControls(
 
         if (showDescription) {
             PanelScrim(onDismiss = { showDescription = false }) {
-                PlayerPanelTitle("简介")
+                PlayerPanelTitle(stringResource(R.string.player_description))
                 val scrollState = rememberScrollState()
                 Text(
                     text = session.description,

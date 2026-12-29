@@ -1,6 +1,7 @@
 package com.onefilm.android.tv.compose.feature.detail
 
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -99,6 +101,7 @@ fun DetailScreen(
     }
     TvosTheme(darkTheme = dark) {
         val p = LocalTvosPalette.current
+        var showSwitchPanel by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         Box(Modifier.fillMaxSize()) {
     when (state) {
         DetailUiState.Loading -> DetailContent(
@@ -133,8 +136,96 @@ fun DetailScreen(
             playingUrl,
             onExpandPlayer,
             playingEpisodeUrl,
+            onCrossSiteSwitch = { showSwitchPanel = true },
         )
     }
+
+        // 手动「跨站换源」候选面板（TV D-pad 列表，复用受控 sourceDataSource 搜索）
+        if (showSwitchPanel) {
+            val curTitle = (state as? DetailUiState.Content)?.info?.title.orEmpty()
+            var switchSources by androidx.compose.runtime.remember(curTitle) {
+                androidx.compose.runtime.mutableStateOf<List<com.onefilm.android.tv.compose.bridge.SourceItem>?>(null)
+            }
+            var switchLoading by androidx.compose.runtime.remember(curTitle) { androidx.compose.runtime.mutableStateOf(true) }
+            val switchScope = androidx.compose.runtime.rememberCoroutineScope()
+            val switchContext = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.runtime.LaunchedEffect(curTitle) {
+                switchLoading = true
+                switchSources = kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+                    runCatching { com.onefilm.android.tv.compose.bridge.ComposeDependencies.sourceDataSource.load(curTitle) }.getOrNull()
+                }
+                switchLoading = false
+            }
+            com.onefilm.android.tv.compose.design.component.AppDialog(
+                title = stringResource(R.string.detail_cross_site_switch),
+                subtitle = "为「$curTitle」选择其它站点源（选中后立即换源起播首集）",
+                onDismiss = { showSwitchPanel = false },
+                actions = {
+                    com.onefilm.android.tv.compose.design.component.AppDialogAction(
+                        label = stringResource(R.string.settings_cancel),
+                        autoFocus = false,
+                        onClick = { showSwitchPanel = false },
+                    )
+                },
+            ) {
+                val listNow = switchSources
+                when {
+                    switchLoading -> androidx.compose.material3.Text("正在跨站搜索可用片源…", style = androidx.compose.material3.MaterialTheme.typography.bodyLarge, color = p.label2)
+                    listNow.isNullOrEmpty() -> androidx.compose.material3.Text("未找到其它站点的同名片源", style = androidx.compose.material3.MaterialTheme.typography.bodyLarge, color = p.label2)
+                    else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+                        items(listNow) { src ->
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .padding(vertical = 6.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                                    .background(p.card)
+                                    .clickable {
+                                        val picked = src
+                                        switchScope.launch {
+                                            val nd = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                runCatching {
+                                                    com.onefilm.android.tv.compose.bridge.ComposeDependencies.detailDataSource.load(picked.key, picked.id)
+                                                }.getOrNull()
+                                            }
+                                            val flag = nd?.flags?.firstOrNull { it.episodes.isNotEmpty() } ?: nd?.flags?.firstOrNull()
+                                            if (nd != null && flag != null && flag.episodes.isNotEmpty()) {
+                                                com.onefilm.android.tv.compose.feature.player.PlaybackSession.setQueue(
+                                                    key = picked.key,
+                                                    id = picked.id,
+                                                    vodTitle = nd.title.ifBlank { picked.title },
+                                                    vodPoster = nd.posterUrl,
+                                                    flag = flag.name,
+                                                    episodes = flag.episodes.map { ep ->
+                                                        com.onefilm.android.tv.compose.feature.player.PlaybackEpisode(ep.name.ifBlank { "播放" }, ep.url)
+                                                    },
+                                                    index = 0,
+                                                )
+                                                com.onefilm.android.tv.compose.feature.player.PlaybackSession.playEpisode(
+                                                    switchContext, 0, com.onefilm.android.tv.compose.bridge.ComposeDependencies.playbackResolver,
+                                                )
+                                                showSwitchPanel = false
+                                                onExpandPlayer()
+                                            } else {
+                                                android.widget.Toast.makeText(switchContext, "该源详情加载失败，请换其它站点", android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                androidx.compose.material3.Text(
+                                    (src.siteName.ifBlank { src.key }) + " · " + src.title,
+                                    color = p.label,
+                                    style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         }
     }
 }
@@ -164,6 +255,7 @@ private fun DetailContent(
     loading: Boolean = false,
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
+    onCrossSiteSwitch: (() -> Unit)? = null,
 ) {
     val p = LocalTvosPalette.current
     var selectedFlagIndex by remember(info.title) { mutableIntStateOf(0) }
@@ -366,6 +458,13 @@ private fun DetailContent(
                         },
                     ) {
                         reversed = !reversed
+                    }
+                    if (onCrossSiteSwitch != null && info.title.isNotBlank()) {
+                        DetailAction(
+                            label = stringResource(R.string.detail_cross_site_switch),
+                            active = false,
+                            onClick = { onCrossSiteSwitch.invoke() },
+                        )
                     }
                 }
             }

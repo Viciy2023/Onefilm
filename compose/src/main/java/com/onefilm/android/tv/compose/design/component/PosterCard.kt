@@ -157,14 +157,15 @@ private fun VerticalOverlayPoster(
             Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    // 阴影必须跟随圆角形状，否则会从矩形层投出 4 个直角的暗边
+                    val smooth = SmoothModeState.enabledState.value
+                    scaleX = if (smooth) 1f else scale
+                    scaleY = if (smooth) 1f else scale
+                    // 阴影必须跟随圆角形状；流畅模式跳过阴影离屏层但保留焦点边框
                     this.shape = cardShape
                     clip = true
                     ambientShadowColor = Color.Black
                     spotShadowColor = Color.Black
-                    shadowElevation = if (focused) 18.dp.toPx() else 0f
+                    shadowElevation = if (!smooth && focused) 18.dp.toPx() else 0f
                 }
                 .border(if (focused) 3.dp else 0.dp, Color.White, cardShape),
         ) {
@@ -287,14 +288,15 @@ private fun HorizontalPoster(
             Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    // 阴影必须跟随圆角形状，否则会从矩形层投出 4 个直角的暗边
+                    val smooth = SmoothModeState.enabledState.value
+                    scaleX = if (smooth) 1f else scale
+                    scaleY = if (smooth) 1f else scale
+                    // 阴影必须跟随圆角形状；流畅模式跳过阴影离屏层但保留焦点边框
                     this.shape = cardShape
                     clip = true
                     ambientShadowColor = Color.Black
                     spotShadowColor = Color.Black
-                    shadowElevation = if (focused) 18.dp.toPx() else 0f
+                    shadowElevation = if (!smooth && focused) 18.dp.toPx() else 0f
                 }
                 .border(if (focused) 3.dp else 0.dp, Color.White, cardShape)
                 .aspectRatio(16f / 9f)
@@ -400,4 +402,18 @@ private fun LandscapeFallback(posterUrl: String?, title: String) {
         requestHeight = 360,
         modifier = Modifier.fillMaxSize(),
     )
+}
+
+
+/** LITE 流畅模式运行态（写在 allowlist 文件内保持 PC 编译自洽，默认 false 对 TV/Mobile/PC 零影响）。 */
+object SmoothModeState {
+    @JvmField
+    val enabledState: androidx.compose.runtime.MutableState<Boolean> = androidx.compose.runtime.mutableStateOf(false)
+
+    @JvmStatic
+    fun computeInitialEnabled(isLite: Boolean, stored: String?): Boolean {
+        if (stored == "true" || stored == "false") return stored == "true"
+        // LITE 老盒子默认开启流畅模式，TV/Mobile 默认关闭；用户手动设置过的优先
+        return isLite
+    }
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +34,9 @@ import kotlinx.coroutines.delay
  *
  * @param autoFocus 打开弹窗后自动把遥控器焦点放到这个按钮上（TV 端必需）。
  */
+/** 手机原生密度弹窗（AppDialog useTvCanvas=false）置 true，把按钮收敛到触控尺寸，不影响 TV/PC 默认规格。 */
+val LocalCompactDialogControls = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 fun AppDialogAction(
     label: String,
@@ -44,6 +48,7 @@ fun AppDialogAction(
     onClick: () -> Unit,
 ) {
     val p = LocalTvosPalette.current
+    val compact = LocalCompactDialogControls.current
     val internal = remember { FocusRequester() }
     val requester = focusRequester ?: internal
     var focused by remember { mutableStateOf(false) }
@@ -62,7 +67,7 @@ fun AppDialogAction(
     }
     Box(
         modifier
-            .height(56.dp)
+            .height(if (compact) 44.dp else 56.dp)
             .focusRequester(requester)
             .clip(shape)
             .background(background)
@@ -72,12 +77,13 @@ fun AppDialogAction(
                 shape = shape,
             )
             .onFocusChanged { if (enabled) focused = it.isFocused }
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick)
+            .then(if (compact) Modifier.padding(horizontal = 10.dp) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            fontSize = 26.sp,
+            fontSize = if (compact) 15.sp else 26.sp,
             fontWeight = FontWeight.Medium,
             color = foreground,
             maxLines = 1,

@@ -47,7 +47,13 @@ fun DetailRoute(
         },
     )
     val state by viewModel.state.collectAsState()
-    var favorite by remember(key, id) { mutableStateOf(favoriteStore.isFavorite(key, id)) }
+    var favorite by remember(key, id) { mutableStateOf(false) }
+    LaunchedEffect(key, id) {
+        // 组合期不直接同步查 DB：移 IO 协程读主键结果后回填心形（LITE 慢闪存友好）
+        favorite = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { favoriteStore.isFavorite(key, id) }.getOrDefault(false)
+        }
+    }
     var playingUrl by rememberSaveable(key, id) { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -98,42 +104,37 @@ fun DetailRoute(
         if (sourceUrl.isBlank()) return
         val index = flag.episodes.indexOf(episode).coerceAtLeast(0)
         val selectedFlag = flag
-        scope.launch {
-            val resolved = PlaybackSession.resolvePlayable(playbackResolver, key, selectedFlag.name, sourceUrl)
-            if (resolved != null) {
-                PlaybackSession.setQueue(
-                    key = key,
-                    id = id,
-                    vodTitle = info.title,
-                    vodPoster = info.posterUrl,
-                    flag = selectedFlag.name,
-                    episodes = selectedFlag.episodes.map { PlaybackEpisode(it.name, it.url) },
-                    index = index,
-                    vodYear = info.year.orEmpty(),
-                    vodDesc = info.description.orEmpty(),
-                )
-                // 供播放失败时自动切换下一条线路
-                PlaybackSession.setAlternatives(
-                    info.flags.map { detailFlag ->
-                        detailFlag.name to detailFlag.episodes.map { PlaybackEpisode(it.name, it.url) }
-                    },
-                )
-                val resumeFromHistory = history?.episodeUrl == sourceUrl
-                val start = if (resumeFromHistory) {
-                    (history!!.positionMs - 10_000L).coerceAtLeast(0L)
-                } else {
-                    0L
-                }
-                if (history != null) {
-                    PlaybackSession.setMarks(history.openingMs, history.endingMs)
-                } else {
-                    PlaybackSession.setMarks(0L, 0L)
-                }
-                PlaybackSession.play(context, resolved.url, start, resolved.headers, resolved.options)
-                PlaybackSession.preloadNext(playbackResolver)
-                if (resumeFromHistory) PlaybackSession.updateSpeed(history!!.speed)
-                playingUrl = resolved.url
-            }
+        // 先更新队列与选中集让界面立即响应，再统一走 playEpisode 的代次、错误与自动换源链路
+        PlaybackSession.setQueue(
+            key = key,
+            id = id,
+            vodTitle = info.title,
+            vodPoster = info.posterUrl,
+            flag = selectedFlag.name,
+            episodes = selectedFlag.episodes.map { PlaybackEpisode(it.name, it.url) },
+            index = index,
+            vodYear = info.year.orEmpty(),
+            vodDesc = info.description.orEmpty(),
+        )
+        PlaybackSession.setAlternatives(
+            info.flags.map { detailFlag ->
+                detailFlag.name to detailFlag.episodes.map { PlaybackEpisode(it.name, it.url) }
+            },
+        )
+        if (history != null) {
+            PlaybackSession.setMarks(history.openingMs, history.endingMs)
+        } else {
+            PlaybackSession.setMarks(0L, 0L)
+        }
+        // 三参签名与 PC allowlist 的 PlaybackSession 完全兼容（两端各自实现内部代次与历史恢复）
+        PlaybackSession.playEpisode(context, index, playbackResolver)
+        playingUrl = PlaybackSession.url
+    }
+
+    // 会话播放地址/索引变化时同步小窗显示门控（currentUrl 非 Compose state，借助 currentIndex/error 触发）
+    LaunchedEffect(PlaybackSession.currentIndex, PlaybackSession.error, PlaybackSession.siteKey, PlaybackSession.vodId) {
+        if (PlaybackSession.siteKey == key && PlaybackSession.vodId == id) {
+            playingUrl = PlaybackSession.url
         }
     }
 

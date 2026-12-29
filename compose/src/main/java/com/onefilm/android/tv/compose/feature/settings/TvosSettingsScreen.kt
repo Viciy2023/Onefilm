@@ -142,6 +142,10 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
         TvosSettingItem("壁纸切换", TvosSettingType.Choice, "纯色 1", emptyList()),
         TvosSettingItem("DoH", TvosSettingType.Choice, "跟随配置", emptyList()),
         TvosSettingItem("隐身模式", TvosSettingType.Switch, "不写入历史与缓存", on = false),
+        TvosSettingItem("流畅模式", TvosSettingType.Switch, "降低阴影与缩放开销", on = true),
+        TvosSettingItem("DLNA 投屏接收", TvosSettingType.Switch, "允许手机向本机投屏", on = false),
+        TvosSettingItem("跨端配置迁移", TvosSettingType.Action, "导入/导出非敏感配置包"),
+        TvosSettingItem("跨端数据同步", TvosSettingType.Action, "同步进度与收藏"),
     )),
     TvosSettingCategory("AI字幕", Icons.Outlined.AutoAwesome, listOf(
         TvosSettingItem("实时识别", TvosSettingType.Switch, "识别播放中的语音并显示为字幕", on = true),
@@ -169,6 +173,7 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
     TvosSettingCategory("字幕", Icons.Outlined.Subtitles, listOf(
         TvosSettingItem("字幕位置", TvosSettingType.Choice, "0", listOf("-5", "0", "5", "10", "20")),
         TvosSettingItem("字幕颜色", TvosSettingType.Choice, "白", listOf("白", "黄", "青", "绿", "橙")),
+        TvosSettingItem("字幕搜索 Token", TvosSettingType.Action, "未设置"),
         TvosSettingItem("字幕描边", TvosSettingType.Choice, "1", listOf("0", "1", "2", "4")),
         TvosSettingItem("字幕大小", TvosSettingType.Choice, "1.0x", listOf("0.8x", "1.0x", "1.2x", "1.5x")),
         TvosSettingItem("字幕样式", TvosSettingType.Choice, "自定义", listOf("原始", "系统", "自定义")),
@@ -269,10 +274,20 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         var zone by androidx.compose.runtime.saveable.rememberSaveable {
             androidx.compose.runtime.mutableStateOf("cats")
         }
+        val pendingSettingsCat = com.onefilm.android.tv.compose.bridge.ComposeDependencies.pendingSettingsCategory.value
+        androidx.compose.runtime.LaunchedEffect(pendingSettingsCat) {
+            if (pendingSettingsCat != null) {
+                categoryIndex = pendingSettingsCat.coerceIn(0, CATALOG.lastIndex)
+                itemIndex = 0
+                zone = "items"
+                com.onefilm.android.tv.compose.bridge.ComposeDependencies.pendingSettingsCategory.value = null
+            }
+        }
         // 焦点真正进入右栏后才禁用左/中栏：禁用时若焦点还在列表行，会被导航列抢回（网盘分支复现）。
         val navFocus = remember { List(CATALOG.size) { FocusRequester() } }
         val itemFocus = remember { List(20) { FocusRequester() } }
         val detailFocus = remember { FocusRequester() }
+        val updateCheckFocus = remember { FocusRequester() }
 
         // 「网盘」设置项已从设置面板移除（索引 3 跳过）；AI字幕（索引 2）仅在注入 aiSubtitle bridge 时显示（LITE 不显示）。
         val aiFeatureAvailable = ComposeDependencies.aiSubtitle != null
@@ -303,7 +318,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                 com.onefilm.android.tv.compose.bridge.LanguageBridge.current(),
             )
         }
-        val dohOptions = remember { ComposeDependencies.tvosCatalog?.dohOptions().orEmpty() }
+        val dohOptions = remember(snapshot?.configUrl) { ComposeDependencies.tvosCatalog?.dohOptions().orEmpty() }
         val wallpaperOptions = remember { ComposeDependencies.tvosCatalog?.wallpaperOptions().orEmpty() }
 
         // ---- S4.3 AI 字幕状态 ----
@@ -338,6 +353,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         var pendingCacheClear by remember { androidx.compose.runtime.mutableStateOf(false) }
         var pendingResetUa by remember { androidx.compose.runtime.mutableStateOf(false) }
         var textEditLabel by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var lanInputTarget by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var pendingBundleImport by remember { androidx.compose.runtime.mutableStateOf<com.onefilm.android.tv.compose.bridge.ConfigBundleV1?>(null) }
+        val lanScope = androidx.compose.runtime.rememberCoroutineScope()
         // 自定义 UA 改为右栏内嵌编辑（用户 2026-12-07），不再弹文本编辑窗。
         var uaDraft by remember { androidx.compose.runtime.mutableStateOf("") }
         var sitesLoading by remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -381,17 +399,17 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         }
         val officialUrl = "https://film.onetv.de5.net/"
         val githubUrl = "https://github.com/Viciy2023/Onefilm"
-        val officialQr = remember {
-            // 1024px 二维码生成很慢，缓存一份，避免每次进设置都重算。
-            TvosSettingsCache.officialQr
-                ?: runCatching { ComposeDependencies.settingsDataSource.qrBitmap(officialUrl, 1024) }.getOrNull()
+        // 按需异步生成官网/GitHub 二维码，不在启动或进设置时主线程同步画两张 1024px 常驻 8MB
+        val officialQr by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, officialUrl) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { ComposeDependencies.settingsDataSource.qrBitmap(officialUrl, 512) }.getOrNull()
+            }
         }
-        LaunchedEffect(officialQr) { if (officialQr != null) TvosSettingsCache.officialQr = officialQr }
-        val githubQr = remember {
-            TvosSettingsCache.githubQr
-                ?: runCatching { ComposeDependencies.settingsDataSource.qrBitmap(githubUrl, 1024) }.getOrNull()
+        val githubQr by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, githubUrl) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { ComposeDependencies.settingsDataSource.qrBitmap(githubUrl, 512) }.getOrNull()
+            }
         }
-        LaunchedEffect(githubQr) { if (githubQr != null) TvosSettingsCache.githubQr = githubQr }
         val aiInstalledCodes = remember(aiModelsRevision, aiLanguage) {
             aiModelOptions.filter { option ->
                 runCatching { aiModelBridge?.isInstalled(option.code) == true }.getOrDefault(false)
@@ -401,10 +419,17 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         // 这里要拼「5 秒」「30 天」等模板文案，需要 stringResource，
         // 所以用 inline 的 run 而不是 remember（列表很小，重算成本可忽略）。
         val softDecodeAvailable = runCatching { ComposeDependencies.settingsDataSource.isSoftDecodeAvailable() }.getOrDefault(true)
+        val dlnaReceiverClassAvailable = runCatching {
+            Class.forName("com.onefilm.android.tv.service.DLNARendererService")
+            !hostContext.packageName.endsWith(".lite")
+        }.getOrDefault(false)
+        var dlnaReceiverOn by remember { androidx.compose.runtime.mutableStateOf(false) }
         val catalogItems = run {
             category.items
-                .filterNot { !aiFeatureAvailable && it.label == "AI字幕模型接口" }
+                .filterNot { !aiFeatureAvailable && (it.label == "AI字幕模型接口" || it.label == "MTranServer字幕接口") }
                 .filterNot { !softDecodeAvailable && (it.label == "音频偏软解" || it.label == "视频偏软解") }
+                .filterNot { it.label == "流畅模式" && !hostContext.packageName.endsWith(".lite") }
+                .filterNot { it.label == "DLNA 投屏接收" && !dlnaReceiverClassAvailable }
                 .map { item ->
                 when {
                     categoryIndex == 2 -> when (item.label) {
@@ -471,10 +496,15 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                             options = listOf("跟随配置") + dohOptions.map { it.label },
                         )
                         "隐身模式" -> item.copy(on = snapshot?.incognito ?: false)
+                        "流畅模式" -> item.copy(on = com.onefilm.android.tv.compose.design.component.SmoothModeState.enabledState.value)
+                        "DLNA 投屏接收" -> item.copy(on = dlnaReceiverOn)
                         else -> item
                     }
                     categoryIndex == 4 -> when (item.label) {
                         "字幕位置" -> item.copy(value = (snapshot?.subtitlePosition ?: 0f).toInt().toString())
+                        "字幕搜索 Token" -> item.copy(
+                            value = if (runCatching { ComposeDependencies.settingsDataSource.getSubtitleSearchToken() }.getOrNull().isNullOrBlank()) "未设置" else "已设置",
+                        )
                         "字幕颜色" -> item.copy(
                             value = snapshot?.subtitleColorLabel?.takeIf { it.isNotBlank() } ?: stringResource(R.string.player_color_white),
                             // 与 AppSettingsDataSource.subtitleColors 标签完全一致，杜绝「白色」≠「白」导致 indexOf 错位
@@ -567,7 +597,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     categoryIndex == 8 -> when (item.label) {
                         "搜索线程" -> item.copy(
                             value = "${snapshot?.searchThreads ?: 16}",
-                            options = com.onefilm.android.tv.compose.bridge.SEARCH_THREAD_OPTIONS.map { "$it" },
+                            options = ComposeDependencies.settingsDataSource.searchThreadOptions().map { "$it" },
                         )
                         "参与搜索的站点" -> item.copy(
                             value = when {
@@ -721,7 +751,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         }
                         8 -> when (label) {
                             "搜索线程" -> ds.setSearchThreads(
-                                com.onefilm.android.tv.compose.bridge.SEARCH_THREAD_OPTIONS[optionIndex],
+                                ds.searchThreadOptions().getOrElse(optionIndex) { 16 },
                             )
                             "预加载线程" -> ds.setPreloadThreads(optionIndex + 1)
                         }
@@ -1040,10 +1070,12 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             if (addressTypeOf(currentLabel) != Int.MIN_VALUE) {
                 refreshAddress(addressTypeOf(currentLabel))
                 if (pushQr == null) {
-                    pushQr = runCatching {
-                        val ds = ComposeDependencies.settingsDataSource
-                        ds.qrBitmap(ds.configPushUrl(), 640)
-                    }.getOrNull()
+                    pushQr = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        runCatching {
+                            val ds = ComposeDependencies.settingsDataSource
+                            ds.qrBitmap(ds.configPushUrl(), 640)
+                        }.getOrNull()
+                    }
                 }
             }
         }
@@ -1053,37 +1085,35 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             if (categoryIndex == 0) refreshAddressRowValues()
         }
 
-        // 网页端推送：按统一键名路由到正确字段（EPG/弹幕/AI 翻译不再误写进接口地址草稿）。
+        // 网页端推送：统一 RemotePushRules 决策，只消费匹配草稿，#key 与专用键绝不串写地址
+        val latestAddressLabel = androidx.compose.runtime.rememberUpdatedState(current.label)
         LaunchedEffect(Unit) {
             com.onefilm.android.tv.compose.bridge.ServerEventBridge.settings.collect { pushed ->
-                val text = pushed.text.trim()
+                val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed)
+                val text = decision.text
                 if (text.isBlank()) return@collect
-                when (com.onefilm.android.tv.compose.bridge.RemotePushRules.mapSettingKind(pushed.name)) {
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.ADDRESS_KEY -> addressKey = text
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.ADDRESS_MODEL -> addressModel = text
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.DANMAKU_API -> {
+                when (decision.action) {
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_KEY_DRAFT -> addressKey = text
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_MODEL_DRAFT -> addressModel = text
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_DANMAKU_API -> {
                         runCatching {
                             ComposeDependencies.settingsDataSource.setDanmakuApi(text)
                             snapshot = ComposeDependencies.settingsDataSource.load()
                             tipMessage = "已接收并保存弹幕接口"
                         }
                     }
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.EPG_URL -> {
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_EPG_URL -> {
                         runCatching {
                             ComposeDependencies.settingsDataSource.setEpgUrl(text)
                             snapshot = ComposeDependencies.settingsDataSource.load()
                             tipMessage = "已接收并保存 EPG 地址"
                         }
                     }
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_URL,
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_KEY,
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_URL,
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_KEY,
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_MODEL -> {
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_AI_SETTING -> {
                         val bridge = ComposeDependencies.aiSubtitle
                         if (bridge != null) {
                             runCatching {
-                                when (com.onefilm.android.tv.compose.bridge.RemotePushRules.mapSettingKind(pushed.name)) {
+                                when (decision.kind) {
                                     com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_URL -> bridge.setMTranUrl(text)
                                     com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_KEY -> bridge.setMTranToken(text)
                                     com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_URL -> bridge.setApiBaseUrl(text)
@@ -1096,11 +1126,21 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                             }
                         }
                     }
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.ADDRESS_DRAFT -> {
-                        addressUrl = text
-                        if (pushed.name.isNotBlank()) addressName = pushed.name
-                        tipMessage = "已填入接口地址草稿，请确认后保存"
+                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT -> {
+                        val expectedTarget = when (latestAddressLabel.value) {
+                            "点播接口" -> "vod"
+                            "直播接口" -> "live"
+                            else -> null
+                        }
+                        if (expectedTarget == decision.target) {
+                            addressUrl = text
+                            if (decision.name.isNotBlank()) addressName = decision.name
+                            tipMessage = "已填入接口地址草稿，请确认后保存"
+                        } else {
+                            tipMessage = if (decision.target == "live") "已收到直播接口推送，请在「网络接口」选中「直播接口」行接收" else "已收到点播接口推送，请在「网络接口」选中「点播接口」行接收"
+                        }
                     }
+                    else -> Unit
                 }
             }
         }
@@ -1218,12 +1258,16 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                     current.type == TvosSettingType.Model ||
                                     current.type == TvosSettingType.Space ||
                                     current.type == TvosSettingType.Action ||
-                                    aboutLatestHasUpdate
+                                    aboutLatestHasUpdate ||
+                                    current.label == "最新版本"
                                 ) {
                                     // 先把焦点交给右栏，再切换 zone：先禁用左/中栏会让当前焦点节点失效，
                                     // 焦点会回落到左栏，导致右键看起来没生效。
-                                    runCatching { detailFocus.requestFocus() }
-                                    android.util.Log.d("TvosFocus", "detail requested for ${current.label}")
+                                    if (current.label == "最新版本" && !aboutLatestHasUpdate) {
+                                        runCatching { updateCheckFocus.requestFocus() }
+                                    } else {
+                                        runCatching { detailFocus.requestFocus() }
+                                    }
                                     zone = "detail"
                                     true
                                 } else {
@@ -1231,8 +1275,12 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                 }
                             }
                             Key.Enter, Key.DirectionCenter -> {
-                                if (aboutLatestHasUpdate) {
-                                    runCatching { detailFocus.requestFocus() }
+                                if (aboutLatestHasUpdate || current.label == "最新版本") {
+                                    if (current.label == "最新版本" && !aboutLatestHasUpdate) {
+                                        runCatching { updateCheckFocus.requestFocus() }
+                                    } else {
+                                        runCatching { detailFocus.requestFocus() }
+                                    }
                                     zone = "detail"
                                     true
                                 } else {
@@ -1453,6 +1501,30 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                             rowOverrides[categoryIndex * 100 + itemIndex] = if (next) "开启" else "关闭"
                                             if (categoryIndex == 1 && current.label == "隐身模式") {
                                                 runCatching { ComposeDependencies.settingsDataSource.setIncognito(next) }
+                                            }
+                                            if (categoryIndex == 1 && current.label == "DLNA 投屏接收") {
+                                                dlnaReceiverOn = next
+                                                runCatching {
+                                                    val svc = Class.forName("com.onefilm.android.tv.service.DLNARendererService")
+                                                    if (next) {
+                                                        val m = svc.getMethod("start", android.content.Context::class.java)
+                                                        m.invoke(null, hostContext)
+                                                    } else {
+                                                        val m = svc.getMethod("stop", android.content.Context::class.java)
+                                                        m.invoke(null, hostContext)
+                                                    }
+                                                    tipMessage = if (next) "DLNA 投屏接收已开启，手机可在同一局域网搜索本机投屏" else "DLNA 投屏接收已关闭"
+                                                }.onFailure {
+                                                    dlnaReceiverOn = false
+                                                    tipMessage = "启动投屏接收服务失败"
+                                                }
+                                            }
+                                            if (categoryIndex == 1 && current.label == "流畅模式") {
+                                                com.onefilm.android.tv.compose.design.component.SmoothModeState.enabledState.value = next
+                                                runCatching {
+                                                    hostContext.getSharedPreferences("onefilm_smooth_mode", android.content.Context.MODE_PRIVATE)
+                                                        .edit().putString("enabled", next.toString()).apply()
+                                                }
                                             }
                                             if (categoryIndex == 2) {
                                                 val bridge = ComposeDependencies.aiSubtitle
@@ -2061,6 +2133,66 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                         snapshot = runCatching { ds.load() }.getOrNull()
                                     }
                                     when (current.label) {
+                                        "跨端配置迁移" -> {
+                                            Text(
+                                                "在另一台设备输入本机地址即可拉取配置迁移包（不含 Cookie 与密钥）。也可直接拉取对方配置包，确认后批量导入。",
+                                                style = TvosType.hint,
+                                                color = p.label3,
+                                            )
+                                            Spacer(Modifier.height(16.dp))
+                                            Text(
+                                                "本机导出地址：" + runCatching { ds.configPushUrl().substringBefore("?").trimEnd('/') + "/config-bundle.json" }.getOrDefault("本机局域网IP:9978/config-bundle.json"),
+                                                style = TvosType.hint,
+                                                color = p.label2,
+                                            )
+                                            Spacer(Modifier.height(20.dp))
+                                            TvosActionButton(
+                                                text = "从对端地址拉取配置…",
+                                                onClick = { lanInputTarget = "bundle" },
+                                                modifier = Modifier.focusRequester(detailFocus),
+                                            )
+                                        }
+
+                                        "跨端数据同步" -> {
+                                            Text(
+                                                "与局域网内另一台 OneFilm（TV/手机/PC）双向合并观看进度、收藏与历史。首次连接自动配对 Token，重复同步以最新修改时间合并。",
+                                                style = TvosType.hint,
+                                                color = p.label3,
+                                            )
+                                            Spacer(Modifier.height(20.dp))
+                                            TvosActionButton(
+                                                text = "输入对端地址同步…",
+                                                onClick = { lanInputTarget = "sync" },
+                                                modifier = Modifier.focusRequester(detailFocus),
+                                            )
+                                        }
+
+                                        "字幕搜索 Token" -> {
+                                            Text(
+                                                text = "用于在线字幕搜索（Assrt），留空则跟随接口默认 Token",
+                                                style = TvosType.hint,
+                                                color = p.label3,
+                                            )
+                                            Spacer(Modifier.height(20.dp))
+                                            TvosActionButton(
+                                                text = "设置字幕 Token",
+                                                onClick = { textEditLabel = "字幕搜索 Token" },
+                                                modifier = Modifier.focusRequester(detailFocus),
+                                            )
+                                            val hasToken = !runCatching { ds.getSubtitleSearchToken() }.getOrNull().isNullOrBlank()
+                                            if (hasToken) {
+                                                Spacer(Modifier.height(14.dp))
+                                                TvosActionButton(
+                                                    text = "清空恢复接口默认",
+                                                    onClick = {
+                                                        runCatching { ds.setSubtitleSearchToken("") }
+                                                        reload()
+                                                        tipMessage = "已恢复使用接口默认 Token"
+                                                    },
+                                                )
+                                            }
+                                        }
+
                                         "测试翻译" -> {
                                             TvosAiTestSection(
                                                 buttonModifier = Modifier.focusRequester(detailFocus),
@@ -2104,15 +2236,20 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                         }
 
                                         "导出诊断" -> {
+                                            val exportScope = androidx.compose.runtime.rememberCoroutineScope()
                                             TvosActionButton(
                                                 text = stringResource(R.string.tvos_s061),
                                                 onClick = {
-                                                    val path = runCatching { ds.exportDiagnostics() }
-                                                        .getOrDefault("")
-                                                    tipMessage = if (path.isBlank()) {
-                                                        "导出失败，请检查存储权限"
-                                                    } else {
-                                                        hostContext.getString(R.string.tvos_s161, path)
+                                                    exportScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                                        val path = runCatching { ds.exportDiagnostics() }
+                                                            .getOrDefault("")
+                                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                                                            tipMessage = if (path.isBlank()) {
+                                                                "导出失败，请检查存储权限"
+                                                            } else {
+                                                                hostContext.getString(R.string.tvos_s161, path)
+                                                            }
+                                                        }
                                                     }
                                                 },
                                                 modifier = Modifier.focusRequester(detailFocus),
@@ -2291,6 +2428,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                     notes = latestVersionNotes.orEmpty(),
                                                     focusRequester = detailFocus,
                                                     onExit = { zone = "items" },
+                                                    onFocusMoveDown = {
+                                                        runCatching { updateCheckFocus.requestFocus() }.isSuccess
+                                                    },
                                                 )
                                             } else {
                                                 Spacer(Modifier.height(18.dp))
@@ -2322,7 +2462,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                     }
                                                 },
                                                 enabled = !manualChecking,
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier.fillMaxWidth().focusRequester(updateCheckFocus),
                                             )
                                         }
                                         "官方网址" -> {
@@ -2550,24 +2690,115 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         }
         textEditLabel?.let { label ->
             val isUa = label == "自定义 UA"
+            val isToken = label == "字幕搜索 Token"
+            val ds = ComposeDependencies.settingsDataSource
             TvosTextEditDialog(
                 title = label,
-                hint = if (isUa) {
-                    "部分站点按 UA 返回不同清晰度；留空即恢复默认 UA。"
-                } else {
-                    "多个词用空格、逗号或换行分隔，命中的弹幕不再显示。"
+                hint = when {
+                    isUa -> "部分站点按 UA 返回不同清晰度；留空即恢复默认 UA。"
+                    isToken -> "填写在线字幕搜索（Assrt）Token；留空保存即恢复接口默认配置。"
+                    else -> "多个词用空格、逗号或换行分隔，命中的弹幕不再显示。"
                 },
-                initial = if (isUa) snapshot?.ua.orEmpty() else snapshot?.danmakuBlockWords.orEmpty(),
-                placeholder = if (isUa) "留空使用默认 UA" else "输入要屏蔽的词",
+                initial = when {
+                    isUa -> snapshot?.ua.orEmpty()
+                    isToken -> runCatching { ds.getSubtitleSearchToken() }.getOrNull().orEmpty()
+                    else -> snapshot?.danmakuBlockWords.orEmpty()
+                },
+                placeholder = when {
+                    isUa -> "留空使用默认 UA"
+                    isToken -> "粘贴字幕 Token，留空跟随接口默认"
+                    else -> "输入要屏蔽的词"
+                },
                 onConfirm = { value ->
-                    val ds = ComposeDependencies.settingsDataSource
-                    if (isUa) runCatching { ds.setUa(value) } else runCatching { ds.setDanmakuBlockWords(value) }
+                    when {
+                        isUa -> runCatching { ds.setUa(value) }
+                        isToken -> runCatching { ds.setSubtitleSearchToken(value.trim()) }
+                        else -> runCatching { ds.setDanmakuBlockWords(value) }
+                    }
                     textEditLabel = null
                     snapshot = runCatching { ds.load() }.getOrNull()
-                    tipMessage = "已保存"
+                    tipMessage = if (isToken) "字幕 Token 已保存" else "已保存"
                 },
                 onDismiss = { textEditLabel = null },
             )
+        }
+
+        // 跨端配置迁移 / 数据同步地址输入弹窗（TV D-pad）
+        lanInputTarget?.let { target ->
+            TvosTextEditDialog(
+                title = if (target == "bundle") "从对端导入配置" else "局域网数据同步",
+                hint = "输入对方局域网地址（如 192.168.1.10:9978），对方需与本机处于同一局域网。",
+                initial = "",
+                placeholder = "192.168.1.10:9978",
+                onConfirm = { value ->
+                    lanInputTarget = null
+                    val addr = value.trim()
+                    if (addr.isEmpty()) {
+                        tipMessage = "地址不能为空"
+                    } else {
+                        tipMessage = "正在连接对端…"
+                        lanScope.launch {
+                            if (target == "bundle") {
+                                val (bundle, err) = com.onefilm.android.tv.compose.bridge.LanSyncClient.fetchConfigBundle(addr)
+                                if (bundle != null) {
+                                    pendingBundleImport = bundle
+                                    tipMessage = null
+                                } else {
+                                    tipMessage = err
+                                }
+                            } else {
+                                val (ok, msg) = com.onefilm.android.tv.compose.bridge.LanSyncClient.syncWithPeer(addr)
+                                tipMessage = msg
+                            }
+                        }
+                    }
+                },
+                onDismiss = { lanInputTarget = null },
+            )
+        }
+
+        // 导入前原生确认弹窗：列出将导入的线路名称与域名，确认后才批量导入（R2D-111）
+        pendingBundleImport?.let { bundle ->
+            val linesSummary = remember(bundle) { com.onefilm.android.tv.compose.bridge.ConfigBundleRules.summaryLineDomains(bundle) }
+            com.onefilm.android.tv.compose.design.component.AppDialog(
+                title = "确认导入配置包？",
+                subtitle = "将导入/更新 ${bundle.vodLines.size} 条点播线路、${bundle.liveLines.size} 条直播线路（不含密钥）",
+                onDismiss = { pendingBundleImport = null },
+                actions = {
+                    com.onefilm.android.tv.compose.design.component.AppDialogAction(
+                        label = "确认导入",
+                        primary = true,
+                        autoFocus = true,
+                        onClick = {
+                            pendingBundleImport = null
+                            tipMessage = "正在导入配置…"
+                            lanScope.launch {
+                                val msg = com.onefilm.android.tv.compose.bridge.LanSyncClient.applyConfigBundle(
+                                    ComposeDependencies.settingsDataSource, bundle,
+                                )
+                                snapshot = runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+                                tipMessage = msg
+                            }
+                        },
+                    )
+                    com.onefilm.android.tv.compose.design.component.AppDialogAction(
+                        label = "取消",
+                        autoFocus = false,
+                        onClick = { pendingBundleImport = null },
+                    )
+                },
+            ) {
+                if (linesSummary.isEmpty()) {
+                    Text("配置包内没有可导入的线路或接口", style = TvosType.hint, color = p.label2)
+                } else {
+                    linesSummary.take(12).forEach { line ->
+                        Text("• $line", style = TvosType.hint, color = p.label)
+                    }
+                    if (linesSummary.size > 12) {
+                        Text("…共 ${linesSummary.size} 项", style = TvosType.hint, color = p.label2)
+                    }
+                }
+            }
         }
     }
 }
@@ -2611,6 +2842,7 @@ internal object TvosSettingsCache {
      * 打开设置时直接命中缓存，不再现场加载。
      */
     fun warmUp(scope: kotlinx.coroutines.CoroutineScope) {
+        // 仅预热设置快照与搜索源列表，不预画两张 1024px 二维码（避免常驻 8MB 位图）
         if (warming || snapshot != null) return
         warming = true
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -2621,12 +2853,6 @@ internal object TvosSettingsCache {
                 .getOrDefault(emptyList())
                 .takeIf { it.isNotEmpty() }
                 ?.let { sites = it }
-            runCatching {
-                ComposeDependencies.settingsDataSource.qrBitmap(OFFICIAL_URL, 1024)
-            }.getOrNull()?.let { officialQr = it }
-            runCatching {
-                ComposeDependencies.settingsDataSource.qrBitmap(GITHUB_URL, 1024)
-            }.getOrNull()?.let { githubQr = it }
             warming = false
         }
     }

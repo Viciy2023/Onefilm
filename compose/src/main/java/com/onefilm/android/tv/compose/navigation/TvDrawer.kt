@@ -47,6 +47,7 @@ import com.onefilm.android.tv.compose.design.ThemeController
 import com.onefilm.android.tv.compose.design.tvos.TvosDarkPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosLightPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosPalette
+import androidx.compose.material.icons.outlined.Folder
 
 /**
  * 隐藏式左侧抽屉。
@@ -69,6 +70,7 @@ fun TvDrawer(
     onNetdisk: () -> Unit,
     onSources: () -> Unit,
     onSettings: () -> Unit,
+    onLocalFiles: (() -> Unit)? = null,
 ) {
     val dark = when (ThemeController.mode) {
         0 -> false
@@ -95,7 +97,7 @@ fun TvDrawer(
         val isLite = LocalContext.current.packageName.endsWith(".lite")
         GroupLabel(stringResource(R.string.drawer_group_content), p)
         DrawerRow(
-            label = "历史",
+            label = stringResource(R.string.nav_history),
             icon = Icons.Outlined.History,
             selected = currentRoute == Routes.HISTORY,
             focusRequester = firstFocus,
@@ -103,19 +105,28 @@ fun TvDrawer(
             onClick = onHistory,
         )
         DrawerRow(
-            label = "收藏",
+            label = stringResource(R.string.nav_favorites),
             icon = Icons.Outlined.Star,
             selected = currentRoute == Routes.LIBRARY,
             palette = p,
             onClick = onFavorites,
         )
         DrawerRow(
-            label = "网盘",
+            label = stringResource(R.string.nav_netdisk),
             icon = Icons.Outlined.Cloud,
             selected = currentRoute == Routes.NETDISK,
             palette = p,
             onClick = onNetdisk,
         )
+        if (onLocalFiles != null) {
+            DrawerRow(
+                label = stringResource(R.string.nav_local_files),
+                icon = Icons.Outlined.Folder,
+                selected = false,
+                palette = p,
+                onClick = { onLocalFiles?.invoke() },
+            )
+        }
         Spacer(
             Modifier
                 .padding(horizontal = 5.dp, vertical = 4.dp)
@@ -123,16 +134,16 @@ fun TvDrawer(
                 .height(1.dp)
                 .background(p.sep),
         )
-        GroupLabel("系统", p, badge = if (isLite) "LITE" else null)
+        GroupLabel(stringResource(R.string.drawer_group_system), p, badge = if (isLite) "LITE" else null)
         DrawerRow(
-            label = "片源",
+            label = stringResource(R.string.drawer_sources),
             icon = Icons.Outlined.Tune,
             selected = sourcesOpen,
             palette = p,
             onClick = onSources,
         )
         DrawerRow(
-            label = "设置",
+            label = stringResource(R.string.nav_settings),
             icon = Icons.Outlined.Settings,
             selected = settingsOpen,
             palette = p,

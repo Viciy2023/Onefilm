@@ -28,24 +28,44 @@ class PlayerKeyActions(
  *
  * 抽成纯函数便于单独验证（不依赖 Compose 组合）。
  */
-fun dispatchPlayerKey(event: KeyEvent, inline: Boolean, actions: PlayerKeyActions): Boolean {
+private var lastRepeatSeekAtMs: Long = 0L
+
+fun dispatchPlayerKey(
+    event: KeyEvent,
+    inline: Boolean,
+    actions: PlayerKeyActions,
+    isRepeat: Boolean = false,
+): Boolean {
     if (inline || event.type != KeyEventType.KeyDown) return false
-    actions.touch()
+    if (!isRepeat) actions.touch()
     if (actions.overlayOpen() || !actions.hidden()) return false
     return when (event.key) {
         Key.DirectionLeft -> {
+            if (isRepeat) {
+                val now = System.currentTimeMillis()
+                if (now - lastRepeatSeekAtMs < 130L) return true
+                lastRepeatSeekAtMs = now
+            }
             actions.seek(-10_000L)
             true
         }
         Key.DirectionRight -> {
+            if (isRepeat) {
+                val now = System.currentTimeMillis()
+                if (now - lastRepeatSeekAtMs < 130L) return true
+                lastRepeatSeekAtMs = now
+            }
             actions.seek(10_000L)
             true
         }
         Key.DirectionUp, Key.DirectionDown -> {
+            // 长按连发只执行一次，避免连跳菜单/频道
+            if (isRepeat) return true
             actions.revealToMenu()
             true
         }
         Key.DirectionCenter, Key.Enter -> {
+            if (isRepeat) return true
             actions.togglePlay()
             actions.reveal()
             true

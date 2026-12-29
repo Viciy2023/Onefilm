@@ -115,6 +115,8 @@ fun CategoryScreen(
             onToggleFilter = onToggleFilter,
             onLoadMore = onLoadMore,
             endReached = state.endReached,
+            loadingMore = state.loadingMore,
+            loadMoreError = state.loadMoreError,
         )
     }
     }
@@ -130,7 +132,20 @@ private fun CategoryContent(
     onToggleFilter: (filterKey: String, value: String, selected: Boolean) -> Unit,
     onLoadMore: () -> Unit,
     endReached: Boolean,
+    loadingMore: Boolean = false,
+    loadMoreError: Boolean = false,
 ) {
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    LaunchedEffect(gridState, page.items.size, endReached, loadingMore, loadMoreError) {
+        if (endReached || loadingMore || loadMoreError) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow {
+            val info = gridState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            last >= (info.totalItemsCount - 4)
+        }.collect { nearEnd ->
+            if (nearEnd && gridState.layoutInfo.totalItemsCount > 0) onLoadMore()
+        }
+    }
     val firstFilterFocus = remember { FocusRequester() }
     LaunchedEffect(showFilters) {
         delay(120)
@@ -140,6 +155,7 @@ private fun CategoryContent(
     }
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(if (PosterStyleController.horizontal) 4 else 6),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -163,11 +179,22 @@ private fun CategoryContent(
             }
             if (!endReached) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    LaunchedEffect(page.items.size) { onLoadMore() }
                     Box(
                         Modifier.fillMaxWidth().padding(24.dp),
                         contentAlignment = Alignment.Center,
-                    ) { CircularProgressIndicator() }
+                    ) {
+                        when {
+                            loadMoreError -> TvosActionButton(
+                                text = stringResource(R.string.detail_retry),
+                                onClick = onLoadMore,
+                            )
+                            loadingMore -> CircularProgressIndicator()
+                            else -> TvosActionButton(
+                                text = stringResource(R.string.category_load_more),
+                                onClick = onLoadMore,
+                            )
+                        }
+                    }
                 }
             }
         }

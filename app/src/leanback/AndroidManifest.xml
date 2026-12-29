@@ -68,7 +68,8 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:parentActivityName="com.onefilm.android.tv.compose.host.ComposeMainActivity"
-            android:screenOrientation="sensorLandscape" />
+            android:screenOrientation="sensorLandscape"
+            android:supportsPictureInPicture="true" />
 
         <activity
             android:name=".ui.activity.VideoActivity"

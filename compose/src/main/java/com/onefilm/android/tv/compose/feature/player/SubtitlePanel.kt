@@ -51,9 +51,23 @@ internal fun buildSubtitleItems(
             },
         ),
         DanmakuItem(
-            label = s(R.string.player_subtitle_offset, session.textOffsetMs),
+            label = "− " + s(R.string.player_subtitle_offset, session.textOffsetMs),
             onClick = {
-                session.shiftTextOffset(100L)
+                session.shiftTextOffset(-500L)
+                onChanged()
+            },
+        ),
+        DanmakuItem(
+            label = "+ " + s(R.string.player_subtitle_offset, session.textOffsetMs),
+            onClick = {
+                session.shiftTextOffset(500L)
+                onChanged()
+            },
+        ),
+        DanmakuItem(
+            label = "0 " + s(R.string.player_subtitle_offset, 0L),
+            onClick = {
+                session.shiftTextOffset(-session.textOffsetMs)
                 onChanged()
             },
         ),

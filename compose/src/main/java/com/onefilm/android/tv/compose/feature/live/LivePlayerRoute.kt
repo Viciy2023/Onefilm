@@ -133,6 +133,10 @@ fun LivePlayerRoute(
     startupLive: Boolean = false,
     /** 启动即直播失败原因；非空时显示提示，确认后回退点播。 */
     startupError: String? = null,
+    /** 控制栏画布高度基准（默认 1080 保持 TV 像素不变；手机触控全屏传 640 与点播一致）。 */
+    canvasHeightDp: Float = 1080f,
+    /** 跨组真实台号选台回调（TV 宿主接入；返回 true 表示已命中并切台，否则回退当前组匹配）。 */
+    onDigitChannelNumber: ((String) -> Boolean)? = null,
     onStartupErrorConfirm: () -> Unit = {},
     onStartupErrorDismiss: () -> Unit = {},
     onRetryLive: (() -> Unit)? = null,
@@ -242,7 +246,7 @@ fun LivePlayerRoute(
         1 -> true
         else -> androidx.compose.foundation.isSystemInDarkTheme()
     }
-    com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = liveDark) {
+    com.onefilm.android.tv.compose.design.tvos.TvosTheme(darkTheme = liveDark, canvasHeightDp = canvasHeightDp) {
     Box(
         modifier = modifier
             .background(Color.Black)
@@ -269,18 +273,42 @@ fun LivePlayerRoute(
             lastAction = SystemClock.uptimeMillis()
             com.onefilm.android.tv.compose.feature.player.TvPlayerKeyState.onUserInteraction?.invoke()
             val nativeCode = event.nativeKeyEvent.keyCode
+            val isRepeatKey = event.nativeKeyEvent.repeatCount > 0
+
+            fun submitDigitBuffer() {
+                digitJob?.cancel()
+                val buf = digitBuffer
+                digitBuffer = ""
+                if (buf.isBlank()) return
+                if (onDigitChannelNumber?.invoke(buf) == true) return
+                val target = LiveKeyRules.resolveDigitIndex(buf, channels.map { it.number })
+                if (target >= 0 && target < channels.size && target != channelIndex) {
+                    onSelectChannel(target)
+                }
+            }
+
             if (nativeCode in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9) {
+                if (isRepeatKey) return@onPreviewKeyEvent true
                 val ch = (nativeCode - android.view.KeyEvent.KEYCODE_0).toString()
                 if (digitBuffer.length < 4) digitBuffer += ch
                 digitJob?.cancel()
                 digitJob = digitScope.launch {
                     kotlinx.coroutines.delay(1_200L)
-                    val target = LiveKeyRules.resolveDigitIndex(digitBuffer, channels.map { it.number })
-                    digitBuffer = ""
-                    if (target >= 0 && target < channels.size && target != channelIndex) {
-                        onSelectChannel(target)
-                    }
+                    submitDigitBuffer()
                 }
+                return@onPreviewKeyEvent true
+            }
+            if ((nativeCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || nativeCode == android.view.KeyEvent.KEYCODE_ENTER) &&
+                digitBuffer.isNotEmpty() && !browseVisible
+            ) {
+                if (!isRepeatKey) submitDigitBuffer()
+                swallowCenterUp = true
+                return@onPreviewKeyEvent true
+            }
+            if (isRepeatKey &&
+                (nativeCode == android.view.KeyEvent.KEYCODE_CHANNEL_UP || nativeCode == android.view.KeyEvent.KEYCODE_CHANNEL_DOWN ||
+                    event.key == Key.DirectionUp || event.key == Key.DirectionDown || event.key == Key.DirectionCenter || event.key == Key.Enter)
+            ) {
                 return@onPreviewKeyEvent true
             }
             when {
@@ -295,11 +323,17 @@ fun LivePlayerRoute(
                 }
 
                 event.key == Key.Back -> {
-                    if (browseVisible) {
-                        browseVisible = false
-                        true
-                    } else {
-                        false
+                    when {
+                        digitBuffer.isNotEmpty() -> {
+                            digitJob?.cancel()
+                            digitBuffer = ""
+                            true
+                        }
+                        browseVisible -> {
+                            browseVisible = false
+                            true
+                        }
+                        else -> false
                     }
                 }
 
@@ -355,6 +389,7 @@ fun LivePlayerRoute(
             onPrevious = onPreviousChannel,
             onNext = onNextChannel,
             session = session,
+            canvasHeightDp = canvasHeightDp,
             onOpenLinePanel = { linePanelVisible = true },
             host = tvHost ?: if (isMobile) chromeHost else null,
             onDoubleTapOverride = {
@@ -408,6 +443,26 @@ fun LivePlayerRoute(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .fillMaxHeight(),
+                )
+            }
+        }
+        // 屏幕顶部居中数字缓冲 OSD（主题色板，Back 清空，1.2s 或按 OK 提交）
+        if (digitBuffer.isNotEmpty()) {
+            val p = com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette.current
+            val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 48.dp)
+                    .clip(shape)
+                    .background(p.panel)
+                    .border(1.dp, p.ring, shape)
+                    .padding(horizontal = 28.dp, vertical = 12.dp),
+            ) {
+                androidx.compose.material3.Text(
+                    text = digitBuffer,
+                    color = p.label,
+                    style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
                 )
             }
         }

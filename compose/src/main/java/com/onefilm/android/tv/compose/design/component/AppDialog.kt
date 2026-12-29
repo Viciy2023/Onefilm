@@ -27,6 +27,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -35,7 +36,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.onefilm.android.tv.compose.design.ThemeController
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import com.onefilm.android.tv.compose.design.tvos.LocalTvosIsDark
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosDarkPalette
+import com.onefilm.android.tv.compose.design.tvos.TvosLightPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 
 /**
@@ -66,7 +73,18 @@ fun AppDialog(
             AppDialogBody(title, subtitle, onDismiss, actions, content, useTvCanvas = true)
         }
     } else {
-        AppDialogBody(title, subtitle, onDismiss, actions, content, useTvCanvas = false)
+        // 手机原生密度弹窗：以宿主真实色板亮度判定明暗，透传原 colorScheme（保留手机 surfaceVariant），并注入对应明暗 palette
+        val baseColors = MaterialTheme.colorScheme
+        val hostDark = baseColors.background.luminance() < 0.5f
+        CompositionLocalProvider(
+            LocalTvosPalette provides (if (hostDark) TvosDarkPalette else TvosLightPalette),
+            LocalTvosIsDark provides hostDark,
+            LocalCompactDialogControls provides true,
+        ) {
+            MaterialTheme(colorScheme = baseColors) {
+                AppDialogBody(title, subtitle, onDismiss, actions, content, useTvCanvas = false)
+            }
+        }
     }
 }
 
@@ -110,7 +128,7 @@ private fun AppDialogBody(
                             .widthIn(max = if (useTvCanvas) (if (touch) 440.dp else 760.dp) else 480.dp)
                             .fillMaxWidth(if (useTvCanvas) (if (touch) 0.92f else 0.62f) else 0.94f)
                             .heightIn(max = maxCardHeight)
-                            .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha), shape)
+                            .background(p.panel.copy(alpha = if (useTvCanvas) com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha else 1f), shape)
                             .border(1.dp, p.ring, shape)
                             .padding(horizontal = if (useTvCanvas) 32.dp else 20.dp, vertical = if (useTvCanvas) 30.dp else 20.dp),
                     ) {

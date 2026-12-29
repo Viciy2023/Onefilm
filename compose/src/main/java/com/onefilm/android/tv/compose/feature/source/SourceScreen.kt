@@ -42,12 +42,18 @@ fun SourceRoute(
 ) {
     var items by remember(title) { mutableStateOf<List<SourceItem>?>(null) }
     var failed by remember(title) { mutableStateOf(false) }
-    LaunchedEffect(title) {
+    var retryTick by remember(title) { mutableStateOf(0) }
+    LaunchedEffect(title, retryTick) {
         failed = false
         items = null
-        runCatching { dataSource.load(title) }
-            .onSuccess { items = it }
-            .onFailure { failed = true }
+        val loaded = kotlinx.coroutines.withTimeoutOrNull(25_000L) {
+            runCatching { dataSource.load(title) }.getOrNull()
+        }
+        if (loaded != null) {
+            items = loaded
+        } else {
+            failed = true
+        }
     }
 
     Column(
@@ -66,7 +72,14 @@ fun SourceRoute(
         Spacer(Modifier.height(12.dp))
         when {
             failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.source_load_failed), style = MaterialTheme.typography.bodyLarge)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.source_load_failed), style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(16.dp))
+                    com.onefilm.android.tv.compose.design.tvos.TvosActionButton(
+                        text = stringResource(R.string.detail_retry),
+                        onClick = { retryTick += 1 },
+                    )
+                }
             }
             items == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 com.onefilm.android.tv.compose.design.component.AppLoadingState()

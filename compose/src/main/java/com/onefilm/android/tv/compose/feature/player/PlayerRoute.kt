@@ -55,12 +55,14 @@ fun PlayerRoute(onBack: () -> Unit) {
         val window = activity?.window
         val controller = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        val pipSupported = activity?.packageManager?.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE) == true
+        val pipAutoEnter = runCatching { com.onefilm.android.tv.compose.bridge.ComposeDependencies.settingsDataSource.backgroundMode() == 2 }.getOrDefault(false) && pipSupported
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching {
                 activity?.setPictureInPictureParams(
                     PictureInPictureParams.Builder()
                         .setAspectRatio(Rational(16, 9))
-                        .setAutoEnterEnabled(true)
+                        .setAutoEnterEnabled(pipAutoEnter)
                         .build(),
                 )
             }
@@ -113,13 +115,16 @@ fun PlayerRoute(onBack: () -> Unit) {
                     dispatchPlayerKey(
                         event = event,
                         inline = false,
+                        isRepeat = event.nativeKeyEvent.repeatCount > 0,
                         actions = PlayerKeyActions(
                             hidden = { !host.controlsVisible },
                             overlayOpen = { host.overlayOpen },
                             seek = { deltaMs -> TvPlayerKeyState.seekBy?.invoke(deltaMs) },
                             reveal = { TvPlayerKeyState.requestControls?.invoke() },
                             revealToMenu = { TvPlayerKeyState.requestControlsToMenu?.invoke() },
-                            togglePlay = { PlaybackSession.toggle() },
+                            togglePlay = {
+                                if (PlaybackSession.error != null) PlaybackSession.retry() else PlaybackSession.toggle()
+                            },
                             touch = { TvPlayerKeyState.onUserInteraction?.invoke() },
                         ),
                     )
@@ -136,18 +141,18 @@ fun PlayerRoute(onBack: () -> Unit) {
                         com.onefilm.android.tv.compose.bridge.ComposeDependencies.playbackResolver,
                     )
                 },
-                onPrevious = {
+                onPrevious = if (PlaybackSession.currentIndex > 0) ({
                     PlaybackSession.playPrevious(
                         context,
                         com.onefilm.android.tv.compose.bridge.ComposeDependencies.playbackResolver,
                     )
-                },
-                onNext = {
+                }) else null,
+                onNext = if (PlaybackSession.currentIndex >= 0 && PlaybackSession.currentIndex < PlaybackSession.queue.lastIndex) ({
                     PlaybackSession.playNext(
                         context,
                         com.onefilm.android.tv.compose.bridge.ComposeDependencies.playbackResolver,
                     )
-                },
+                }) else null,
                 host = host,
                 modifier = Modifier.fillMaxSize(),
             )

@@ -1044,6 +1044,7 @@ fun TvosUpdateNotesCard(
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
     onExit: (() -> Unit)? = null,
+    onFocusMoveDown: (() -> Boolean)? = null,
 ) {
     val p = LocalTvosPalette.current
     val blocks = remember(notes) { parseReleaseNotes(notes) }
@@ -1080,6 +1081,9 @@ fun TvosUpdateNotesCard(
                     Key.DirectionDown -> {
                         if (scroll.value < scroll.maxValue) {
                             scope.launch { scroll.scrollBy(90f) }
+                            true
+                        } else if (onFocusMoveDown?.invoke() == true) {
+                            // 滚到底部后优先把焦点移到下方「立即检查更新」按钮，而不是退回中栏形成死循环
                             true
                         } else {
                             onExit?.invoke()

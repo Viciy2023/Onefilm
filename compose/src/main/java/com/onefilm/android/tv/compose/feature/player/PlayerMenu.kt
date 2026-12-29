@@ -68,6 +68,10 @@ class PlayerMenuActions(
     val onOpenSubtitlePanel: (() -> Unit)? = null,
     /** 打开「音轨」面板（多音轨影片选国语/粤语/英语）；没有音轨时为 null。 */
     val onOpenAudio: (() -> Unit)? = null,
+    /** 打开「定时关闭」面板（默认 null 兼容不实现端）。 */
+    val onOpenSleepTimer: (() -> Unit)? = null,
+    /** 打开非模态「播放信息」OSD 卡（默认 null 兼容不实现端）。 */
+    val onOpenPlaybackInfo: (() -> Unit)? = null,
 )
 
 /** 构建全屏播放器的菜单行；点播使用新的图标底栏顺序。 */
@@ -115,6 +119,17 @@ fun buildPlayerMenu(
             )
         }
         add(PlayerMenuEntry(s(R.string.player_refresh), glyph = MenuGlyph.Refresh) { session.retry() })
+        if (actions.onOpenSleepTimer != null) {
+            add(
+                PlayerMenuEntry(
+                    if (PlaybackSession.sleepTimerLabel.isNotBlank()) "${s(R.string.player_sleep_timer)} ${PlaybackSession.sleepTimerLabel}" else s(R.string.player_sleep_timer),
+                    glyph = MenuGlyph.Pip,
+                ) { actions.onOpenSleepTimer?.invoke() },
+            )
+        }
+        if (actions.onOpenPlaybackInfo != null) {
+            add(PlayerMenuEntry(s(R.string.player_playback_info), glyph = MenuGlyph.Description) { actions.onOpenPlaybackInfo?.invoke() })
+        }
         if (ComposeDependencies.dlnaDataSource != null) {
             add(PlayerMenuEntry(s(R.string.player_cast), glyph = MenuGlyph.Cast) { actions.onDlna() })
         }
@@ -183,6 +198,17 @@ fun buildPlayerMenu(
         ) { actions.onOpenLinePanel?.invoke() ?: actions.onSwitchLine?.invoke() },
     )
     add(PlayerMenuEntry(s(R.string.player_refresh), glyph = MenuGlyph.Refresh) { session.retry() })
+    if (actions.onOpenSleepTimer != null) {
+        add(
+            PlayerMenuEntry(
+                if (PlaybackSession.sleepTimerLabel.isNotBlank()) "${s(R.string.player_sleep_timer)} ${PlaybackSession.sleepTimerLabel}" else s(R.string.player_sleep_timer),
+                glyph = MenuGlyph.Pip,
+            ) { actions.onOpenSleepTimer?.invoke() },
+        )
+    }
+    if (actions.onOpenPlaybackInfo != null) {
+        add(PlayerMenuEntry(s(R.string.player_playback_info), glyph = MenuGlyph.Description) { actions.onOpenPlaybackInfo?.invoke() })
+    }
     add(PlayerMenuEntry(s(R.string.player_select_episode), session.queue.size > 1, MenuGlyph.Episodes) { actions.onOpenEpisodes() })
     add(PlayerMenuEntry(s(R.string.player_replay), glyph = MenuGlyph.Replay) { session.replay() })
     add(PlayerMenuEntry(s(R.string.player_description), actions.onOpenDescription != null, MenuGlyph.Description) { actions.onOpenDescription?.invoke() })
@@ -196,7 +222,9 @@ fun buildPlayerMenu(
     add(PlayerMenuEntry(s(R.string.player_edition), actions.onOpenEditions != null, MenuGlyph.Edition) { actions.onOpenEditions?.invoke() })
     add(PlayerMenuEntry(s(R.string.player_chapter), actions.onOpenChapters != null, MenuGlyph.Chapter) { actions.onOpenChapters?.invoke() })
     add(PlayerMenuEntry(s(R.string.player_track_panel), actions.onOpenTracks != null, MenuGlyph.Tracks) { actions.onOpenTracks?.invoke() })
-    if (android.os.Build.VERSION.SDK_INT >= 26) {
+    if (android.os.Build.VERSION.SDK_INT >= 26 &&
+        runCatching { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE) }.getOrDefault(false)
+    ) {
         add(PlayerMenuEntry(s(R.string.player_pip), glyph = MenuGlyph.Pip) { actions.onPip() })
     }
     if (ComposeDependencies.dlnaDataSource != null) {
@@ -222,7 +250,21 @@ fun buildPlayerMenu(
         ) { actions.onOpenAudio?.invoke() },
     )
     add(PlayerMenuEntry(s(R.string.player_video_track, session.videoLabel.ifBlank { defaultLabel }), glyph = MenuGlyph.Video) { session.cycleVideo() })
-    add(PlayerMenuEntry(s(R.string.player_av_offset, session.audioOffsetMs), glyph = MenuGlyph.Av) { session.shiftAudioOffset(100L) })
+    add(
+        PlayerMenuEntry(
+            label = "− " + s(R.string.player_av_offset, session.audioOffsetMs),
+        ) { session.shiftAudioOffset(-200L) },
+    )
+    add(
+        PlayerMenuEntry(
+            label = "+ " + s(R.string.player_av_offset, session.audioOffsetMs),
+        ) { session.shiftAudioOffset(200L) },
+    )
+    add(
+        PlayerMenuEntry(
+            label = "0 " + s(R.string.player_av_offset, 0L),
+        ) { session.shiftAudioOffset(-session.audioOffsetMs) },
+    )
 }
 
 /** 时间格式化：菜单与进度标签共用。 */

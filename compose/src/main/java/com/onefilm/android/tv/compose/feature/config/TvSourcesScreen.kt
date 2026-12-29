@@ -228,17 +228,19 @@ fun TvSourcesScreen(
             if (vodLines.isNotEmpty()) runCatching { firstLineFocus.requestFocus() }
             else runCatching { vodSaveFocus.requestFocus() }
             ServerEventBridge.settings.collect { pushed ->
-                // 忽略 AI 密钥特殊键；普通线路推送填入当前草稿目标卡（与设置页「填入当前草稿」语义一致）。
-                if (pushed.name == "#key" || pushed.name == "#model") return@collect
-                val toLive = pushed.target == "live" || (pushed.target.isBlank() && activeDraftType == 1)
-                if (toLive) {
-                    liveUrl = pushed.text
-                    if (pushed.name.isNotBlank()) liveName = pushed.name
-                    liveMessage = null; liveMessageError = false
-                } else {
-                    vodUrl = pushed.text
-                    if (pushed.name.isNotBlank()) vodName = pushed.name
-                    vodMessage = null; vodMessageError = false
+                val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed, if (activeDraftType == 1) "live" else "vod")
+                // 只消费地址草稿决策，专用键（弹幕/EPG/AI/#key/#model）绝不写进点播或直播地址框
+                if (decision.action == com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT) {
+                    val toLive = decision.target == "live"
+                    if (toLive) {
+                        liveUrl = decision.text
+                        if (decision.name.isNotBlank()) liveName = decision.name
+                        liveMessage = null; liveMessageError = false
+                    } else {
+                        vodUrl = decision.text
+                        if (decision.name.isNotBlank()) vodName = decision.name
+                        vodMessage = null; vodMessageError = false
+                    }
                 }
             }
         }
@@ -262,8 +264,10 @@ fun TvSourcesScreen(
         val vodCurrent = vodLines.firstOrNull { it.current }?.name.orEmpty().ifBlank { "未配置" }
         val liveCurrent = liveLines.firstOrNull { it.current }?.name.orEmpty().ifBlank { "未配置" }
         val pushUrl = remember { runCatching { dataSource.configPushUrl() }.getOrDefault("") }
-        val qrBitmap = remember(pushUrl) {
-            if (pushUrl.isBlank()) null else runCatching { dataSource.qrBitmap(pushUrl, 512) }.getOrNull()
+        val qrBitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, pushUrl) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                if (pushUrl.isBlank()) null else runCatching { dataSource.qrBitmap(pushUrl, 512) }.getOrNull()
+            }
         }
         val actionsEnabled = !loading && loadingLineKey == null
 

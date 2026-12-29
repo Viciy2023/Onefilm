@@ -34,7 +34,15 @@ fun RemoteImage(
     val source = remember(rawUrl) { parseImageSource(rawUrl) }
     // 接口有时直接把海报做成 base64 的 data URI，Coil 没有对应的 fetcher，这里自己解码
     if (!rawUrl.isNullOrBlank() && rawUrl.startsWith("data:image", ignoreCase = true)) {
-        val bitmap = remember(rawUrl) { decodeDataUri(rawUrl) }
+        // 异步解码 + 按目标尺寸 inSampleSize 降采样，避免组合期主线程全尺寸解码大图（20MB+）
+        val targetW = requestWidth?.takeIf { it > 0 } ?: 480
+        val targetH = requestHeight?.takeIf { it > 0 } ?: 720
+        val bitmapState = androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, rawUrl, targetW, targetH) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                decodeDataUriSampled(rawUrl, targetW, targetH)
+            }
+        }
+        val bitmap = bitmapState.value
         if (bitmap != null) {
             Image(
                 bitmap = bitmap.asImageBitmap(),
@@ -43,9 +51,9 @@ fun RemoteImage(
                 alignment = alignment,
                 modifier = modifier.fillMaxSize(),
             )
-            return
+        } else {
+            PosterLogoFallback(modifier)
         }
-        PosterLogoFallback(modifier)
         return
     }
     if (source == null) {
@@ -106,6 +114,22 @@ internal fun PosterLogoFallback(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** 解码 `data:image/...;base64,xxxx` 形式的海报并按目标尺寸采样；解不出来返回 null。 */
+internal fun decodeDataUriSampled(uri: String, reqWidth: Int, reqHeight: Int): android.graphics.Bitmap? = runCatching {
+    val comma = uri.indexOf(',')
+    if (comma <= 0) return null
+    val bytes = android.util.Base64.decode(uri.substring(comma + 1), android.util.Base64.DEFAULT)
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while ((bounds.outWidth / (sample * 2)) >= reqWidth || (bounds.outHeight / (sample * 2)) >= reqHeight) {
+        sample *= 2
+    }
+    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+}.getOrNull()
 
 /** 解码 `data:image/...;base64,xxxx` 形式的海报；解不出来返回 null。 */
 internal fun decodeDataUri(uri: String): android.graphics.Bitmap? = runCatching {

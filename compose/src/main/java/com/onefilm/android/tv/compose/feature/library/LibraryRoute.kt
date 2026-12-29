@@ -23,7 +23,8 @@ fun LibraryRoute(
     suspend fun refresh() {
         data = runCatching { dataSource.load() }.getOrNull() ?: LibraryData(emptyList(), emptyList())
     }
-    LaunchedEffect(Unit) { refresh() }
+    val libRev = com.onefilm.android.tv.compose.bridge.ComposeDependencies.libraryRevision.intValue
+    LaunchedEffect(libRev) { refresh() }
     LibraryScreen(
         data = data,
         onCardClick = onCardClick,

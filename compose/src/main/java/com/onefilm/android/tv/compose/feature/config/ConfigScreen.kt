@@ -153,8 +153,10 @@ fun ConfigScreen(
         errorDialog = true
     }
     val pushUrl = remember { dataSource.configPushUrl() }
-    val qrBitmap = remember(pushUrl) {
-        if (pushUrl.isBlank()) null else dataSource.qrBitmap(pushUrl, 640)
+    val qrBitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, pushUrl) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            if (pushUrl.isBlank()) null else runCatching { dataSource.qrBitmap(pushUrl, 640) }.getOrNull()
+        }
     }
 
     fun refreshLines() {
@@ -164,9 +166,13 @@ fun ConfigScreen(
     LaunchedEffect(Unit) {
         refreshLines()
         ServerEventBridge.settings.collect { pushed ->
-            name = pushed.name
-            url = pushed.text
-            error = null
+            val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed)
+            // 只接收地址草稿类推送，EPG/弹幕/MTRAN/LLM/#key 专用键绝不写进接口地址草稿
+            if (decision.action == com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT) {
+                name = decision.name
+                url = decision.text
+                error = null
+            }
         }
     }
 
@@ -256,9 +262,10 @@ fun ConfigScreen(
                             color = Color(0xFF1C1C1E),
                         )
                         Spacer(Modifier.height(14.dp))
-                        if (qrBitmap != null) {
+                        val qrBmp = qrBitmap
+                        if (qrBmp != null) {
                             Image(
-                                bitmap = qrBitmap.asImageBitmap(),
+                                bitmap = qrBmp.asImageBitmap(),
                                 contentDescription = stringResource(R.string.config_qr_desc),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.size(320.dp),

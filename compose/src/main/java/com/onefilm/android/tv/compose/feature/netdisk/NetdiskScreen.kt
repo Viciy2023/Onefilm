@@ -122,6 +122,8 @@ fun NetdiskScreen(
     initialDriveId: Int? = null,
     /** 空间列表再按返回：回到首页（由宿主接线）。 */
     onBackToHome: () -> Unit = {},
+    /** 目录连播回调（可选）：带出当前目录列表，供宿主建立原生多集队列。 */
+    onPlayQueue: ((NetdiskPlayback, NetdiskEntry, List<NetdiskEntry>, NetdiskDrive?) -> Unit)? = null,
     onPlay: (NetdiskPlayback, NetdiskEntry) -> Unit,
 ) {
     val dark = when (ThemeController.mode) {
@@ -136,6 +138,7 @@ fun NetdiskScreen(
                 dataSource = dataSource,
                 initialDriveId = initialDriveId,
                 onBackToHome = onBackToHome,
+                onPlayQueue = onPlayQueue,
                 onPlay = onPlay,
             )
         }
@@ -147,6 +150,7 @@ private fun NetdiskContent(
     dataSource: NetdiskDataSource,
     initialDriveId: Int?,
     onBackToHome: () -> Unit,
+    onPlayQueue: ((NetdiskPlayback, NetdiskEntry, List<NetdiskEntry>, NetdiskDrive?) -> Unit)?,
     onPlay: (NetdiskPlayback, NetdiskEntry) -> Unit,
 ) {
     val p = LocalTvosPalette.current
@@ -177,6 +181,16 @@ private fun NetdiskContent(
     }
 
     val drive = currentDrive
+    LaunchedEffect(initialDriveId) {
+        if (initialDriveId != null) {
+            val match = dataSource.listDrives().firstOrNull { it.id == initialDriveId }
+            if (match != null) {
+                currentDrive = match
+                currentPath = ""
+                error = null
+            }
+        }
+    }
     LaunchedEffect(drive?.id, currentPath) {
         val d = drive ?: return@LaunchedEffect
         page = 1
@@ -214,6 +228,16 @@ private fun NetdiskContent(
                 }
                 error = null
             }
+        }
+    }
+
+    // TV/LITE 局部返回逐级消费：表单/目录/空间层级未退到空间列表前不冒泡给宿主直接回首页
+    com.onefilm.android.tv.compose.host.RegisterBackIntercept(enabled = true) {
+        when {
+            adding -> { adding = false; true }
+            editing != null -> { editing = null; true }
+            currentDrive != null -> { back(); true }
+            else -> false
         }
     }
 
@@ -364,7 +388,10 @@ private fun NetdiskContent(
                         error = null
                         scope.launch {
                             runCatching { dataSource.resolve(drive, entry) }
-                                .onSuccess { onPlay(it, entry) }
+                                .onSuccess {
+                                    if (onPlayQueue != null) onPlayQueue(it, entry, shown, drive)
+                                    else onPlay(it, entry)
+                                }
                                 .onFailure { error = it.message ?: context.getString(R.string.netdisk_parse_failed) }
                             loading = false
                         }

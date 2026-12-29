@@ -118,6 +118,7 @@ import com.onefilm.android.tv.compose.navigation.OneFilmNavHost
 import com.onefilm.android.tv.compose.navigation.Routes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 import androidx.compose.ui.res.stringResource
 
 /** 主页菜单键：由 Compose 内容注册，Activity 负责分发（对齐欧歌的 MENU 键行为）。 */
@@ -135,6 +136,7 @@ class ComposeMainActivity : ComponentActivity() {
     private val pendingSearchQuery = mutableStateOf<String?>(null)
     /** 「打开网盘」请求（Compose 状态）：onNewIntent 收到后要能触发重组并导航。 */
     private val netdiskRequest = mutableStateOf<Int?>(null)
+    private val netdiskRequestTick = mutableIntStateOf(0)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -145,13 +147,44 @@ class ComposeMainActivity : ComponentActivity() {
         netdiskRequest.value = pendingNetdiskDrive.takeIf { it >= 0 }
         // 设置页「打开网盘」：宿主负责导航到网盘页并直接展开该空间。
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.openNetdisk = { id ->
-            startActivity(
-                android.content.Intent(this, ComposeMainActivity::class.java).apply {
-                    putExtra("netdiskDrive", id ?: -1)
-                },
-            )
+            // 单实例导航：只更新 Compose 状态，由 setContent 内 navController 导航，不再 startActivity 叠栈
+            netdiskRequest.value = id
+            netdiskRequestTick.value++
         }
         handleExternalIntent(intent)
+    }
+
+    private val netdiskUiScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main,
+    )
+
+    private fun launchNetdiskResume(cardId: String, onDone: (Boolean) -> Unit) {
+        netdiskUiScope.launch {
+            val ok = runCatching {
+                com.onefilm.android.tv.compose.bridge.NetdiskPlaybackSupport.resumeFromHistory(this@ComposeMainActivity, cardId)
+            }.getOrDefault(false)
+            onDone(ok)
+        }
+    }
+
+    private fun launchNetdiskQueue(
+        entry: com.onefilm.android.tv.compose.bridge.NetdiskEntry,
+        siblings: List<com.onefilm.android.tv.compose.bridge.NetdiskEntry>,
+        drive: com.onefilm.android.tv.compose.bridge.NetdiskDrive?,
+        onDone: (Boolean) -> Unit,
+    ) {
+        netdiskUiScope.launch {
+            val ok = runCatching {
+                com.onefilm.android.tv.compose.bridge.NetdiskPlaybackSupport.playEntryInFolder(
+                    context = this@ComposeMainActivity,
+                    clickedPlayback = com.onefilm.android.tv.compose.bridge.NetdiskPlayback(entry.path),
+                    clicked = entry,
+                    currentDrive = drive,
+                    allEntries = siblings,
+                )
+            }.getOrDefault(false)
+            onDone(ok)
+        }
     }
 
     private fun handleExternalIntent(intent: Intent?) {
@@ -168,8 +201,8 @@ class ComposeMainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // 遥控器菜单键：在主页时打开「选择首页数据源」面板（对齐欧歌的使用习惯）。
-        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MENU) {
+        // 遥控器菜单键：在主页时打开「选择首页数据源」面板（对齐欧歌的使用习惯），长按连发只触发一次。
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MENU && event.repeatCount == 0) {
             if (TvHomeKeyState.onMenu?.invoke() == true) return true
         }
         // 控件隐藏时焦点不在任何播放按钮上，Compose 的 onPreviewKeyEvent
@@ -196,13 +229,15 @@ class ComposeMainActivity : ComponentActivity() {
                         return true
                     }
                     KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        // 控件隐藏时上下键唤出控制栏，焦点直接落到菜单行第一项。
-                        TvPlayerKeyState.requestControlsToMenu?.invoke()
+                        // 控件隐藏时上下键唤出控制栏（过滤长按连发），焦点直接落到菜单行第一项。
+                        if (event.repeatCount == 0) TvPlayerKeyState.requestControlsToMenu?.invoke()
                         return true
                     }
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                        PlaybackSession.toggle()
-                        TvPlayerKeyState.requestControls?.invoke()
+                        if (event.repeatCount == 0) {
+                            if (PlaybackSession.error != null) PlaybackSession.retry() else PlaybackSession.toggle()
+                            TvPlayerKeyState.requestControls?.invoke()
+                        }
                         return true
                     }
                 }
@@ -214,6 +249,11 @@ class ComposeMainActivity : ComponentActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         enterPipIfPossible()
+    }
+
+    override fun onDestroy() {
+        netdiskUiScope.cancel()
+        super.onDestroy()
     }
 
     private fun enterPipIfPossible() {
@@ -263,11 +303,9 @@ class ComposeMainActivity : ComponentActivity() {
         netdiskRequest.value = pendingNetdiskDrive.takeIf { it >= 0 }
         // 设置页「打开网盘」：宿主负责导航到网盘页并直接展开该空间。
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.openNetdisk = { id ->
-            startActivity(
-                android.content.Intent(this, ComposeMainActivity::class.java).apply {
-                    putExtra("netdiskDrive", id ?: -1)
-                },
-            )
+            // 单实例导航：只更新 Compose 状态，由 setContent 内 navController 导航，不再 startActivity 叠栈
+            netdiskRequest.value = id
+            netdiskRequestTick.value++
         }
         handleExternalIntent(intent)
         // TV/LITE 只会启动本 Activity，方向由清单固定为 sensorLandscape；
@@ -367,8 +405,8 @@ class ComposeMainActivity : ComponentActivity() {
                 },
             ) {
                 val navController = rememberNavController()
-        LaunchedEffect(netdiskTarget) {
-            if (netdiskTarget != null) {
+        LaunchedEffect(netdiskTarget, netdiskRequestTick.intValue) {
+            if (netdiskTarget != null || netdiskRequestTick.intValue > 0) {
                 navController.navigate(com.onefilm.android.tv.compose.navigation.Routes.NETDISK) {
                     launchSingleTop = true
                 }
@@ -380,6 +418,14 @@ class ComposeMainActivity : ComponentActivity() {
                         navController.navigate(Routes.search(pendingSearch)) { launchSingleTop = true }
                         pendingSearchQuery.value = null
                     }
+                }
+                // 播放器 AI 面板「识别模型」跳设置 AI 分类（索引 2）
+                androidx.compose.runtime.DisposableEffect(Unit) {
+                    com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSettingsOpener = {
+                        com.onefilm.android.tv.compose.bridge.ComposeDependencies.pendingSettingsCategory.value = 2
+                        navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                    }
+                    onDispose { com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSettingsOpener = null }
                 }
                 // 网页远程搜索：由主壳常驻消费并跳到 TV 搜索路由（离开搜索页也能收到）
                 val bridgeSearchQuery = com.onefilm.android.tv.compose.bridge.ServerEventBridge.pendingSearchQuery
@@ -396,6 +442,48 @@ class ComposeMainActivity : ComponentActivity() {
                         val request = pendingExternalPlay
                         ExternalPlaybackRequest.pending = null
                         val url = request.url
+                        if (request.expand) {
+                            // 磁力 / 电驴 / 迅雷 / .torrent 种子：走 push_agent 详情把种子展开成剧集列表再逐集解析（R2D-008）
+                            netdiskUiScope.launch {
+                                val realSource = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    if (url.startsWith("content://")) {
+                                        runCatching {
+                                            val cacheFile = java.io.File(this@ComposeMainActivity.cacheDir, "ext_seed_${url.hashCode()}.torrent")
+                                            this@ComposeMainActivity.contentResolver.openInputStream(android.net.Uri.parse(url))?.use { input ->
+                                                cacheFile.outputStream().use { out -> input.copyTo(out) }
+                                            }
+                                            if (cacheFile.exists() && cacheFile.length() > 0L) cacheFile.absolutePath else url
+                                        }.getOrDefault(url)
+                                    } else url
+                                }
+                                val detail = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching { detailDataSource.load("push_agent", realSource) }.getOrNull()
+                                }
+                                val flag = detail?.flags?.firstOrNull { it.episodes.isNotEmpty() } ?: detail?.flags?.firstOrNull()
+                                if (detail != null && flag != null && flag.episodes.isNotEmpty()) {
+                                    PlaybackSession.setQueue(
+                                        key = "push_agent", id = url, vodTitle = detail.title.ifBlank { url }, vodPoster = null,
+                                        flag = flag.name,
+                                        episodes = flag.episodes.map { PlaybackEpisode(it.name.ifBlank { "播放" }, it.url) },
+                                        index = 0,
+                                    )
+                                    PlaybackSession.setAlternatives(
+                                        detail.flags.filter { it.episodes.isNotEmpty() }.map { f ->
+                                            f.name to f.episodes.map { PlaybackEpisode(it.name.ifBlank { "播放" }, it.url) }
+                                        },
+                                    )
+                                    PlaybackSession.playEpisode(this@ComposeMainActivity, 0, ComposeDependencies.playbackResolver)
+                                } else {
+                                    PlaybackSession.setQueue(
+                                        key = "push_agent", id = url, vodTitle = url, vodPoster = null, flag = "push",
+                                        episodes = listOf(PlaybackEpisode("外部播放", realSource)), index = 0,
+                                    )
+                                    PlaybackSession.playEpisode(this@ComposeMainActivity, 0, ComposeDependencies.playbackResolver)
+                                }
+                            }
+                            navController.navigate(Routes.PLAYER) { launchSingleTop = true }
+                            return@LaunchedEffect
+                        }
                         PlaybackSession.setQueue(
                             key = "push_agent",
                             id = url,
@@ -731,14 +819,14 @@ class ComposeMainActivity : ComponentActivity() {
                                 currentRoute = route,
                                 brand = "ONEFILM",
                                 pageTitle = when {
-                                    route?.startsWith(Routes.CONFIG) == true || route?.startsWith(Routes.LINES) == true -> "片源"
-                                    route?.startsWith(Routes.SETTINGS) == true -> "设置"
-                                    route?.startsWith(Routes.HISTORY) == true -> "历史"
-                                    route?.startsWith(Routes.LIBRARY) == true -> "收藏"
-                                    route?.startsWith(Routes.NETDISK) == true -> "网盘"
+                                    route?.startsWith(Routes.CONFIG) == true || route?.startsWith(Routes.LINES) == true -> stringResource(R.string.drawer_sources)
+                                    route?.startsWith(Routes.SETTINGS) == true -> stringResource(R.string.nav_settings)
+                                    route?.startsWith(Routes.HISTORY) == true -> stringResource(R.string.nav_history)
+                                    route?.startsWith(Routes.LIBRARY) == true -> stringResource(R.string.nav_favorites)
+                                    route?.startsWith(Routes.NETDISK) == true -> stringResource(R.string.nav_netdisk)
                                     // 与 PC 一致：SEARCH_QUERY（search?q={q}）为搜索结果页，SEARCH 才是搜索落地页。
-                                    route == Routes.SEARCH_QUERY -> "搜索结果"
-                                    route == Routes.SEARCH -> if (searchResultVisible) "搜索结果" else "搜索"
+                                    route == Routes.SEARCH_QUERY -> stringResource(R.string.search_results_title)
+                                    route == Routes.SEARCH -> if (searchResultVisible) stringResource(R.string.search_results_title) else stringResource(R.string.nav_search)
                                     else -> null
                                 },
                                 categories = feed?.categories.orEmpty(),
@@ -828,6 +916,10 @@ class ComposeMainActivity : ComponentActivity() {
                                 onSettings = {
                                     drawerOpen = false
                                     navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                                },
+                                onLocalFiles = {
+                                    drawerOpen = false
+                                    runCatching { ComposeDependencies.fileLauncher?.open(this@ComposeMainActivity) }
                                 },
                             )
                         }
@@ -935,7 +1027,12 @@ class ComposeMainActivity : ComponentActivity() {
                                 dataSource = libraryDataSource,
                                 initialTab = initialTab,
                                 onCardClick = { card ->
-                                    if (card.key.isNotBlank() && card.id.isNotBlank()) {
+                                    if (card.key == "_netdisk") {
+                                        // 网盘历史绝不进普通详情接口：重解析新鲜地址、恢复进度并建立目录队列直接起播
+                                        this@ComposeMainActivity.launchNetdiskResume(card.id) { ok ->
+                                            if (ok) navController.navigate(Routes.PLAYER) { launchSingleTop = true }
+                                        }
+                                    } else if (card.key.isNotBlank() && card.id.isNotBlank()) {
                                         navController.navigate(Routes.detail(card.key, card.id, card.title, card.posterUrl))
                                     }
                                 },
@@ -1046,6 +1143,20 @@ class ComposeMainActivity : ComponentActivity() {
                             com.onefilm.android.tv.compose.feature.netdisk.NetdiskScreen(
                                 dataSource = ComposeDependencies.netdiskDataSource,
                                 initialDriveId = netdiskTarget,
+                                onBackToHome = {
+                                    if (!navController.popBackStack(Routes.HOME, false)) {
+                                        navController.navigate(Routes.HOME) {
+                                            popUpTo(navController.graph.startDestinationId) { inclusive = false }
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                },
+                                onPlayQueue = { playback, entry, siblings, drive ->
+                                    // 目录视频多集队列：元素存原始 entry.path，由 _netdisk resolver 实时重解析
+                                    this@ComposeMainActivity.launchNetdiskQueue(entry, siblings, drive) { ok ->
+                                        if (ok) navController.navigate(Routes.PLAYER) { launchSingleTop = true }
+                                    }
+                                },
                             ) { playback, entry ->
                                 val name = entry.name.ifBlank { getString(R.string.netdisk_video_name) }
                                 PlaybackSession.setQueue(
@@ -1065,7 +1176,12 @@ class ComposeMainActivity : ComponentActivity() {
                                 navController.navigate(Routes.PLAYER)
                             }
                         },
-                        onConfigChanged = { CategoryCache.clear(); homeViewModel.retry() },
+                        onConfigChanged = {
+                            CategoryCache.clear()
+                            com.onefilm.android.tv.compose.bridge.HomeFeedCache.feed = null
+                            com.onefilm.android.tv.compose.bridge.DetailCache.clear()
+                            homeViewModel.retry()
+                        },
                     )
                 }
                 }

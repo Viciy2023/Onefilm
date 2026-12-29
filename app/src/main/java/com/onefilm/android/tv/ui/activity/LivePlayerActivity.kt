@@ -259,6 +259,9 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
     private val groupsState = mutableStateOf<List<Group>>(emptyList())
     private val groupIndexState = mutableIntStateOf(-1)
     private val channelIndexState = mutableIntStateOf(-1)
+    /** 频道面板内的 UI 预览组下标（与真实播放组 groupIndexState 隔离，关闭面板即恢复播放组，不改 state.group）。 */
+    private val previewGroupIndexState = mutableIntStateOf(-1)
+    private var pausedByLeavePolicy = false
     private val epgState = mutableStateOf<List<EpgData>>(emptyList())
     private var loadLiveStartedAt = 0L
     private var liveLoadGeneration = 0
@@ -405,12 +408,13 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     it.channel?.filterNotNull()?.size ?: 0,
                 )
             }
-            val currentGroup = groupsState.value.getOrNull(groupIndexState.value)
+            val displayGroupIdx = previewGroupIndexState.value.takeIf { it >= 0 } ?: groupIndexState.value
+            val currentGroup = groupsState.value.getOrNull(displayGroupIdx)
             val channelItems = currentGroup?.channel
                 ?.filterNotNull()
                 ?.mapIndexed { index, channel ->
                     com.onefilm.android.tv.compose.feature.live.LiveChannelItem(
-                        String.format(java.util.Locale.US, "%03d", index + 1),
+                        channel.number.ifBlank { String.format(java.util.Locale.US, "%03d", index + 1) },
                         channel.name,
                         channel.logo,
                         supportsReplay(channel),
@@ -459,7 +463,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 onBackToVod = { stopPlayback(); if (startupLive) goToVod() else finish() },
                 groups = groupItems,
                 channels = channelItems,
-                groupIndex = groupIndexState.value,
+                groupIndex = displayGroupIdx,
                 channelIndex = channelIndexState.value,
                 epg = epgItems,
                 canReplay = channel?.let { supportsReplay(it) } ?: false,
@@ -468,18 +472,27 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 lineIndex = lineIndexState.value,
                 onSelectLine = { selectLine(it) },
                 onSelectGroup = { index ->
-                    groupsState.value.getOrNull(index)?.let { controller.selectGroup(it) }
+                    // 只更新预览 UI 分组与 EPG，不改 controller.state.group（防面板预览组污染上下键切台组）
+                    previewGroupIndexState.value = index
+                    groupsState.value.getOrNull(index)?.channel?.filterNotNull()?.firstOrNull()?.let { ch ->
+                        viewModel.getEpg(ch)
+                    }
                 },
                 onSelectChannel = { index ->
-                    val group = groupsState.value.getOrNull(groupIndexState.value)
+                    val gIdx = if (previewGroupIndexState.value >= 0) previewGroupIndexState.value else groupIndexState.value
+                    val group = groupsState.value.getOrNull(gIdx)
                     val channel = group?.channel?.filterNotNull()?.getOrNull(index)
+                    previewGroupIndexState.value = -1
                     if (group != null && channel != null) {
                         // 必须同步 group.position，否则上下键切台会从旧索引 +1（跳到错误频道）
                         group.setPosition(index)
+                        groupIndexState.value = gIdx
                         channel.group(group)
+                        controller.selectGroup(group)
                         controller.selectChannel(channel)
                     }
                 },
+                onDigitChannelNumber = { digits -> selectChannelByGlobalNumber(digits) },
                 onSelectEpg = { index ->
                     val target = channel
                     val data = epgState.value.getOrNull(index)
@@ -491,7 +504,8 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                     }
                 },
                 onChannelFocused = { index ->
-                    val target = groupsState.value.getOrNull(groupIndexState.value)
+                    val focusGroupIdx = if (previewGroupIndexState.value >= 0) previewGroupIndexState.value else groupIndexState.value
+                    val target = groupsState.value.getOrNull(focusGroupIdx)
                         ?.channel
                         ?.filterNotNull()
                         ?.getOrNull(index)
@@ -519,7 +533,14 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 },
                 brightnessHint = brightnessHint.value,
                 volumeHint = volumeHint.value,
-                onBrowseVisibleChange = { browseOpen = it },
+                onBrowseVisibleChange = { open ->
+                    browseOpen = open
+                    if (!open && previewGroupIndexState.value >= 0) {
+                        // 关闭浏览面板：放弃预览组，恢复正在播放的分组与频道节目单
+                        previewGroupIndexState.value = -1
+                        this@LivePlayerActivity.channel?.let { ch -> viewModel.getEpg(ch) }
+                    }
+                },
                 onPlayerOverlayChange = { playerOverlayOpen = it },
                 onCast = {
                     val manager = legacy.playerManager
@@ -739,6 +760,9 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         val target = channels.getOrNull(index) ?: channels.firstOrNull { it != null } ?: return
         groupIndexState.value = visible.indexOf(group).coerceAtLeast(0)
         channelIndexState.value = channels.indexOf(target)
+        // 回写记忆台位在组内的 position（初始 -1 不回写会导致首次上下键切到错误频道）
+        group.setPosition(channels.indexOf(target).coerceAtLeast(0))
+        previewGroupIndexState.value = -1
         controller.selectGroup(group)
         // 必须把频道绑定回所属 Group：LiveConfig.setKeep() 会读 channel.getGroup().isHidden()
         controller.selectChannel(target.group(group))
@@ -945,6 +969,66 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
         runCatching { legacy.player?.removeListener(firstFrameListener) }
         legacy.release()
         super.onDestroy()
+    }
+
+    /** 全局真实台号跨组选台（LiveConfig.findByChannelNumber 返回组下标与组内频道下标）。 */
+    private fun selectChannelByGlobalNumber(digits: String): Boolean {
+        val clean = digits.trim()
+        if (clean.isEmpty() || clean.none { it.isDigit() }) return false
+        val visible = groupsState.value
+        if (visible.isEmpty()) return false
+        val pos = runCatching {
+            com.onefilm.android.tv.api.config.LiveConfig.get().findByChannelNumber(clean, visible)
+        }.getOrNull() ?: return false
+        val gIdx = pos.getOrElse(0) { -1 }
+        val cIdx = pos.getOrElse(1) { -1 }
+        if (gIdx < 0 || cIdx < 0) return false
+        val group = visible.getOrNull(gIdx) ?: return false
+        val target = group.channel?.filterNotNull()?.getOrNull(cIdx) ?: return false
+        previewGroupIndexState.value = -1
+        group.setPosition(cIdx)
+        groupIndexState.value = gIdx
+        channelIndexState.value = group.channel?.indexOf(target) ?: cIdx
+        target.group(group)
+        controller.selectGroup(group)
+        controller.selectChannel(target)
+        return true
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        val mode = runCatching {
+            com.onefilm.android.tv.compose.bridge.ComposeDependencies.settingsDataSource.backgroundMode()
+        }.getOrDefault(1)
+        val supportsPip = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        when (com.onefilm.android.tv.compose.feature.player.BackgroundModePolicy.onUserLeave(mode, supportsPip)) {
+            com.onefilm.android.tv.compose.feature.player.BackgroundModePolicy.LeaveAction.PAUSE -> {
+                pausedByLeavePolicy = true
+                runCatching { legacy.player?.pause() }
+                runCatching { legacy.playerManager?.pause() }
+            }
+            com.onefilm.android.tv.compose.feature.player.BackgroundModePolicy.LeaveAction.KEEP_BACKGROUND -> Unit
+            com.onefilm.android.tv.compose.feature.player.BackgroundModePolicy.LeaveAction.ENTER_PIP -> {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    runCatching {
+                        enterPictureInPictureMode(
+                            android.app.PictureInPictureParams.Builder()
+                                .setAspectRatio(android.util.Rational(16, 9))
+                                .build(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (pausedByLeavePolicy) {
+            pausedByLeavePolicy = false
+            runCatching { legacy.player?.play() }
+        }
     }
 
     /** 退出直播前显式停掉播放与前台服务，避免回到点播后声音还在后台。 */

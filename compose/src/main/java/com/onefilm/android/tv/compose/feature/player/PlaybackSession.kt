@@ -31,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class PlaybackEpisode(val name: String, val url: String)
@@ -180,9 +181,15 @@ object PlaybackSession {
                 isPlaying = false
                 // 自然播完将当前集历史进度归零（已看完标记），下次重进从头播而非从片尾播
                 saveHistory(overridePositionMs = 0L)
+                // 「播完当前集停」定时：本次到点只停播不连播，并自动复位单次标记
+                val stopAfterThis = sleepAfterCurrentEpisode
+                if (stopAfterThis) {
+                    sleepAfterCurrentEpisode = false
+                    sleepTimerLabel = ""
+                }
                 // 自然播完也要自动下一集（片尾标记之外的第二道保险）
                 val context = appContext
-                if (context != null && currentIndex + 1 < queue.size) {
+                if (!stopAfterThis && context != null && currentIndex + 1 < queue.size) {
                     scope.launch {
                         playEpisode(context, currentIndex + 1, ComposeDependencies.playbackResolver)
                     }
@@ -375,13 +382,19 @@ object PlaybackSession {
     }
 
     fun shiftTextOffset(deltaMs: Long) {
-        textOffsetMs = (textOffsetMs + deltaMs).coerceIn(-10_000L, 10_000L)
+        textOffsetMs = (textOffsetMs + deltaMs).coerceIn(-120_000L, 120_000L)
         legacy?.setTextOffset(textOffsetMs)
     }
 
     fun shiftAudioOffset(deltaMs: Long) {
-        audioOffsetMs = (audioOffsetMs + deltaMs).coerceIn(-10_000L, 10_000L)
+        audioOffsetMs = (audioOffsetMs + deltaMs).coerceIn(-120_000L, 120_000L)
         legacy?.setAudioOffset(audioOffsetMs)
+    }
+
+    /** 同步引擎当前真实偏移初值（面板打开或起播后调用，避免菜单显示与实际脱节）。 */
+    fun syncOffsetsFromEngine() {
+        runCatching { textOffsetMs = legacy?.textOffset() ?: textOffsetMs }
+        runCatching { audioOffsetMs = legacy?.audioOffset() ?: audioOffsetMs }
     }
 
     private fun refreshTrackLabels() {
@@ -438,6 +451,7 @@ object PlaybackSession {
         vodYear: String = "",
         vodDesc: String = "",
     ) {
+        val changedContent = key != siteKey || id != vodId
         siteKey = key
         vodId = id
         this.vodYear = vodYear
@@ -447,6 +461,11 @@ object PlaybackSession {
         flagName = flag
         queue = episodes
         currentIndex = index.coerceIn(0, (episodes.size - 1).coerceAtLeast(0))
+        if (changedContent) {
+            // AI 字幕默认关闭（仅运行态会话开关，不写持久偏好）：进入新影片/新播放默认不自动开启识别
+            runCatching { ComposeDependencies.aiSubtitle?.setEnabled(false) }
+            clearSleepTimer()
+        }
         favorite = runCatching { ComposeDependencies.favoriteStore.isFavorite(key, id) }.getOrDefault(false)
     }
 
@@ -518,6 +537,7 @@ object PlaybackSession {
         startMs: Long = 0L,
         headers: Map<String, String> = emptyMap(),
         options: List<PlayOption> = emptyList(),
+        extras: com.onefilm.android.tv.compose.bridge.ResolvedPlaybackExtras? = null,
     ) {
         // 解析失败时个别站点会返回 "null"/空串，交给播放器会触发 okhttp/引擎异常，这里直接拦掉。
         if (url.isBlank() || url.equals("null", ignoreCase = true)) {
@@ -546,7 +566,11 @@ object PlaybackSession {
             chapters = emptyList()
             editions = emptyList()
         }
-        target.start(url, siteKey, title, startMs, headers)
+        if (extras != null) {
+            target.startWithExtras(url, siteKey, title, startMs, headers, extras)
+        } else {
+            target.start(url, siteKey, title, startMs, headers)
+        }
         engineMpv = target.isMpv()
         attachPlayer(target.player)
         target.player?.play()
@@ -554,25 +578,39 @@ object PlaybackSession {
 
     private var playGeneration: Int = 0
     private var playEpisodeJob: kotlinx.coroutines.Job? = null
+    private var preloadJob: kotlinx.coroutines.Job? = null
 
-    fun playEpisode(context: Context, index: Int, resolver: PlaybackResolver, overrideStartMs: Long? = null) {
+    fun playEpisode(
+        context: Context,
+        index: Int,
+        resolver: PlaybackResolver,
+        overrideStartMs: Long? = null,
+        onResult: ((Boolean) -> Unit)? = null,
+    ) {
         resolverRef = resolver
-        val item = queue.getOrNull(index) ?: return
+        val item = queue.getOrNull(index)
+        if (item == null) {
+            onResult?.invoke(false)
+            return
+        }
         val key = siteKey
         val flag = flagName
         error = null
         playEpisodeJob?.cancel()
+        preloadJob?.cancel()
         val generation = ++playGeneration
         playEpisodeJob = scope.launch {
             val resolved = resolvePlayable(resolver, key, flag, item.url)
-            // 代次校验：慢响应回来时若用户已点了别的集/线路，直接丢弃不覆盖新起播
-            if (generation != playGeneration) return@launch
+            // 代次/取消双重校验：用户已切集、退出详情或释放播放器时，慢解析结果绝不覆盖新会话或幽灵起播
+            if (!isActive || generation != playGeneration) return@launch
             if (resolved == null) {
                 error = str(R.string.player_episode_resolve_failed)
+                onResult?.invoke(false)
                 return@launch
             }
             currentIndex = index
             val history = historyStore?.find(key, vodId)
+            if (!isActive || generation != playGeneration) return@launch
             val start = overrideStartMs ?: if (history?.episodeUrl == item.url) {
                 maxOf(history.positionMs, history.openingMs)
             } else {
@@ -584,13 +622,14 @@ object PlaybackSession {
             } else {
                 setMarks(0L, 0L)
             }
-            play(context, resolved.url, start, resolved.headers, resolved.options)
+            play(context, resolved.url, start, resolved.headers, resolved.options, extras = resolved.toPlayExtras())
             // 切集后播放器可能重建或重置参数，这里必须重新应用倍速
             applySpeed(playerHolder)
             if (history?.episodeUrl == item.url && history.speed > 0f) {
                 updateSpeed(history.speed)
             }
             saveHistory()
+            onResult?.invoke(true)
             preloadNext(resolver)
         }
     }
@@ -601,8 +640,11 @@ object PlaybackSession {
         val next = queue.getOrNull(currentIndex + 1) ?: return
         val key = siteKey
         val flag = flagName
-        scope.launch {
+        val generation = playGeneration
+        preloadJob?.cancel()
+        preloadJob = scope.launch {
             val resolved = resolver.resolve(key, flag, next.url) ?: return@launch
+            if (!isActive || generation != playGeneration) return@launch
             // 需要解析的地址预加载代价太大（会起 WebView），等真正切集时再解析
             if (resolved.needParse) return@launch
             legacy?.preloadWithHeaders(resolved.url, key, title, resolved.headers)
@@ -619,10 +661,17 @@ object PlaybackSession {
         val resolved = resolver.resolve(key, flag, episodeUrl) ?: return null
         if (!resolved.needParse) return resolved
         val parseEngine = ComposeDependencies.parseEngine
-        if (!parseEngine.available) return resolved
-        val outcome = parseEngine.parse(episodeUrl, null, resolved.headers, flag, key)
-        if (!outcome.isSuccess) return null
-        return ResolvedPlayback(outcome.url, outcome.headers)
+        // 解析引擎不可用/失败时绝不把未解析的网页地址回退给播放器当媒体播
+        if (!parseEngine.available) return null
+        // 与原生 ParseJob 一致：解析目标用提取后的 resolved.url（result.url.v()），并透传 spider playUrl 路由前缀；
+        // 解析成功后保留站点下发的 format/drm/subs 等 MediaItem 附加参数。
+        val outcome = parseEngine.parseWithRoute(resolved.url, null, resolved.headers, flag, key, resolved.parseRoute)
+        if (!outcome.isSuccess || outcome.url.isBlank()) return null
+        return resolved.copy(
+            url = outcome.url,
+            headers = outcome.headers.ifEmpty { resolved.headers },
+            needParse = false,
+        )
     }
 
     /** 手动解析当前集：engine 为空表示配置里的默认解析。 */
@@ -822,6 +871,99 @@ object PlaybackSession {
         }
     }
 
+    // ---------- 睡眠定时（会话内单任务计时，不写持久化，换影片/停止时复位） ----------
+
+    private var sleepTimerJob: kotlinx.coroutines.Job? = null
+    private var sleepAfterCurrentEpisode: Boolean = false
+    private var sleepDeadlineMs: Long = 0L
+    var sleepTimerLabel by mutableStateOf("")
+
+    val sleepStopAfterEpisodeEnabled: Boolean get() = sleepAfterCurrentEpisode
+
+    fun setSleepTimerMinutes(minutes: Int) {
+        clearSleepTimer()
+        if (minutes <= 0) return
+        sleepDeadlineMs = System.currentTimeMillis() + minutes * 60_000L
+        updateSleepRemainingLabel(minutes)
+        sleepTimerJob = scope.launch {
+            while (true) {
+                val remainMs = sleepDeadlineMs - System.currentTimeMillis()
+                if (remainMs <= 0L) break
+                val waitMs = remainMs.coerceAtMost(30_000L)
+                kotlinx.coroutines.delay(waitMs)
+                if (sleepDeadlineMs <= 0L) break
+                updateSleepRemainingLabel(((sleepDeadlineMs - System.currentTimeMillis() + 59_999L) / 60_000L).toInt())
+            }
+            if (sleepDeadlineMs > 0L) {
+                sleepAfterCurrentEpisode = false
+                saveHistory()
+                pause()
+            }
+            sleepTimerJob = null
+            sleepDeadlineMs = 0L
+            sleepTimerLabel = ""
+        }
+    }
+
+    fun setSleepStopAfterEpisode(enabled: Boolean) {
+        clearSleepTimer()
+        sleepAfterCurrentEpisode = enabled
+        sleepTimerLabel = if (enabled) str(R.string.player_sleep_timer) + " · 1ep" else ""
+    }
+
+    fun clearSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        sleepDeadlineMs = 0L
+        sleepAfterCurrentEpisode = false
+        sleepTimerLabel = ""
+    }
+
+    private fun updateSleepRemainingLabel(minutes: Int) {
+        val m = minutes.coerceAtLeast(1)
+        sleepTimerLabel = "${m}m"
+    }
+
+    /** 播放信息 OSD 数据快照（分辨率/帧率/编码/HDR/内核与软硬解/音轨参数）。 */
+    fun playbackInfoLines(): List<String> {
+        val out = ArrayList<String>()
+        val p = playerHolder
+        val tracks = p?.currentTracks
+        if (tracks != null) {
+            var videoFormat: androidx.media3.common.Format? = null
+            var audioFormat: androidx.media3.common.Format? = null
+            for (g in tracks.groups) {
+                for (i in 0 until g.length) {
+                    if (g.isTrackSelected(i)) {
+                        val f = g.getTrackFormat(i)
+                        if (f.width > 0 && videoFormat == null) videoFormat = f
+                        if (f.channelCount > 0 && audioFormat == null) audioFormat = f
+                    }
+                }
+            }
+            if (videoFormat != null) {
+                val vf = videoFormat
+                val fps = if (vf.frameRate > 0f) String.format(java.util.Locale.US, " · %.1f fps", vf.frameRate) else ""
+                val codec = vf.codecs?.substringAfterLast('.')?.uppercase(java.util.Locale.US).orEmpty()
+                val hdr = when (vf.colorInfo?.colorTransfer) {
+                    androidx.media3.common.C.COLOR_TRANSFER_ST2084 -> " · HDR10"
+                    androidx.media3.common.C.COLOR_TRANSFER_HLG -> " · HLG"
+                    else -> ""
+                }
+                out.add("视频  ${vf.width}×${vf.height}$fps${if (codec.isNotBlank()) " · $codec" else ""}$hdr")
+            }
+            if (audioFormat != null) {
+                val af = audioFormat
+                val ac = af.codecs?.substringAfterLast('.')?.uppercase(java.util.Locale.US).orEmpty()
+                val ch = if (af.channelCount > 0) "${af.channelCount}ch" else ""
+                val sr = if (af.sampleRate > 0) "${af.sampleRate / 1000}kHz" else ""
+                out.add(listOf("音频", ac, ch, sr).filter { it.isNotBlank() }.joinToString(" · "))
+            }
+        }
+        out.add("内核  " + (if (engineMpv) "MPV" else "ExoPlayer") + " · " + decodeLabel)
+        return out
+    }
+
     fun saveHistory(overridePositionMs: Long? = null) {
         val item = queue.getOrNull(currentIndex) ?: return
         val position = overridePositionMs ?: positionMs()
@@ -843,7 +985,18 @@ object PlaybackSession {
         )
     }
 
+    private fun cancelPendingPlayTasks() {
+        // 递增代次 + 取消协程双保险：即便底层阻塞调用不响应取消，回来后也会被代次校验丢弃
+        playGeneration++
+        playEpisodeJob?.cancel()
+        playEpisodeJob = null
+        preloadJob?.cancel()
+        preloadJob = null
+    }
+
     fun stop() {
+        clearSleepTimer()
+        cancelPendingPlayTasks()
         saveHistory()
         playerHolder?.pause()
         playerHolder?.clearMediaItems()
@@ -855,6 +1008,7 @@ object PlaybackSession {
     }
 
     fun release() {
+        cancelPendingPlayTasks()
         saveHistory()
         playerHolder?.removeListener(playerListener)
         playerHolder = null
