@@ -184,6 +184,7 @@ fun SettingsScreen(
     var editDepotLines by remember { mutableStateOf<List<ConfigLine>>(emptyList()) }
     var editDepotTitle by remember { mutableStateOf("") }
     var showClearCacheConfirm by remember { mutableStateOf(false) }
+    var showDeleteAiModelConfirm by remember { mutableStateOf(false) }
     val clearingCacheState = remember { mutableStateOf(false) }
     var showStartupDialog by remember { mutableStateOf(false) }
     var showSearchSites by remember { mutableStateOf(false) }
@@ -961,6 +962,7 @@ fun SettingsScreen(
                         snapshot = snapshot,
                         aiEnabled = aiBridge?.isEnabled() ?: false,
                         savedAddressCount = savedAddressCount,
+                        hasTokenEditor = onEditSubtitleToken != null,
                         onOpen = { settingsOpenCategory.value = it },
                     )
                 } else Column(Modifier.fillMaxSize()) {
@@ -1080,7 +1082,7 @@ fun SettingsScreen(
                 },
             )
             }
-            if (!panelMode) item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
             ConfigBlock(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_wall_url),
@@ -1231,7 +1233,7 @@ fun SettingsScreen(
                 }
             }
             }
-            if (!panelMode) item(span = { GridItemSpan(1) }) {
+            item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
                 ActionRow(stringResource(R.string.settings_wall_switch), snapshot.wallpaperLabel) { refresh { cycleWallpaper() } }
             }
@@ -1413,8 +1415,7 @@ fun SettingsScreen(
                         onClick = {
                             if (!downloadingModel) {
                                 if (aiInstalled) {
-                                    aiModelBridge.delete()
-                                    aiInstalled = false
+                                    showDeleteAiModelConfirm = true
                                 } else {
                                     aiDownloadError = null
                                     aiModelBridge.download(
@@ -2022,15 +2023,31 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
-                ActionRow(
+                ExpandableChoiceRow(
                     title = stringResource(R.string.settings_dv_output),
-                    value = snapshot.dvPolicyLabel,
-                ) { refresh { cycleDolbyVisionPolicy() } }
+                    subtitle = snapshot.dvPolicyLabel,
+                    options = listOf(
+                        "自动" to (snapshot.dvPolicyLabel == "自动"),
+                        "强制支持" to (snapshot.dvPolicyLabel == "强制支持"),
+                        "强制不支持" to (snapshot.dvPolicyLabel == "强制不支持"),
+                    ),
+                ) { index -> refresh { setDolbyVisionPolicy(index) } }
             }
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
-                ActionRow(stringResource(R.string.settings_play_timeout), stringResource(R.string.settings_seconds, snapshot.playTimeoutSeconds)) { refresh { cyclePlayTimeout() } }
+                ExpandableChoiceRow(
+                    title = stringResource(R.string.settings_play_timeout),
+                    subtitle = stringResource(R.string.settings_seconds, snapshot.playTimeoutSeconds),
+                    options = listOf(5, 10, 15, 20, 30, 45, 60)
+                        .let { base -> if (snapshot.playTimeoutSeconds in base) base else (base + snapshot.playTimeoutSeconds).sorted() }
+                        .map { it.toString() + "s" to (snapshot.playTimeoutSeconds == it) },
+                ) { index ->
+                    val secs = listOf(5, 10, 15, 20, 30, 45, 60)
+                        .let { base -> if (snapshot.playTimeoutSeconds in base) base else (base + snapshot.playTimeoutSeconds).sorted() }
+                        .getOrElse(index) { snapshot.playTimeoutSeconds }
+                    refresh { setPlayTimeout(secs) }
+                }
             }
             }
 
@@ -2416,6 +2433,24 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+
+                if (showDeleteAiModelConfirm) {
+                    com.onefilm.android.tv.compose.design.component.AppDialog(
+                        title = "删除识别模型？",
+                        subtitle = "将删除「" + aiLanguageLabel + "」模型文件，删除后再次使用该语种识别需要重新下载。",
+                        onDismiss = { showDeleteAiModelConfirm = false },
+                        useTvCanvas = false,
+                        actions = {
+                            SettingsButton(text = stringResource(R.string.settings_cancel), onClick = { showDeleteAiModelConfirm = false }, modifier = Modifier.weight(1f))
+                            SettingsButton(text = "删除", danger = true, onClick = {
+                                showDeleteAiModelConfirm = false
+                                runCatching { aiModelBridge?.delete() }
+                                aiInstalled = aiModelBridge?.isInstalled() ?: false
+                                snapshot = dataSource.load()
+                            }, modifier = Modifier.weight(1f))
+                        },
+                    ) {}
                 }
 
                 mobileBundleConfirm?.let { bundle ->
@@ -4003,8 +4038,13 @@ private fun MobileSettingsOverview(
     snapshot: SettingsSnapshot,
     aiEnabled: Boolean,
     savedAddressCount: Int,
+    hasTokenEditor: Boolean = true,
     onOpen: (Int) -> Unit,
 ) {
+    val aiTrOn = ComposeDependencies.aiSubtitle?.translationConfig()?.enabled ?: false
+    val aiProv = ComposeDependencies.aiSubtitle?.translationConfig()?.provider ?: -1
+    val softOk = runCatching { ComposeDependencies.settingsDataSource.isSoftDecodeAvailable() }.getOrDefault(true)
+    val cntFor = { id: Int -> settingsItemCount(id, aiTranslateOn = aiTrOn, aiProvider = aiProv, hasTokenEditor = hasTokenEditor, softDecodeOk = softOk) }
     val colors = MaterialTheme.colorScheme
     Column(
         Modifier
@@ -4034,20 +4074,20 @@ private fun MobileSettingsOverview(
             OvGroup(
                 stringResource(R.string.settings_group_media),
                 listOf(
-                    OvRow(3, Icons.Outlined.AutoAwesome, stringResource(R.string.settings_ai_subtitle_short), stringResource(R.string.settings_items_count, settingsItemCount(3))),
-                    OvRow(4, Icons.Outlined.ClosedCaption, stringResource(R.string.settings_subtitle), stringResource(R.string.settings_items_count, settingsItemCount(4))),
-                    OvRow(5, Icons.Outlined.ChatBubbleOutline, stringResource(R.string.settings_danmaku), stringResource(R.string.settings_items_count, settingsItemCount(5))),
-                    OvRow(6, Icons.Outlined.PlayCircleOutline, stringResource(R.string.settings_playback), stringResource(R.string.settings_items_count, settingsItemCount(6))),
-                    OvRow(7, Icons.Outlined.VolumeUp, stringResource(R.string.settings_audio), stringResource(R.string.settings_items_count, settingsItemCount(7))),
-                    OvRow(8, Icons.Outlined.Search, stringResource(R.string.settings_search), stringResource(R.string.settings_items_count, settingsItemCount(8))),
+                    OvRow(3, Icons.Outlined.AutoAwesome, stringResource(R.string.settings_ai_subtitle_short), stringResource(R.string.settings_items_count, cntFor(3))),
+                    OvRow(4, Icons.Outlined.ClosedCaption, stringResource(R.string.settings_subtitle), stringResource(R.string.settings_items_count, cntFor(4))),
+                    OvRow(5, Icons.Outlined.ChatBubbleOutline, stringResource(R.string.settings_danmaku), stringResource(R.string.settings_items_count, cntFor(5))),
+                    OvRow(6, Icons.Outlined.PlayCircleOutline, stringResource(R.string.settings_playback), stringResource(R.string.settings_items_count, cntFor(6))),
+                    OvRow(7, Icons.Outlined.VolumeUp, stringResource(R.string.settings_audio), stringResource(R.string.settings_items_count, cntFor(7))),
+                    OvRow(8, Icons.Outlined.Search, stringResource(R.string.settings_search), stringResource(R.string.settings_items_count, cntFor(8))),
                 ),
             ),
             OvGroup(
                 stringResource(R.string.settings_group_system),
                 listOf(
-                    OvRow(2, Icons.Outlined.Palette, stringResource(R.string.settings_appearance), stringResource(R.string.settings_items_count, settingsItemCount(2))),
-                    OvRow(9, Icons.Outlined.Storage, stringResource(R.string.settings_storage), stringResource(R.string.settings_items_count, settingsItemCount(9))),
-                    OvRow(10, Icons.Outlined.Info, stringResource(R.string.settings_about), stringResource(R.string.settings_items_count, settingsItemCount(10))),
+                    OvRow(2, Icons.Outlined.Palette, stringResource(R.string.settings_appearance), stringResource(R.string.settings_items_count, cntFor(2))),
+                    OvRow(9, Icons.Outlined.Storage, stringResource(R.string.settings_storage), stringResource(R.string.settings_items_count, cntFor(9))),
+                    OvRow(10, Icons.Outlined.Info, stringResource(R.string.settings_about), stringResource(R.string.settings_items_count, cntFor(10))),
                 ),
             ),
         )
@@ -4134,17 +4174,23 @@ private fun MobileSettingsOverview(
  * 每个子页的「设置项」数量（总览行显示「共 N 项设置」）：
  * 按各子页当前的基础布局逐项数出来，条件出现的项（如翻译开启后的更多行）不计入。
  */
-private fun settingsItemCount(index: Int): Int = when (index) {
-    1 -> 7   // 点播/直播/EPG/壁纸/弹幕/MTranServer/AI 字幕模型
-    2 -> 7   // 启动页/外观主题/壁纸切换/海报样式/隐身模式/DoH + 界面语言
-    3 -> 4   // 实时识别/识别语言/识别模型/字幕翻译
-    4 -> 5   // 位置/颜色/描边/大小/样式
-    5 -> 15  // 显示 3 + 外观 5 + 行为 7
-    6 -> 9   // 广告过滤/直播频道收藏/播放引擎/后台播放/缓冲区/渲染方式/隧道解码/Dolby Vision/播放超时
-    7 -> 2   // 输出方式 + 视频偏软解
-    8 -> 5   // 搜索线程/参与站点 + 预加载 3
-    9 -> 8   // 缓存大小/历史保留/清除缓存/导出诊断/自定义 UA/重置 UA/检查更新/强制升级
-    10 -> 7  // 版本/最新版本/渠道/检查更新/官网/GitHub 项目/联系我们
+private fun settingsItemCount(index: Int, aiTranslateOn: Boolean = false, aiProvider: Int = -1, hasTokenEditor: Boolean = false, softDecodeOk: Boolean = true): Int = when (index) {
+    1 -> 7 + 2  // 点播/直播/EPG/壁纸/弹幕/MTranServer/AI 字幕模型 + 跨端迁移/同步 2 行
+    2 -> 7      // 启动页/外观主题/壁纸切换/海报样式/隐身模式/DoH/界面语言（壁纸切换已恢复显示）
+    3 -> {
+        // 实时识别/识别语言/模型状态行/模型下载按钮/字幕翻译/测试翻译/字幕位置/颜色/大小/描边/加粗/字体（12 行基础）
+        var n = 12
+        if (aiTranslateOn) n += 2  // 翻译服务、字幕样式（双语/译文）
+        if (aiProvider == 2) n += 2 // 思考模式、上下文（仅大模型显示）
+        n
+    }
+    4 -> 5 + (if (hasTokenEditor) 1 else 0)  // 位置/颜色/Token/描边/大小/样式
+    5 -> 15
+    6 -> 9
+    7 -> 1 + (if (softDecodeOk) 1 else 0)    // 输出方式直通/软解 + 视频偏软解（有软解库时显示）
+    8 -> 5
+    9 -> 9   // 缓存占用(只读)/缓存大小/历史/清缓存/导出/自定义UA/重置UA/检查/强制升级 = 9 行
+    10 -> 5  // 版本三合一卡1 + 检查更新按钮1 + 官网/GitHub/联系我们 = 5 行
     else -> 0
 }
 
