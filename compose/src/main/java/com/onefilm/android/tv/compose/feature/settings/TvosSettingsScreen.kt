@@ -1666,11 +1666,17 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 val bridge = ComposeDependencies.aiSubtitle
                                                 when (current.label) {
                                                     "实时识别" -> {
-                                                        runCatching {
-                                                            ComposeDependencies.settingsDataSource.setAiSubtitleEnabled(next)
+                                                        val ready = runCatching { bridge?.available == true }.getOrDefault(false)
+                                                        if (next && !ready) {
+                                                            aiEnabled = false
+                                                            toggles.remove(key)
+                                                            snapshot = runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+                                                            tipMessage = "请先下载当前语种的识别模型后再开启实时识别"
+                                                        } else {
+                                                            runCatching { bridge?.setEnabled(next) }
+                                                            runCatching { ComposeDependencies.settingsDataSource.setAiSubtitleEnabled(next) }
+                                                            aiEnabled = bridge?.isEnabled() == true
                                                         }
-                                                        runCatching { bridge?.setEnabled(next) }
-                                                        aiEnabled = next
                                                     }
                                                     "字幕翻译" -> {
                                                         runCatching { bridge?.setTranslationEnabled(next) }
@@ -2177,6 +2183,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                         currentCode = aiLanguage,
                                         installedCodes = aiInstalledCodes,
                                         downloadingCode = aiModelBridge?.downloadingCode?.value,
+                                        queuedCodes = aiModelBridge?.queuedCodes?.value ?: emptyList(),
+                                        onCancelQueue = { code -> aiModelBridge?.cancelQueued(code) },
                                         progressPct = aiModelBridge?.progressPct?.value ?: 0,
                                         error = aiDownloadError,
                                         onDownload = { code ->

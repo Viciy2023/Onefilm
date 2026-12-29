@@ -83,6 +83,8 @@ fun TvosAiModelLibrary(
     error: String?,
     onDownload: (String) -> Unit,
     onDelete: (String) -> Unit,
+    queuedCodes: List<String> = emptyList(),
+    onCancelQueue: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     actionModifier: Modifier = Modifier,
 ) {
@@ -125,6 +127,7 @@ fun TvosAiModelLibrary(
                     val isCurrent = model.code == currentCode
                     val installed = model.code in installedCodes
                     val isDownloading = model.code == downloadingCode
+                    val isQueued = !isDownloading && model.code in queuedCodes
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -159,6 +162,7 @@ fun TvosAiModelLibrary(
                         Text(
                             text = when {
                                 isDownloading -> "$progressPct%"
+                                isQueued -> "排队中"
                                 installed -> "已安装"
                                 else -> "未安装"
                             },
@@ -178,6 +182,11 @@ fun TvosAiModelLibrary(
                             focusForeground = p.focusFg,
                             onClick = {
                                 if (isDownloading) return@TvosFocusable
+                                if (isQueued) {
+                                    // 已排队行再次点击取消排队：通过 onDownload 透传空或取消由调用方处理 -> 这里调用 onCancelQueue
+                                    onCancelQueue(model.code)
+                                    return@TvosFocusable
+                                }
                                 if (installed) onDelete(model.code) else onDownload(model.code)
                             },
                             modifier = if (index == 0) actionModifier else Modifier,
@@ -185,6 +194,7 @@ fun TvosAiModelLibrary(
                             Text(
                                 text = when {
                                     isDownloading -> "$progressPct%"
+                                    isQueued -> "取消排队"
                                     installed -> "删除"
                                     else -> "下载"
                                 },
