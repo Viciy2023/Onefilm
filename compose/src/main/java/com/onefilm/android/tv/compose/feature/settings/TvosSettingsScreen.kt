@@ -1832,20 +1832,21 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 .fillMaxWidth()
                                                 .weight(1f)
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .background(pSeg.sel),
+                                                .background(pSeg.card)
+                                                .border(1.dp, pSeg.ring, RoundedCornerShape(12.dp)),
                                         ) {
                                             Column(
                                                 modifier = Modifier
                                                     .fillMaxSize()
                                                     .verticalScroll(rememberScrollState())
-                                                    .padding(8.dp),
-                                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                                    .padding(10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(5.dp),
                                             ) {
                                                 aiLanguageDisplayGroups.forEach { group ->
                                                     val groupOptions = group.options
                                                     Text(
                                                         text = group.title,
-                                                        style = TvosType.value.copy(fontSize = 26.sp),
+                                                        style = TvosType.value.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
                                                         color = pSeg.label2,
                                                         modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                                                     )
@@ -1875,12 +1876,12 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                                     },
                                                                 ) {
                                                                     Box(
-                                                                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                                                                        modifier = Modifier.fillMaxWidth().height(44.dp),
                                                                         contentAlignment = Alignment.Center,
                                                                     ) {
                                                                         Text(
                                                                             text = option.label,
-                                                                            style = TvosType.body.copy(fontSize = 28.sp),
+                                                                            style = TvosType.body.copy(fontSize = 22.sp),
                                                                             maxLines = 1,
                                                                             overflow = TextOverflow.Ellipsis,
                                                                             color = LocalContentColor.current,
@@ -1898,7 +1899,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                         }
                                     } else if (current.options.isEmpty()) {
                                         Text(tvosText(current.value), style = TvosType.value, color = p.label2)
-                                    } else if (current.options.size <= 6) {
+                                    } else if (current.options.size <= 5) {
                                         TvosSegmentedControl(
                                             options = current.options,
                                             selectedIndex = SettingValueRules.resolveOptionIndex(selectedValue, current.options),

@@ -87,9 +87,27 @@ fun TvosAiModelLibrary(
     actionModifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // 选择框占满「第三栏顶标题与下方说明行之间」的全部剩余高度（同网络接口的已保存线路框），
-        // 模型行超出时只在框内上下滑动，由遥控器上下移动焦点自动带入。
+    val currentLabel = options.firstOrNull { it.code == currentCode }?.label ?: currentCode
+    val installedCount = options.count { it.code in installedCodes }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 顶部状态卡（对齐确认预览）：当前使用语种 + 已安装数量，黑白灰浅底细边
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(p.icoBg)
+                .border(1.dp, p.ring, RoundedCornerShape(12.dp))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("当前：$currentLabel", style = TvosType.value.copy(fontSize = 22.sp), color = p.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("已安装 $installedCount / ${options.size}", style = TvosType.hint.copy(fontSize = 17.sp), color = p.label2)
+            }
+            Text("模型库", style = TvosType.hint.copy(fontSize = 17.sp), color = p.label2)
+        }
+        // 模型列表独立白框（weight(1f) 只在框内滚动，不挤占底部说明）
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -110,14 +128,13 @@ fun TvosAiModelLibrary(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 18.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
+                            .padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             text = model.label,
-                            style = TvosType.value.copy(fontSize = 24.sp),
-                            // 暗色主题下这里没有 TvosFocusable 提供 LocalContentColor，必须显式给白色。
+                            style = TvosType.value.copy(fontSize = 22.sp),
                             color = p.label,
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
@@ -125,16 +142,17 @@ fun TvosAiModelLibrary(
                         )
                         Text(
                             text = model.sizeLabel.ifBlank { "—" },
-                            style = TvosType.hint.copy(fontSize = 25.sp),
+                            style = TvosType.hint.copy(fontSize = 19.sp),
                             color = p.label2,
                         )
                         if (isCurrent) {
                             Text(
                                 text = "当前",
-                                style = TvosType.hint.copy(fontSize = 25.sp),
-                                color = p.label2,
+                                style = TvosType.hint.copy(fontSize = 16.sp),
+                                color = p.label,
                                 modifier = Modifier
-                                    .border(1.dp, p.label3, RoundedCornerShape(9.dp))
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(p.icoBg)
                                     .padding(horizontal = 7.dp, vertical = 2.dp),
                             )
                         }
@@ -144,19 +162,20 @@ fun TvosAiModelLibrary(
                                 installed -> "已安装"
                                 else -> "未安装"
                             },
-                            style = TvosType.hint.copy(fontSize = 25.sp),
+                            style = TvosType.hint.copy(fontSize = 19.sp),
                             color = when {
                                 isDownloading -> p.label
-                                installed -> p.green
+                                installed -> p.label2
                                 else -> p.label3
                             },
-                            modifier = Modifier.widthIn(min = 44.dp),
+                            modifier = Modifier.widthIn(min = 48.dp),
                         )
-                        // 每行一个独立按钮：未安装 → 下载；已安装 → 删除；下载中 → 进度。
                         TvosFocusable(
                             enabled = !isDownloading,
-                            shape = RoundedCornerShape(9.dp),
-                            baseColor = if (installed) Color.Transparent else p.card,
+                            shape = RoundedCornerShape(8.dp),
+                            baseColor = if (installed) p.card else p.icoBg,
+                            focusBackground = p.focus,
+                            focusForeground = p.focusFg,
                             onClick = {
                                 if (isDownloading) return@TvosFocusable
                                 if (installed) onDelete(model.code) else onDownload(model.code)
@@ -169,15 +188,14 @@ fun TvosAiModelLibrary(
                                     installed -> "删除"
                                     else -> "下载"
                                 },
-                                style = TvosType.hint.copy(fontSize = 25.sp),
+                                style = TvosType.hint.copy(fontSize = 19.sp),
                                 color = when {
-                                    isDownloading -> p.label2
-                                    installed -> Color(0xFFFF453A)
-                                    // 聚焦时底色反白，文字必须用反色，否则下载按钮会白字白底看不见。
                                     focused -> p.focusFg
+                                    isDownloading -> p.label2
+                                    installed -> Color(0xFFD70015)
                                     else -> p.label
                                 },
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
                     }
@@ -185,7 +203,7 @@ fun TvosAiModelLibrary(
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 2.dp)
+                                .padding(horizontal = 16.dp, vertical = 2.dp)
                                 .height(3.dp)
                                 .clip(RoundedCornerShape(2.dp))
                                 .background(p.track),
@@ -194,7 +212,7 @@ fun TvosAiModelLibrary(
                                 Modifier
                                     .fillMaxWidth((progressPct.coerceIn(0, 100) / 100f))
                                     .fillMaxHeight()
-                                    .background(p.focus),
+                                    .background(p.label),
                             )
                         }
                     }
@@ -202,25 +220,25 @@ fun TvosAiModelLibrary(
                         Spacer(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp)
+                                .padding(horizontal = 16.dp)
                                 .height(1.dp)
-                                .background(p.track),
+                                .background(p.sep),
                         )
                     }
                 }
             }
         }
         error?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = TvosType.hint.copy(fontSize = 25.sp), color = Color(0xFFFF453A))
+            Text(it, style = TvosType.hint.copy(fontSize = 18.sp), color = Color(0xFFD70015))
         }
         Text(
-            text = "每行独立下载/删除；「当前」是正在使用的识别语言模型。下载进度显示在该行。",
-            style = TvosType.hint.copy(fontSize = 25.sp),
+            text = "每行独立下载/删除；「当前」是正在使用的识别语言模型。",
+            style = TvosType.hint.copy(fontSize = 17.sp, lineHeight = 22.sp),
             color = p.label3,
         )
         Text(
             text = "各翻译服务支持的语种不同，具体支持列表请查看「翻译服务」设置项。",
-            style = TvosType.hint.copy(fontSize = 22.sp, lineHeight = 28.sp),
+            style = TvosType.hint.copy(fontSize = 17.sp, lineHeight = 22.sp),
             color = p.label3,
         )
     }
