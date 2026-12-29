@@ -10,14 +10,12 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.widget.Toolbar;
 import androidx.viewbinding.ViewBinding;
 
-import com.onefilm.android.tv.R;
 import com.onefilm.android.tv.databinding.ActivityFileBinding;
-import com.onefilm.android.tv.databinding.DialogSubtitleApiBinding;
+import com.onefilm.android.tv.mobileui.MobileFolderPickerHost;
 import com.onefilm.android.tv.ui.adapter.FileAdapter;
 import com.onefilm.android.tv.ui.base.BaseActivity;
 import com.onefilm.android.tv.utils.PermissionUtil;
 import com.github.catvod.utils.Path;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -28,8 +26,7 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
     private ActivityFileBinding mBinding;
     private FileAdapter mAdapter;
     private File dir;
-    private File navRoot;
-    private boolean pickingRoot = true;
+    private File browseRoot;
 
     @Override
     protected ViewBinding getBinding() {
@@ -57,25 +54,79 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
         mBinding.toolbar.setBackgroundColor(bg);
         mBinding.toolbar.setNavigationIconTint(labelColor(dark));
         mBinding.title.setTextColor(labelColor(dark));
-        mBinding.title.setText(pickingRoot ? "选择目录路径" : (dir != null ? dir.getAbsolutePath() : ""));
+        mBinding.title.setText(dir != null ? dir.getAbsolutePath() : "选择目录");
         mAdapter.setThemeColors(cardColor(dark), labelColor(dark), label2Color(dark), borderColor(dark), iconColor(dark));
     }
 
     private void setRecyclerView() {
         mBinding.recycler.setHasFixedSize(true);
         mBinding.recycler.setAdapter(mAdapter = new FileAdapter(this));
+        applyTheme();
     }
 
     private void checkPermission() {
-        PermissionUtil.requestFile(this, allGranted -> showRootPicker());
+        PermissionUtil.requestFile(this, allGranted -> showFolderPicker());
     }
 
-    private void update(File dir) {
-        this.dir = dir;
+    private void refreshList() {
         applyTheme();
-        mBinding.recycler.scrollToPosition(0);
-        mAdapter.addAll(Path.list(dir));
+        mBinding.title.setText(dir.getAbsolutePath());
+        List<FileAdapter.Item> rows = new ArrayList<>();
+        rows.add(new FileAdapter.Item(null, "选择其他目录…", dir.getAbsolutePath(), "change_dir", true));
+        for (File f : Path.list(dir)) {
+            rows.add(new FileAdapter.Item(f, f.getName(), null, null, f.isDirectory()));
+        }
+        mAdapter.addItems(rows);
         mBinding.progressLayout.showContent(true, mAdapter.getItemCount());
+    }
+
+    private void showFolderPicker() {
+        applyTheme();
+        String initial = dir != null ? dir.getAbsolutePath() : Path.root().getAbsolutePath();
+        MobileFolderPickerHost.show(this, initial, new MobileFolderPickerHost.Callback() {
+            @Override
+            public void onDismiss() {
+                applyTheme();
+            }
+
+            @Override
+            public void onPick(String path) {
+                if (path == null || path.trim().isEmpty()) return;
+                File target = new File(path.trim());
+                if (!target.isDirectory() || !target.canRead()) {
+                    android.widget.Toast.makeText(FileActivity.this, "目录不存在或无读取权限，请重新选择", android.widget.Toast.LENGTH_SHORT).show();
+                    showFolderPicker();
+                    return;
+                }
+                browseRoot = target;
+                dir = target;
+                mBinding.recycler.scrollToPosition(0);
+                refreshList();
+            }
+        });
+    }
+
+    private void update(File target) {
+        if (target == null || !target.isDirectory()) return;
+        dir = target;
+        mBinding.recycler.scrollToPosition(0);
+        refreshList();
+    }
+
+    @Override
+    public void onSpecialItemClick(String actionId) {
+        if ("change_dir".equals(actionId)) showFolderPicker();
+    }
+
+    @Override
+    public void onItemClick(File file) {
+        if (file == null) return;
+        if (file.isDirectory()) {
+            update(file);
+        } else {
+            setResult(RESULT_OK, new Intent().setData(Uri.fromFile(file)));
+            finish();
+        }
     }
 
     @Override
@@ -86,15 +137,21 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
 
     @Override
     protected void onBackInvoked() {
-        if (pickingRoot || dir == null) {
-            super.onBackInvoked();
-        } else if (navRoot != null && (dir.equals(navRoot) || dir.getParentFile() == null)) {
-            showRootPicker();
-        } else {
+        if (dir != null && browseRoot != null && !dir.equals(browseRoot) && dir.getParentFile() != null) {
             update(dir.getParentFile());
+        } else if (dir != null) {
+            showFolderPicker();
+        } else {
+            super.onBackInvoked();
         }
     }
-    // 与 TvosLightPalette / TvosDarkPalette 色值一一对应的主题色（不改 token 本身）
+
+    @Override
+    protected void onDestroy() {
+        MobileFolderPickerHost.dismiss(this);
+        super.onDestroy();
+    }
+    // 与 TvosLightPalette / TvosDarkPalette 色值一致的主题色（适配 App 当前明暗主题）
     private boolean isDarkTheme() {
         int mode = com.github.catvod.utils.Prefers.getInt("compose_theme_mode", 0);
         if (mode == 1) return true;
@@ -111,100 +168,4 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
     private int focusFgColor(boolean dark) { return dark ? 0xFF000000 : 0xFFFFFFFF; }
     private int borderColor(boolean dark) { return dark ? 0x1AFFFFFF : 0x1A3C3C43; }
     private int iconColor(boolean dark) { return dark ? 0xFFD1D1D6 : 0xFF3A3A3C; }
-    private List<FileAdapter.Item> buildRootEntries() {
-        List<FileAdapter.Item> out = new ArrayList<>();
-        File internal = Path.root();
-        out.add(new FileAdapter.Item(internal, "内部存储", internal.getAbsolutePath(), null, true));
-        File storageDir = new File("/storage");
-        File[] mounts = storageDir.listFiles();
-        if (mounts != null) {
-            java.util.Arrays.sort(mounts);
-            for (File f : mounts) {
-                String n = f.getName();
-                if ("emulated".equals(n) || "self".equals(n)) continue;
-                if (f.isDirectory() && f.canRead()) {
-                    out.add(new FileAdapter.Item(f, "外置存储 / U盘", f.getAbsolutePath(), null, true));
-                }
-            }
-        }
-        out.add(new FileAdapter.Item(null, "自定义路径…", "手动输入完整目录路径打开", "custom_path", true));
-        return out;
-    }
-
-    private void showRootPicker() {
-        pickingRoot = true;
-        dir = null;
-        navRoot = null;
-        applyTheme();
-        mAdapter.addItems(buildRootEntries());
-        mBinding.progressLayout.showContent(true, mAdapter.getItemCount());
-    }
-
-    private void openDirectory(File target) {
-        if (target == null || !target.isDirectory() || !target.canRead()) {
-            android.widget.Toast.makeText(this, "目录不存在或无读取权限，请检查路径", android.widget.Toast.LENGTH_SHORT).show();
-            return;
-        }
-        openDirectory(target, target);
-    }
-
-    private void openDirectory(File target, File rootDir) {
-        pickingRoot = false;
-        navRoot = rootDir != null ? rootDir : target;
-        update(target);
-    }
-
-    private void showCustomPathDialog() {
-        final DialogSubtitleApiBinding dialogBinding = DialogSubtitleApiBinding.inflate(getLayoutInflater());
-        boolean dark = isDarkTheme();
-        androidx.appcompat.view.ContextThemeWrapper ctx = new androidx.appcompat.view.ContextThemeWrapper(
-                this, dark ? com.google.android.material.R.style.Theme_Material3_Dark : com.google.android.material.R.style.Theme_Material3_Light);
-        dialogBinding.text.setHint("输入完整目录路径，如 /storage/emulated/0/Movies");
-        dialogBinding.text.setText(Path.root().getAbsolutePath());
-        dialogBinding.text.setSelection(dialogBinding.text.getText().length());
-        new MaterialAlertDialogBuilder(ctx)
-                .setTitle("自定义目录路径")
-                .setView(dialogBinding.getRoot())
-                .setPositiveButton(R.string.dialog_positive, (d, w) -> {
-                    String raw = dialogBinding.text.getText() == null ? "" : dialogBinding.text.getText().toString().trim();
-                    openCustomPath(raw);
-                })
-                .setNegativeButton(R.string.dialog_negative, null)
-                .show();
-    }
-
-    private void openCustomPath(String raw) {
-        if (raw == null || raw.trim().isEmpty()) {
-            android.widget.Toast.makeText(this, "请输入目录路径", android.widget.Toast.LENGTH_SHORT).show();
-            return;
-        }
-        String path = raw.trim().replaceFirst("^file:/+", "/");
-        File f = new File(path);
-        if (!f.isAbsolute()) f = new File(Path.root(), path);
-        if (!f.isDirectory() || !f.canRead()) {
-            android.widget.Toast.makeText(this, "目录不存在或无法读取：" + path, android.widget.Toast.LENGTH_SHORT).show();
-            return;
-        }
-        openDirectory(f, f);
-    }
-
-    @Override
-    public void onSpecialItemClick(String actionId) {
-        if ("custom_path".equals(actionId)) showCustomPathDialog();
-    }
-
-    @Override
-    public void onItemClick(File file) {
-        if (file == null) return;
-        if (pickingRoot) {
-            openDirectory(file, file);
-            return;
-        }
-        if (file.isDirectory()) {
-            update(file);
-        } else {
-            setResult(RESULT_OK, new Intent().setData(Uri.fromFile(file)));
-            finish();
-        }
-    }
 }

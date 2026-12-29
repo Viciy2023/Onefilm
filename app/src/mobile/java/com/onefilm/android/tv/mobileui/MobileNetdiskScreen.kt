@@ -850,7 +850,7 @@ private fun MobileDriveDialog(
 
 /** 手机端目录选择：只列目录，点选进入，底部确认当前目录。 */
 @Composable
-private fun MobileFolderPicker(
+internal fun MobileFolderPicker(
     initial: String,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
