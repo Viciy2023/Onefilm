@@ -75,6 +75,7 @@ public class SubtitleSetting {
 
     public static void putSearchToken(String token) {
         Prefers.put("subtitle_search_token", token);
+     notifyStyleChanged();
     }
 
     public static int getStyleMode() {
@@ -84,6 +85,7 @@ public class SubtitleSetting {
 
     public static void putStyleMode(int style) {
         Prefers.put("subtitle_style", Math.clamp(style, STYLE_ORIGINAL, STYLE_CUSTOM));
+     notifyStyleChanged();
     }
 
     public static boolean isSystemStyle() {
@@ -112,6 +114,7 @@ public class SubtitleSetting {
 
     public static void putScale(float value) {
         Prefers.put("subtitle_scale", Math.clamp(value, MIN_SCALE, MAX_SCALE));
+     notifyStyleChanged();
     }
 
     public static float getPosition() {
@@ -122,14 +125,20 @@ public class SubtitleSetting {
 
     public static void putPosition(float value) {
         Prefers.put("subtitle_position", Math.clamp(value, MIN_POSITION, MAX_POSITION));
+     notifyStyleChanged();
     }
 
     public static int getTextBaseColor() {
         return Prefers.getInt("subtitle_foreground_color", DEFAULT_TEXT_COLOR);
     }
 
+    public static void notifyStyleChanged() {
+        com.onefilm.android.tv.player.subtitle.OutlineSubtitleView.refreshAll();
+    }
+
     public static void putTextColor(int color) {
         Prefers.put("subtitle_foreground_color", color);
+     notifyStyleChanged();
     }
 
     public static int getTextColor() {
@@ -142,6 +151,7 @@ public class SubtitleSetting {
 
     public static void putTextOpacity(float opacity) {
         Prefers.put("subtitle_foreground_opacity", clampOpacity(opacity));
+     notifyStyleChanged();
     }
 
     public static int getBackgroundBaseColor() {
@@ -150,6 +160,7 @@ public class SubtitleSetting {
 
     public static void putBackgroundColor(int color) {
         Prefers.put("subtitle_background_color", color);
+     notifyStyleChanged();
     }
 
     public static int getBackgroundColor() {
@@ -162,6 +173,7 @@ public class SubtitleSetting {
 
     public static void putBackgroundOpacity(float opacity) {
         Prefers.put("subtitle_background_opacity", clampOpacity(opacity));
+     notifyStyleChanged();
     }
 
     public static int getEdgeType() {
@@ -170,6 +182,7 @@ public class SubtitleSetting {
 
     public static void putEdgeType(int edgeType) {
         Prefers.put("subtitle_edge_type", Math.clamp(edgeType, CaptionStyleCompat.EDGE_TYPE_NONE, CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW));
+     notifyStyleChanged();
     }
 
     public static int getEdgeBaseColor() {
@@ -178,6 +191,7 @@ public class SubtitleSetting {
 
     public static void putEdgeColor(int color) {
         Prefers.put("subtitle_edge_color", color);
+     notifyStyleChanged();
     }
 
     public static int getEdgeColor() {
@@ -190,6 +204,7 @@ public class SubtitleSetting {
 
     public static void putEdgeOpacity(float opacity) {
         Prefers.put("subtitle_edge_opacity", clampOpacity(opacity));
+     notifyStyleChanged();
     }
 
     public static float getEdgeWidth() {
@@ -198,6 +213,7 @@ public class SubtitleSetting {
 
     public static void putEdgeWidth(float value) {
         Prefers.put("subtitle_edge_width", Math.clamp(value, MIN_EDGE_WIDTH, MAX_EDGE_WIDTH));
+     notifyStyleChanged();
     }
 
     public static float getShadow() {
@@ -206,6 +222,7 @@ public class SubtitleSetting {
 
     public static void putShadow(float value) {
         Prefers.put("subtitle_shadow", Math.clamp(value, MIN_SHADOW, MAX_SHADOW));
+     notifyStyleChanged();
     }
 
     public static int getSecondaryMode() {
@@ -214,6 +231,7 @@ public class SubtitleSetting {
 
     public static void putSecondaryMode(int mode) {
         Prefers.put("subtitle_secondary_track", Math.clamp(mode, SECONDARY_MODE_DEFAULT, SECONDARY_MODE_AUTO));
+     notifyStyleChanged();
     }
 
     public static float getSecondaryPosition() {
@@ -222,6 +240,7 @@ public class SubtitleSetting {
 
     public static void putSecondaryPosition(float value) {
         Prefers.put("subtitle_secondary_position", Math.clamp(value, MIN_SECONDARY_POSITION, MAX_SECONDARY_POSITION));
+     notifyStyleChanged();
     }
 
     @Nullable
@@ -231,6 +250,7 @@ public class SubtitleSetting {
 
     public static void putFont(@Nullable ExternalFont.Item font) {
         Prefers.put("subtitle_font", font == null ? "" : font.fileName());
+     notifyStyleChanged();
     }
 
     @Nullable

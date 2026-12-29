@@ -57,6 +57,23 @@ object PlaybackLogicRules {
     @JvmStatic
     fun shouldKeepSessionDanmakuOnSwitch(previousSessionShow: Boolean): Boolean = previousSessionShow
 
+    /** 音频软解生效判定：播放器内菜单切软解 或 设置开启「音频偏软解」任一满足即优先软解。 */
+    @JvmStatic
+    fun effectiveAudioSoft(menuSoft: Boolean, preferAudioSoft: Boolean): Boolean = menuSoft || preferAudioSoft
+
+    /** 视频软解生效判定：菜单切软解 或 设置开启「视频偏软解」任一满足即优先软解。 */
+    @JvmStatic
+    fun effectiveVideoSoft(menuSoft: Boolean, preferVideoSoft: Boolean): Boolean = menuSoft || preferVideoSoft
+
+    /** 字幕描边宽度档位换算像素：0→0（无描边）；1→1.5dp、2→3dp、4→6dp（乘屏幕 density）。 */
+    @JvmStatic
+    fun subtitleOutlinePx(edgeWidth: Float, density: Float): Float =
+        (edgeWidth.coerceIn(0f, 6f) * 1.5f * density.coerceAtLeast(1f))
+
+    /** 字幕颜色选择联动：颜色生效需要自定义样式（常量 2 = SubtitleSetting.STYLE_CUSTOM）。 */
+    @JvmStatic
+    fun subtitleStyleAfterColorPick(currentStyle: Int): Int = 2
+
     /** 片头仅在不超过全片 20% 的合理片头区间内自动跳过。 */
     @JvmStatic
     fun shouldSkipOpening(openingMs: Long, durationMs: Long): Boolean =

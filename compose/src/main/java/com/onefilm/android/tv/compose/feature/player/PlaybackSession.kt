@@ -314,10 +314,16 @@ object PlaybackSession {
         }
 
     fun toggleRenderMode() {
-        textureRender = !textureRender
-        legacy?.setRender(if (textureRender) 1 else 0)
-        // 回写持久化偏好，避免下次进入被旧设置覆盖
-        runCatching { ComposeDependencies.settingsDataSource.setRenderTexture(textureRender) }
+        applyRenderMode(!textureRender, persist = true)
+    }
+
+    /** 统一更新会话内渲染模式（供设置页与播放器内切换共用），使当前播放会话立即响应无需重启 App。 */
+    fun applyRenderMode(texture: Boolean, persist: Boolean = true) {
+        textureRender = texture
+        runCatching { legacy?.setRender(if (texture) 1 else 0) }
+        if (persist) {
+            runCatching { ComposeDependencies.settingsDataSource.setRenderTexture(texture) }
+        }
     }
 
     fun cycleResizeMode() {

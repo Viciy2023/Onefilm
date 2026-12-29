@@ -26,6 +26,7 @@ import io.github.assrender.AssHandler;
 import io.github.assrender.SubtitleOverlayView;
 import com.onefilm.android.tv.player.subtitle.AndroidFontConfig;
 import com.onefilm.android.tv.player.subtitle.ExternalFont;
+import com.onefilm.android.tv.setting.DecodeSetting;
 import com.onefilm.android.tv.setting.PlayerSetting;
 import com.onefilm.android.tv.setting.SubtitleSetting;
 
@@ -59,8 +60,10 @@ final class ExoPlayerSession {
 
     ExoPlayerSession(int decode, Player.Listener listener, AudioProcessor audioProcessor) {
         this.initialDecode = decode;
-        this.initialAudioSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT;
-        this.initialVideoSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT;
+        boolean initialAudioSoftFlag = com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.effectiveAudioSoft(decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT, DecodeSetting.isAudioPrefer());
+        boolean initialVideoSoftFlag = com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.effectiveVideoSoft(decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT, DecodeSetting.isVideoPrefer());
+        this.initialAudioSoft = initialAudioSoftFlag;
+        this.initialVideoSoft = initialVideoSoftFlag;
         this.decodeTrackSelectorFactory = new DecodeTrackSelectorFactory(decode);
         SecondaryTextTrackSelector.Factory secondaryTextTrackSelectorFactory = new SecondaryTextTrackSelector.Factory(decodeTrackSelectorFactory);
         SecondaryTextOutput secondaryTextOutput = new SecondaryTextOutput();
@@ -117,8 +120,8 @@ final class ExoPlayerSession {
 
     /** 当前 decode 期望的软解优先级是否与构建本 ExoPlayer 时一致（不一致则 Renderer 顺序需重建播放器生效）。 */
     boolean hasDecodeSoftPreferenceChanged(int decode) {
-        boolean wantAudioSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT;
-        boolean wantVideoSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT;
+        boolean wantAudioSoft = com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.effectiveAudioSoft(decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT, DecodeSetting.isAudioPrefer());
+        boolean wantVideoSoft = com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.effectiveVideoSoft(decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT, DecodeSetting.isVideoPrefer());
         return wantAudioSoft != initialAudioSoft || wantVideoSoft != initialVideoSoft;
     }
 

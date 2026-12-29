@@ -409,6 +409,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun setSubtitleStyle(style: Int) {
         SubtitleSetting.putStyleMode(style)
+        SubtitleSetting.notifyStyleChanged()
     }
 
     override fun setSubtitleScale(scale: Float) {
@@ -432,12 +433,22 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         val index = subtitleColors.indexOfFirst { it.second == current }
         val next = subtitleColors[(index + 1).takeIf { it >= 0 }?.mod(subtitleColors.size) ?: 0]
         SubtitleSetting.putTextColor(next.second)
+        // 颜色仅在自定义样式下覆盖片源：选颜色自动切到自定义样式（2）
+        if (SubtitleSetting.getStyleMode() != com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.subtitleStyleAfterColorPick(SubtitleSetting.getStyleMode())) {
+            SubtitleSetting.putStyleMode(2)
+        }
+        SubtitleSetting.notifyStyleChanged()
     }
 
     override fun setSubtitleColor(index: Int) {
         val color = subtitleColors[index.coerceIn(0, subtitleColors.lastIndex)].second
         SubtitleSetting.putTextColor(color)
+        if (SubtitleSetting.getStyleMode() != com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.subtitleStyleAfterColorPick(SubtitleSetting.getStyleMode())) {
+            SubtitleSetting.putStyleMode(2)
+        }
+        SubtitleSetting.notifyStyleChanged()
     }
+
 
     override fun setDanmakuShow(show: Boolean) {
         // 主开关「显示弹幕」联动：开主→显示/加载/自动搜索三开；关主→三关（冷启动由 App 清零，运行期不写持久开启态）

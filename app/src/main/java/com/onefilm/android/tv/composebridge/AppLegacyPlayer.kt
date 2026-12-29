@@ -217,6 +217,7 @@ class AppLegacyPlayer(
         boundView = view
         view.setRender(renderMode)
         manager?.bindPlayerView(view)
+        if (!isMpv()) com.onefilm.android.tv.player.subtitle.OutlineSubtitleView.attachTo(view)
     }
 
     override fun attachMpvSurface(surface: Surface?) {

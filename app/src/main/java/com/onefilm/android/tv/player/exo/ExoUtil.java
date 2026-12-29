@@ -93,16 +93,18 @@ public final class ExoUtil {
     static void setDecodePreferences(DecodeTrackSelector trackSelector, int decode) {
         int audioDecode = isAudioSoftwareDecode(decode) ? PlayerEngine.SOFT : PlayerEngine.HARD;
         int videoDecode = isVideoSoftwareDecode(decode) ? PlayerEngine.SOFT : PlayerEngine.HARD;
-        trackSelector.setRendererDecodePreferences(audioDecode, videoDecode);
-    }
+        trackSelector.setRendererDecodePreferences(audioDecode, videoDecode);    }
 
     private static boolean isAudioSoftwareDecode(int decode) {
-        // 菜单切到 SOFT 即整体按软解排布扩展渲染器（原额外要求 isAudioPrefer 默认 false 导致软解假切换）
-        return decode == PlayerEngine.SOFT;
+        // 菜单切到 SOFT 或设置开启「音频偏软解」任一满足即优先软解音频渲染器
+        return com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.effectiveAudioSoft(
+            decode == PlayerEngine.SOFT, DecodeSetting.isAudioPrefer());
     }
 
     private static boolean isVideoSoftwareDecode(int decode) {
-        return decode == PlayerEngine.SOFT;
+        // 菜单切到 SOFT 或设置开启「视频偏软解」任一满足即优先软解视频渲染器
+        return com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.effectiveVideoSoft(
+            decode == PlayerEngine.SOFT, DecodeSetting.isVideoPrefer());
     }
 
     static RenderersFactory buildRenderersFactory() {
@@ -123,6 +125,15 @@ public final class ExoUtil {
 
     private static AudioSink buildAudioSink(Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams, @Nullable AudioProcessor audioProcessor) {
         DefaultAudioSink.Builder builder = new DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioOutputPlaybackParams);
+        // Exo 音频直通：开启时启用设备支持的 SPDIF/环绕直通 AudioCapabilities；关闭时不配直通能力走普通 PCM 解码
+        if (DecodeSetting.isAudioPassThrough()) {
+            try {
+                builder.setAudioCapabilities(androidx.media3.exoplayer.audio.AudioCapabilities.getCapabilities(context));
+            } catch (Throwable ignored) {
+            }
+        } else {
+            builder.setAudioCapabilities(androidx.media3.exoplayer.audio.AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES);
+        }
         // AI 字幕：模型就绪时（1）放大 AudioTrack 缓冲给识别器 6s 预读预算，
         // （2）挂 PCM 抽头。抽头常驻，开关切换由引擎内部响应，无需重建 AudioSink 或重播。
         // LITE 侧由 appcore-lite 的功能桩提供 AiSubtitleEngine，modelReady 恒为 false。
