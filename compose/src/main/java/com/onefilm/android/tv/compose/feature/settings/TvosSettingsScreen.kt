@@ -103,6 +103,7 @@ import com.onefilm.android.tv.compose.design.tvos.tvosText
 import com.onefilm.android.tv.compose.design.tvos.TvosWallpaperCards
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.asImageBitmap
 
 /**
  * S4.0：设置面板三栏骨架。
@@ -157,7 +158,6 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
         TvosSettingItem("字幕样式", TvosSettingType.Choice, "双语", listOf("双语", "仅译文")),
         TvosSettingItem("思考模式", TvosSettingType.Switch, "仅 DeepSeek 系模型生效", on = false),
         TvosSettingItem("上下文", TvosSettingType.Switch, "把前两句识别结果一起送给模型作参考", on = false),
-        TvosSettingItem("测试翻译", TvosSettingType.Action, "测试连接与返回"),
         TvosSettingItem("字幕位置", TvosSettingType.Choice, "0 dp", listOf("-40", "-20", "0", "+20", "+40", "+60", "+80", "居中")),
         TvosSettingItem("字幕颜色", TvosSettingType.Choice, "白", listOf("白", "红", "绿", "黄", "随机")),
         TvosSettingItem("字幕大小", TvosSettingType.Choice, "1.0x", listOf("0.8x", "1.0x", "1.2x", "1.4x", "1.6x")),
@@ -321,7 +321,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         }
         val dohOptions = remember(snapshot?.configUrl) { ComposeDependencies.tvosCatalog?.dohOptions().orEmpty() }
         val wallpaperOptions = remember { ComposeDependencies.tvosCatalog?.wallpaperOptions().orEmpty() }
-
         // ---- S4.3 AI 字幕状态 ----
         val aiBridge = ComposeDependencies.aiSubtitle
         val aiModelBridge = ComposeDependencies.aiModel
@@ -361,6 +360,40 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         var uaDraft by remember { androidx.compose.runtime.mutableStateOf("") }
         var sitesLoading by remember { androidx.compose.runtime.mutableStateOf(false) }
         var tipMessage by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        // 自定义壁纸（value=6）：缩略图预览 + 系统选图器（GetContent，minSdk 21 兼容）
+        val ds = ComposeDependencies.settingsDataSource
+        var customWallpaperThumb by remember {
+            androidx.compose.runtime.mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+        }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            customWallpaperThumb = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { ds.loadCustomWallpaperPreview(480)?.asImageBitmap() }.getOrNull()
+            }
+        }
+        val wpPickerScope = androidx.compose.runtime.rememberCoroutineScope()
+        val customWallpaperPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+            contract = androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+        ) { pickedUri ->
+            if (pickedUri != null) {
+                wpPickerScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val (ok, err) = runCatching { ds.saveCustomWallpaperFromUri(pickedUri) }
+                        .getOrElse { false to (it.message ?: "保存图片失败") }
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        if (ok) {
+                            customWallpaperThumb = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { ds.loadCustomWallpaperPreview(480)?.asImageBitmap() }.getOrNull()
+                            }
+                            runCatching { ds.setWallpaper(6) }
+                            snapshot = runCatching { ds.load() }.getOrNull()
+                            tipMessage = "自定义壁纸已设置"
+                        } else {
+                            tipMessage = err ?: "设置自定义壁纸失败"
+                        }
+                    }
+                }
+            }
+        }
+
         var siteListRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         var cacheRevision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         var searchSitesNow by remember {
@@ -469,7 +502,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                             value = TvosAiFonts.getOrElse(aiStyle.font) { "默认" },
                             options = TvosAiFonts,
                         )
-                        "测试翻译" -> item.copy(value = if (aiTesting) "测试中…" else "开始测试")
                         else -> item
                     }
                     categoryIndex == 1 -> when (item.label) {
@@ -1890,11 +1922,23 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                             options = wallpaperOptions,
                                             selectedValue = wallpaperOptions.firstOrNull { it.label == selectedValue }?.value ?: -1,
                                             onSelect = { index ->
-                                                wallpaperOptions.getOrNull(index)?.let { option ->
+                                                val option = wallpaperOptions.getOrNull(index)
+                                                if (option == null) return@TvosWallpaperCards
+                                                if (option.value == 6) {
+                                                    val hasImg = runCatching { ds.hasCustomWallpaper() }.getOrDefault(false)
+                                                    val isSelected = selectedValue == option.label
+                                                    if (!hasImg || isSelected) {
+                                                        runCatching { customWallpaperPicker.launch("image/*") }
+                                                            .onFailure { tipMessage = "无法打开系统选图器：${it.message}" }
+                                                    } else {
+                                                        applyChoice(current.label, index, option.label)
+                                                    }
+                                                } else {
                                                     applyChoice(current.label, index, option.label)
                                                 }
                                             },
                                             firstFocus = detailFocus,
+                                            customWallpaperThumb = customWallpaperThumb,
                                         )
                                     } else if (current.label == "识别语言" && current.options.isNotEmpty()) {
                                         // 一个选择框占满一屏：亚洲/欧洲/其他都在框内，遥控器上下移动滚动带入；
@@ -2025,6 +2069,25 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 Spacer(Modifier.height(20.dp))
                                                 TvosAiProviderPreview(
                                                     provider = current.options.indexOf(selectedValue).coerceAtLeast(0),
+                                                )
+                                                // 测试翻译并入翻译服务：选完服务即可直接测试当前通道，结果留在同一屏（参考 PC 版）。
+                                                Spacer(Modifier.height(16.dp))
+                                                TvosAiTestSection(
+                                                    testing = aiTesting,
+                                                    result = aiTestResult,
+                                                    onTest = {
+                                                        val bridge = ComposeDependencies.aiSubtitle
+                                                        if (bridge == null) {
+                                                            aiTestResult = "✗ 当前设备未启用 AI 字幕"
+                                                        } else {
+                                                            aiTesting = true
+                                                            aiTestResult = null
+                                                            bridge.testTranslation { ok, detail ->
+                                                                aiTesting = false
+                                                                aiTestResult = (if (ok) "✓ " else "✗ ") + detail
+                                                            }
+                                                        }
+                                                    },
                                                 )
                                             }
                                             "字幕样式", "字幕位置", "字幕颜色", "字幕大小",
@@ -2336,27 +2399,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                     },
                                                 )
                                             }
-                                        }
-
-                                        "测试翻译" -> {
-                                            TvosAiTestSection(
-                                                buttonModifier = Modifier.focusRequester(detailFocus),
-                                                testing = aiTesting,
-                                                result = aiTestResult,
-                                                onTest = {
-                                                    val bridge = ComposeDependencies.aiSubtitle
-                                                    if (bridge == null) {
-                                                        aiTestResult = "✗ 当前设备未启用 AI 字幕"
-                                                    } else {
-                                                        aiTesting = true
-                                                        aiTestResult = null
-                                                        bridge.testTranslation { ok, detail ->
-                                                            aiTesting = false
-                                                            aiTestResult = (if (ok) "✓ " else "✗ ") + detail
-                                                        }
-                                                    }
-                                                },
-                                            )
                                         }
 
                                         "清除缓存" -> {

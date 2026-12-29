@@ -110,131 +110,142 @@ fun TvosAddressEditor(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
-    // 使用调用方传入的 modifier（保留父容器 weight 高度约束），内部列表限高滚动，保证底部保存/返回按钮始终可见不被挤出
+    // 固定三段布局：
+    // 1. 线路列表（仓库 + 已保存合并进同一个限高滚动区，最多占 210dp 画布高，超出在框内滚动，绝不无限挤压下方）；
+    // 2. 地址表单（weight(1f) + verticalScroll，剩余空间内自适应滚动）；
+    // 3. 底部「返回 / 保存 / 取消」固定按钮栏（不参与滚动，永远停在右栏底部可见位置）。
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (depotLines.isNotEmpty()) {
-            TvosSectionTitle(depotTitle.ifBlank { "仓库线路" })
-            depotLines.forEachIndexed { index, line ->
-                TvosLineRow(
-                    line = line,
-                    enabled = !loading,
-                    showDelete = false,
-                    modifier = if (index == 0) Modifier.focusRequester(firstDepotFocus) else Modifier,
-                    onLoad = { onLoadDepot(line) },
-                    onDelete = {},
-                )
-            }
-        }
-
-        if (savedLines.isNotEmpty()) {
-            // 自适应高度：占满标题与地址区之外剩余的一屏空间，超出只在框内滚动。
+        if (depotLines.isNotEmpty() || savedLines.isNotEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 320.dp)
+                    .heightIn(max = 210.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                savedLines.forEachIndexed { index, line ->
-                    TvosLineRow(
-                        line = line,
-                        enabled = !loading,
-                        showDelete = true,
-                        modifier = if (index == 0) Modifier.focusRequester(firstSavedFocus) else Modifier,
-                        onLoad = { onLoadSaved(line) },
-                        onDelete = { onDeleteSaved(line) },
-                    )
-                }
-            }
-        }
-
-        TvosSectionTitle("接口地址")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TvosField(
-                    focusable = !readOnlyFields,
-                    label = "名称",
-                    value = name,
-                    onValueChange = onNameChange,
-                    placeholder = "可留空，默认用接口名称",
-                    modifier = Modifier.focusRequester(firstFieldFocus),
-                )
-                TvosField(
-                    focusable = !readOnlyFields,
-                    label = "地址",
-                    value = url,
-                    onValueChange = onUrlChange,
-                    placeholder = "http://…/config.json",
-                    modifier = if (urlFieldFocus != null) Modifier.focusRequester(urlFieldFocus) else Modifier,
-                )
-                if (showKey) {
-                    TvosField(
-                        focusable = !readOnlyFields,
-                        label = "密钥",
-                        value = key,
-                        onValueChange = onKeyChange,
-                        placeholder = "留空表示沿用已保存的密钥",
-                        password = true,
-                    )
-                    if (hasStoredKey && !readOnlyFields) {
-                        TvosInlineAction("清除已保存的密钥", enabled = !loading, onClick = onClearKey)
+                if (depotLines.isNotEmpty()) {
+                    TvosSectionTitle(depotTitle.ifBlank { "仓库线路" })
+                    depotLines.forEachIndexed { index, line ->
+                        TvosLineRow(
+                            line = line,
+                            enabled = !loading,
+                            showDelete = false,
+                            modifier = if (index == 0) Modifier.focusRequester(firstDepotFocus) else Modifier,
+                            onLoad = { onLoadDepot(line) },
+                            onDelete = {},
+                        )
                     }
                 }
-                if (showModel) {
-                    TvosField(
-                        focusable = !readOnlyFields,
-                        label = "模型",
-                        value = model,
-                        onValueChange = onModelChange,
-                        placeholder = "例如 deepseek-chat",
-                    )
-                }
-                if (url.isBlank() && !loading) {
-                    Text("地址不能为空", style = TvosType.hint.copy(fontSize = 25.sp), color = Color(0xFFFF453A))
-                }
-                Text(
-                    "按 OK 调出输入法；电视没有输入法时，请用扫码推送或载入已保存线路",
-                    style = TvosType.hint.copy(fontSize = 25.sp),
-                    color = p.label3,
-                )
-                message?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        text = it,
-                        style = TvosType.hint.copy(fontSize = 25.sp),
-                        color = if (messageIsError) Color(0xFFFF453A) else p.label2,
-                    )
-                }
-            }
-
-            if (qrBitmap != null) {
-                // 二维码高度对齐右侧「名称 + 地址」两个输入框加中间 8dp 间隔（80+8+80=168dp）。
-                Box(
-                    modifier = Modifier.width(190.dp),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    Image(
-                        bitmap = qrBitmap.asImageBitmap(),
-                        contentDescription = "配置二维码",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(168.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White)
-                            .padding(4.dp),
-                    )
-                }
-            } else {
-                Column(Modifier.width(190.dp)) {
-                    Text("二维码不可用", style = TvosType.hint.copy(fontSize = 25.sp), color = p.label3)
-                    Text("服务未启动时无法扫码推送", style = TvosType.hint.copy(fontSize = 25.sp), color = p.label3)
+                if (savedLines.isNotEmpty()) {
+                    TvosSectionTitle("已保存线路（共 ${savedLines.size} 条）")
+                    savedLines.forEachIndexed { index, line ->
+                        TvosLineRow(
+                            line = line,
+                            enabled = !loading,
+                            showDelete = true,
+                            modifier = if (index == 0) Modifier.focusRequester(firstSavedFocus) else Modifier,
+                            onLoad = { onLoadSaved(line) },
+                            onDelete = { onDeleteSaved(line) },
+                        )
+                    }
                 }
             }
         }
 
-        Spacer(Modifier.height(6.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TvosSectionTitle("接口地址")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TvosField(
+                        focusable = !readOnlyFields,
+                        label = "名称",
+                        value = name,
+                        onValueChange = onNameChange,
+                        placeholder = "可留空，默认用接口名称",
+                        modifier = Modifier.focusRequester(firstFieldFocus),
+                    )
+                    TvosField(
+                        focusable = !readOnlyFields,
+                        label = "地址",
+                        value = url,
+                        onValueChange = onUrlChange,
+                        placeholder = "http://…/config.json",
+                        modifier = if (urlFieldFocus != null) Modifier.focusRequester(urlFieldFocus) else Modifier,
+                    )
+                    if (showKey) {
+                        TvosField(
+                            focusable = !readOnlyFields,
+                            label = "密钥",
+                            value = key,
+                            onValueChange = onKeyChange,
+                            placeholder = "留空表示沿用已保存的密钥",
+                            password = true,
+                        )
+                        if (hasStoredKey && !readOnlyFields) {
+                            TvosInlineAction("清除已保存的密钥", enabled = !loading, onClick = onClearKey)
+                        }
+                    }
+                    if (showModel) {
+                        TvosField(
+                            focusable = !readOnlyFields,
+                            label = "模型",
+                            value = model,
+                            onValueChange = onModelChange,
+                            placeholder = "例如 deepseek-chat",
+                        )
+                    }
+                    if (url.isBlank() && !loading) {
+                        Text("地址不能为空", style = TvosType.hint.copy(fontSize = 22.sp), color = Color(0xFFFF453A))
+                    }
+                    Text(
+                        "按 OK 调出输入法；电视没有输入法时，请用扫码推送或载入已保存线路",
+                        style = TvosType.hint.copy(fontSize = 20.sp),
+                        color = p.label3,
+                    )
+                    message?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            text = it,
+                            style = TvosType.hint.copy(fontSize = 22.sp),
+                            color = if (messageIsError) Color(0xFFFF453A) else p.label2,
+                        )
+                    }
+                }
+
+                if (qrBitmap != null) {
+                    // 二维码放在可滚动中栏右侧，线路多或键盘弹出时随表单滚动、不挤占底部按钮。
+                    Box(
+                        modifier = Modifier.width(168.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Image(
+                            bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = "配置二维码",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(160.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.White)
+                                .padding(4.dp),
+                        )
+                    }
+                } else {
+                    Column(Modifier.width(168.dp)) {
+                        Text("二维码不可用", style = TvosType.hint.copy(fontSize = 20.sp), color = p.label3)
+                        Text("服务未启动时无法扫码推送", style = TvosType.hint.copy(fontSize = 20.sp), color = p.label3)
+                    }
+                }
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -261,7 +272,7 @@ fun TvosAddressEditor(
 @Composable
 private fun TvosSectionTitle(text: String) {
     val p = LocalTvosPalette.current
-    Text(text, style = TvosType.small.copy(fontSize = 28.sp), color = p.label2, modifier = Modifier.padding(top = 4.dp))
+    Text(text, style = TvosType.small.copy(fontSize = 22.sp), color = p.label2, modifier = Modifier.padding(top = 2.dp))
 }
 
 /** 已保存 / 仓库线路一行：整行可载入，右侧独立「删除」块。 */
@@ -295,8 +306,8 @@ private fun TvosLineRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 72.dp)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -313,14 +324,14 @@ private fun TvosLineRow(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = line.name.ifBlank { line.url },
-                        style = TvosType.value.copy(fontSize = 24.sp),
+                        style = TvosType.value.copy(fontSize = 20.sp),
                         color = if (focused) p.focusFg else p.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = line.url,
-                        style = TvosType.hint.copy(fontSize = 19.sp),
+                        style = TvosType.hint.copy(fontSize = 16.sp),
                         color = if (focused) p.focusFg.copy(alpha = 0.75f) else p.label2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -363,7 +374,7 @@ private fun TvosLineRow(
                     text = "删除",
                     style = TvosType.hint.copy(fontSize = 20.sp),
                     color = if (focused) p.focusFg else p.red,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                 )
             }
         }

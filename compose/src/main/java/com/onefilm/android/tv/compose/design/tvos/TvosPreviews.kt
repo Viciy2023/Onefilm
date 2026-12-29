@@ -374,6 +374,7 @@ fun TvosWallpaperCards(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     firstFocus: FocusRequester? = null,
+    customWallpaperThumb: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
     val p = LocalTvosPalette.current
     Column(modifier = modifier.fillMaxWidth().widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -400,6 +401,9 @@ fun TvosWallpaperCards(
                             5 -> Brush.linearGradient(
                                 listOf(Color(0xFF2C3E50), Color(0xFF4B6584), Color(0xFF6D5B8E)),
                             )
+                            6 -> Brush.linearGradient(
+                                listOf(Color(0xFF2B2D42), Color(0xFF5C5D8D), Color(0xFF8D99AE)),
+                            )
                             0 -> SolidColor(p.sel)
                             else -> SolidColor(Color(option.colorArgb))
                         }
@@ -415,17 +419,34 @@ fun TvosWallpaperCards(
                                     shape = RoundedCornerShape(12.dp),
                                 ),
                         ) {
+                            if (option.value == 6 && customWallpaperThumb != null) {
+                                androidx.compose.foundation.Image(
+                                    bitmap = customWallpaperThumb,
+                                    contentDescription = null,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color.Transparent, Color(0x99000000)),
+                                            ),
+                                        ),
+                                )
+                            }
                             Text(
-                                text = option.label,
-                                style = TvosType.hint.copy(fontSize = 25.sp),
+                                text = if (option.value == 6) "自定义壁纸 · 点击选图/更换" else option.label,
+                                style = TvosType.hint.copy(fontSize = 22.sp),
                                 color = when {
-                                    focused -> Color.Black
+                                    focused && !(option.value == 6 && customWallpaperThumb != null) -> Color.Black
                                     option.value in 1..4 -> Color(0xFF1C1C1E)
                                     else -> Color.White
                                 },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 10.dp),
+                                modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 8.dp, bottom = 10.dp),
                             )
                             if (selected) {
                                 Box(
@@ -447,7 +468,7 @@ fun TvosWallpaperCards(
             }
         }
     }
-    TvosPreviewHint("0 无壁纸 · 1–4 内置纯色 · 5 网络壁纸（壁纸接口首帧），选中打 ✓")
+    TvosPreviewHint("0 无壁纸 · 1–4 内置纯色 · 5 网络壁纸 · 自定义壁纸（点卡片选图/再次点击更换）")
 }
 
 /**

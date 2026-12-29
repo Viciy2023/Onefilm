@@ -1062,6 +1062,15 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         )
     }
 
+    override fun hasCustomWallpaper(): Boolean =
+        com.onefilm.android.tv.utils.CustomWallpaperStore.hasImage(context)
+
+    override fun saveCustomWallpaperFromUri(uri: android.net.Uri): Pair<Boolean, String?> =
+        com.onefilm.android.tv.utils.CustomWallpaperStore.saveFromUri(context, uri)
+
+    override fun loadCustomWallpaperPreview(maxDim: Int): android.graphics.Bitmap? =
+        com.onefilm.android.tv.utils.CustomWallpaperStore.loadPreviewBitmap(context, maxDim)
+
     override fun setWallpaper(value: Int) {
         val next = value.coerceIn(0, 6)
         Setting.putWall(next)

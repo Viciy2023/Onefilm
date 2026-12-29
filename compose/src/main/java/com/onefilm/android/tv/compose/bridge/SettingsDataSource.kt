@@ -274,8 +274,18 @@ interface SettingsDataSource {
     fun setPosterStyle(style: Int)
     fun setCacheDays(days: Int)
     fun clearCache()
-    /** UI 专用：直接设置壁纸值（1–5，对应 Setting.getWall）。 */
+    /** UI 专用：直接设置壁纸值（0–6，对应 Setting.getWall；6 为自定义壁纸）。 */
     fun setWallpaper(value: Int) {}
+
+    /** 自定义壁纸（value=6）：本机是否已存图片。 */
+    fun hasCustomWallpaper(): Boolean = false
+
+    /** 自定义壁纸（value=6）：从系统选图 Uri 保存到应用私有目录，返回 Pair(成功, 失败原因)。 */
+    fun saveCustomWallpaperFromUri(uri: android.net.Uri): Pair<Boolean, String?> =
+        false to "当前版本不支持自定义壁纸"
+
+    /** 自定义壁纸（value=6）：加载卡片缩略图。 */
+    fun loadCustomWallpaperPreview(maxDim: Int = 480): android.graphics.Bitmap? = null
 
     fun cycleWallpaper()
 
