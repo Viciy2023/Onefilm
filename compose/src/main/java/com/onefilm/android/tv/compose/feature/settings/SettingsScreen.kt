@@ -114,6 +114,20 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ClosedCaption
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Info
 
 /**
  * 设置页当前打开的分类：-1 = 总览（列表），其它 = 对应分类的子页。
@@ -959,11 +973,11 @@ fun SettingsScreen(
                 val mobileLanScope = rememberCoroutineScope()
                 // 与 TV 同一套 2 列设置布局。
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 420) 1 else 2),
+                    columns = GridCells.Fixed(1),
                     modifier = Modifier.fillMaxSize(),
                     state = listState,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
             if (settingsOpenCategory.value == 1) {
@@ -2706,7 +2720,7 @@ private fun ConfigEditPanel(
         )
     }
     Column(
-        Modifier.fillMaxSize().padding(12.dp),
+        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         MobileSettingsHeader(
@@ -2826,7 +2840,7 @@ private fun AiEndpointPanel(
         runCatching { firstFieldFocus.requestFocus() }
     }
     Column(
-        Modifier.fillMaxSize().padding(12.dp),
+        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         MobileSettingsHeader(
@@ -2870,19 +2884,28 @@ private fun AiEndpointPanel(
             }
             if (hasKey) {
                 // 与已保存线路的「删除」同款按钮，放在 KEY 输入框同一行右侧
-                TvTagButton(
-                    text = stringResource(R.string.settings_clear_key),
-                    modifier = Modifier.width(96.dp),
-                    enabled = !loading,
-                    onClick = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 22.dp)
+                        .width(96.dp)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
+                        .clickable(enabled = !loading) {
+
                         onClearKey()
                         // 按钮清空后会消失，显式把焦点还给 KEY 输入框，避免遥控器焦点丢失
                         scope.launch {
                             delay(60)
                             runCatching { keyFieldFocus.requestFocus() }
                         }
-                    },
-                )
+                    
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text = stringResource(R.string.settings_clear_key), fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
         }
         if (model != null && onModelChange != null) {
@@ -2932,7 +2955,7 @@ private fun ConfigTextField(
     Column(Modifier.fillMaxWidth()) {
         Text(
             text = placeholder,
-            fontSize = 12.5.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -2946,8 +2969,8 @@ private fun ConfigTextField(
                     value = value,
                     onValueChange = onValueChange,
                     singleLine = true,
-                    textStyle = TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    textStyle = TextStyle(fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
                     visualTransformation = if (password && !passwordVisible) {
                         PasswordVisualTransformation()
                     } else {
@@ -3097,18 +3120,17 @@ private fun SavedLinesPicker(
     Column(modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.settings_saved_lines) + "（" + lines.size + "）",
-            fontSize = 12.5.sp,
-            letterSpacing = 1.sp,
+            fontSize = 12.sp,
             color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(start = 2.dp, bottom = 4.dp),
+            modifier = Modifier.padding(start = 6.dp, bottom = 6.dp, top = 4.dp),
         )
         Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(colors.surfaceVariant)
-                .border(1.dp, colors.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.surface)
+                .border(1.dp, colors.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
         ) {
             if (lines.isEmpty()) {
                 Text(
@@ -3118,29 +3140,43 @@ private fun SavedLinesPicker(
                     modifier = Modifier.align(Alignment.Center),
                 )
             } else {
-                LazyColumn(
-                    Modifier.fillMaxSize().padding(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
+                LazyColumn(Modifier.fillMaxSize()) {
                     items(lines.size) { index ->
                         val line = lines[index]
+                        if (index > 0) {
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant.copy(alpha = 0.3f)))
+                        }
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .heightIn(min = 56.dp)
                                 .clickable(enabled = enabled) { onSelect(line) }
-                                .padding(horizontal = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            Box(
+                                Modifier
+                                    .size(20.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(if (line.current) colors.onSurface else Color.Transparent)
+                                    .border(2.dp, if (line.current) colors.onSurface else colors.onSurfaceVariant, androidx.compose.foundation.shape.CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (line.current) {
+                                    Text("✓", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.background)
+                                }
+                            }
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     text = line.name.ifBlank { line.url },
-                                    fontSize = 13.5.sp,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (line.current) FontWeight.SemiBold else FontWeight.Normal,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    color = if (line.current) colors.primary else colors.onSurface,
+                                    color = colors.onSurface,
                                 )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = line.url,
                                     fontSize = 11.sp,
@@ -3150,24 +3186,34 @@ private fun SavedLinesPicker(
                                 )
                             }
                             if (line.current) {
-                                Text(
-                                    text = stringResource(R.string.common_current),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.primary,
-                                    modifier = Modifier.padding(start = 8.dp),
-                                )
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(colors.surfaceVariant)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.common_current),
+                                        fontSize = 11.sp,
+                                        color = colors.onSurface,
+                                    )
+                                }
                             }
                             if (line.deletable) {
-                                Text(
-                                    text = stringResource(R.string.common_delete),
-                                    fontSize = 12.5.sp,
-                                    color = colors.error,
-                                    modifier = Modifier
+                                Box(
+                                    Modifier
+                                        .heightIn(min = 40.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable(enabled = enabled) { onDelete(line) }
-                                        .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-                                )
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.common_delete),
+                                        fontSize = 12.sp,
+                                        color = colors.error,
+                                    )
+                                }
                             }
                         }
                     }
@@ -3260,7 +3306,7 @@ private fun EpgEditPanel(
         )
     }
     Column(
-        Modifier.fillMaxSize().padding(12.dp),
+        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         MobileSettingsHeader(
@@ -3336,7 +3382,7 @@ private fun UaEditPanel(
         runCatching { fieldFocus.requestFocus() }
     }
     Column(
-        Modifier.fillMaxSize().padding(12.dp),
+        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         MobileSettingsHeader(
@@ -3393,36 +3439,28 @@ private fun SettingsButton(
     dangerSolid: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    // 统一 40dp / 圆角 12：
-    // primary=反色底；danger=透明底+描边+红字（页面内危险动作）；dangerSolid=实色红（弹窗确认）
     val shape = RoundedCornerShape(12.dp)
     val bg = when {
         !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         primary -> MaterialTheme.colorScheme.onSurface
-        dangerSolid -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.surface
     }
     val fg = when {
         !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
         primary -> MaterialTheme.colorScheme.background
-        dangerSolid -> Color.White
-        danger -> MaterialTheme.colorScheme.error
+        dangerSolid || danger -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurface
     }
     Box(
         modifier
-            .height(40.dp)
+            .height(44.dp)
             .clip(shape)
             .background(bg)
             .then(
-                if (primary || dangerSolid) {
-                    Modifier
-                } else {
-                    Modifier.border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f),
-                        shape,
-                    )
+                when {
+                    primary -> Modifier
+                    dangerSolid -> Modifier.border(1.dp, MaterialTheme.colorScheme.error, shape)
+                    else -> Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
                 },
             )
             .clickable(enabled = enabled, onClick = onClick)
@@ -3512,7 +3550,7 @@ private fun BlockWordsEditPanel(
         runCatching { fieldFocus.requestFocus() }
     }
     Column(
-        Modifier.fillMaxSize().padding(12.dp),
+        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         MobileSettingsHeader(
@@ -3554,33 +3592,37 @@ private fun MobileSettingsHeader(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().height(46.dp).padding(start = 8.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = "‹",
-            fontSize = 20.sp,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier
+        Row(
+            Modifier
+                .widthIn(min = 64.dp)
+                .heightIn(min = 44.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onBack,
-                )
-                .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
-                .padding(horizontal = 10.dp, vertical = 2.dp),
-        )
+                .clickable(onClick = onBack)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = "‹", fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
+            Text(text = "设置", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+        }
         Text(
             text = title,
             fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f),
         )
-        trailing?.invoke()
+        Box(
+            Modifier.widthIn(min = 64.dp),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            trailing?.invoke()
+        }
     }
 }
 
@@ -3605,10 +3647,9 @@ private fun settingsCategoryTitle(index: Int): String = when (index) {
 private fun MobileSettingsGroup(title: String) {
     Text(
         text = title,
-        fontSize = 12.5.sp,
-        letterSpacing = 1.sp,
+        fontSize = 12.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(start = 2.dp, top = 8.dp, bottom = 2.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 4.dp),
     )
 }
 
@@ -3622,43 +3663,27 @@ private fun MobileSettingsRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(52.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 enabled = onClick != null,
                 onClick = { onClick?.invoke() },
             )
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = title,
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.weight(1f))
         if (value.isNotBlank()) {
-            Text(
-                text = value,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 10.dp).widthIn(max = 190.dp),
-            )
+            Text(value, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp).widthIn(max = 165.dp))
         }
         if (onClick != null) {
-            Text(
-                text = "›",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 6.dp),
-            )
+            Spacer(Modifier.width(5.dp))
+            Text("›", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -3906,28 +3931,30 @@ private fun MobileSettingsSeg(
 private fun MobileSettingsTag(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .height(32.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                if (selected) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.surfaceVariant,
-            )
+            .heightIn(min = 44.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
-            )
-            .padding(horizontal = 14.dp),
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            fontSize = 12.5.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) MaterialTheme.colorScheme.background
-            else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
+        Box(
+            Modifier
+                .height(32.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                fontSize = 12.5.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -3939,60 +3966,128 @@ private fun MobileSettingsOverview(
     savedAddressCount: Int,
     onOpen: (Int) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp),
-        // 分组之间、行之间都留 8dp，避免「每个分类的行粘在一起」。
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(bottom = 12.dp),
     ) {
-        MobileSettingsGroup(stringResource(R.string.settings_group_network))
-        MobileSettingsRow(
-            title = stringResource(R.string.settings_network),
-            value = stringResource(R.string.settings_saved_count, savedAddressCount),
-        ) { onOpen(1) }
+        Text(
+            text = "设置",
+            fontSize = 32.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.6).sp,
+            color = colors.onBackground,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+        )
 
-        MobileSettingsGroup(stringResource(R.string.settings_group_media))
-        MobileSettingsRow(
-            title = stringResource(R.string.settings_ai_subtitle_short),
-            value = stringResource(R.string.settings_items_count, settingsItemCount(3)),
-        ) { onOpen(3) }
-        MobileSettingsRow(
-            title = stringResource(R.string.settings_subtitle),
-            value = stringResource(R.string.settings_items_count, settingsItemCount(4)),
-        ) { onOpen(4) }
-        MobileSettingsRow(
-            title = stringResource(R.string.settings_danmaku),
-            value = stringResource(R.string.settings_items_count, settingsItemCount(5)),
-        ) { onOpen(5) }
-        MobileSettingsRow(
-            title = stringResource(R.string.settings_playback),
-            value = stringResource(R.string.settings_items_count, settingsItemCount(6)),
-        ) { onOpen(6) }
-        MobileSettingsRow(
-            title = stringResource(R.string.settings_audio),
-            value = stringResource(R.string.settings_items_count, settingsItemCount(7)),
-        ) { onOpen(7) }
-        MobileSettingsRow(
-            title = stringResource(R.string.settings_search),
-            value = stringResource(R.string.settings_items_count, settingsItemCount(8)),
-        ) { onOpen(8) }
+        data class OvRow(val id: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val value: String)
+        data class OvGroup(val label: String, val rows: List<OvRow>)
 
-        MobileSettingsGroup(stringResource(R.string.settings_group_system))
-        MobileSettingsRow(
-            title = stringResource(R.string.settings_appearance),
-            value = stringResource(R.string.settings_items_count, settingsItemCount(2)),
-        ) { onOpen(2) }
-        MobileSettingsRow(
-            title = stringResource(R.string.settings_storage),
-            value = stringResource(R.string.settings_items_count, settingsItemCount(9)),
-        ) { onOpen(9) }
-        MobileSettingsRow(
-            title = stringResource(R.string.settings_about),
-            value = stringResource(R.string.settings_items_count, settingsItemCount(10)),
-        ) { onOpen(10) }
-        Spacer(Modifier.height(12.dp))
+        val groups = listOf(
+            OvGroup(
+                stringResource(R.string.settings_group_network),
+                listOf(
+                    OvRow(1, Icons.Outlined.Cloud, stringResource(R.string.settings_network), stringResource(R.string.settings_saved_count, savedAddressCount)),
+                ),
+            ),
+            OvGroup(
+                stringResource(R.string.settings_group_media),
+                listOf(
+                    OvRow(3, Icons.Outlined.AutoAwesome, stringResource(R.string.settings_ai_subtitle_short), stringResource(R.string.settings_items_count, settingsItemCount(3))),
+                    OvRow(4, Icons.Outlined.ClosedCaption, stringResource(R.string.settings_subtitle), stringResource(R.string.settings_items_count, settingsItemCount(4))),
+                    OvRow(5, Icons.Outlined.ChatBubbleOutline, stringResource(R.string.settings_danmaku), stringResource(R.string.settings_items_count, settingsItemCount(5))),
+                    OvRow(6, Icons.Outlined.PlayCircleOutline, stringResource(R.string.settings_playback), stringResource(R.string.settings_items_count, settingsItemCount(6))),
+                    OvRow(7, Icons.Outlined.VolumeUp, stringResource(R.string.settings_audio), stringResource(R.string.settings_items_count, settingsItemCount(7))),
+                    OvRow(8, Icons.Outlined.Search, stringResource(R.string.settings_search), stringResource(R.string.settings_items_count, settingsItemCount(8))),
+                ),
+            ),
+            OvGroup(
+                stringResource(R.string.settings_group_system),
+                listOf(
+                    OvRow(2, Icons.Outlined.Palette, stringResource(R.string.settings_appearance), stringResource(R.string.settings_items_count, settingsItemCount(2))),
+                    OvRow(9, Icons.Outlined.Storage, stringResource(R.string.settings_storage), stringResource(R.string.settings_items_count, settingsItemCount(9))),
+                    OvRow(10, Icons.Outlined.Info, stringResource(R.string.settings_about), stringResource(R.string.settings_items_count, settingsItemCount(10))),
+                ),
+            ),
+        )
+
+        groups.forEach { group ->
+            MobileSettingsGroup(group.label)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.surface)
+                    .border(1.dp, colors.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+            ) {
+                group.rows.forEachIndexed { index, item ->
+                    if (index > 0) {
+                        Box(
+                            Modifier
+                                .padding(start = 52.dp)
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(colors.outlineVariant.copy(alpha = 0.3f)),
+                        )
+                    }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable(onClick = { onOpen(item.id) })
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(colors.surfaceVariant),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = null,
+                                tint = colors.onSurface,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                        Text(
+                            text = item.title,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = item.value,
+                            fontSize = 12.5.sp,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 150.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("›", fontSize = 15.sp, color = colors.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "壹影 OneFilm · 界面与功能由 OneFilm 提供",
+            fontSize = 11.sp,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -4034,9 +4129,14 @@ private fun SettingsPanelRow(
     Box(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                RoundedCornerShape(10.dp),
+            ),
         contentAlignment = Alignment.CenterStart,
     ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -4055,15 +4155,15 @@ private fun MobileInputRow(
     Box(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp)
+            .heightIn(min = 44.dp)
             .onFocusChanged { focused = it.hasFocus }
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
             .border(
                 if (focused) 2.dp else 1.dp,
-                if (focused) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                RoundedCornerShape(12.dp),
+                if (focused) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                RoundedCornerShape(10.dp),
             ),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -4178,10 +4278,10 @@ private fun CompactTextField(
         onValueChange = onValueChange,
         singleLine = true,
         textStyle = TextStyle(
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurface,
         ),
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f))
@@ -4238,11 +4338,11 @@ private fun SettingsDialog(
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(
                     1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                 ),
                 modifier = Modifier.fillMaxWidth().widthIn(max = width.coerceAtMost(maxWidth)).imePadding(),
             ) {
@@ -4299,23 +4399,34 @@ private fun SwitchRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    // 手机开关直切：整行点击立即切换，不弹三步选择窗；行高热区 ≥48dp
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 50.dp)
             .clickable { onChange(!checked) }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) {
-                Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 15.sp)
             }
         }
-        Spacer(Modifier.width(8.dp))
-        androidx.compose.material3.Switch(checked = checked, onCheckedChange = null)
+        Spacer(Modifier.width(10.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.background,
+                checkedTrackColor = MaterialTheme.colorScheme.onSurface,
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = MaterialTheme.colorScheme.surface,
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            ),
+        )
     }
 }
 
@@ -4339,17 +4450,19 @@ private fun ChoiceRow(
     }
     Row(
         Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
             .clickable {
                 draftIndex = options.indexOfFirst { it.second }
                 dialogVisible = true
             }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
-            fontSize = 13.5.sp,
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -4357,14 +4470,14 @@ private fun ChoiceRow(
         Spacer(Modifier.width(8.dp))
         Text(
             selectedLabel,
-            fontSize = 13.sp,
+            fontSize = 12.5.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 150.dp),
+            modifier = Modifier.widthIn(max = 160.dp),
         )
-        Spacer(Modifier.width(6.dp))
-        Text("›", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(5.dp))
+        Text("›", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     if (dialogVisible) {
@@ -4413,7 +4526,7 @@ private fun ChoiceRow(
                                     Box(
                                         Modifier
                                             .weight(1f)
-                                            .height(34.dp)
+                                            .heightIn(min = 40.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(
                                                 if (selected) MaterialTheme.colorScheme.onSurface
@@ -4530,7 +4643,7 @@ private fun SettingChip(
                 if (focused) 2.dp else 1.dp,
                 when {
                     focused && selected -> MaterialTheme.colorScheme.background
-                    focused -> MaterialTheme.colorScheme.primary
+                    focused -> MaterialTheme.colorScheme.onSurface
                     selected -> MaterialTheme.colorScheme.onSurface
                     else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                 },
@@ -4542,7 +4655,7 @@ private fun SettingChip(
     ) {
         Text(
             text = label,
-            fontSize = 20.sp,
+            fontSize = 12.5.sp,
             color = if (selected) MaterialTheme.colorScheme.background
             else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
@@ -4560,84 +4673,61 @@ private fun ActionRow(
 ) {
     Row(
         modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
-            fontSize = 13.5.sp,
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (value.isNotBlank()) {
+            Spacer(Modifier.width(10.dp))
             Text(
                 value,
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 150.dp),
+                modifier = Modifier.widthIn(max = 160.dp),
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(5.dp))
         }
-        Text("›", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("›", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun InfoRow(title: String, value: String) {
     Row(
-        Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            title,
-            fontSize = 13.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            value,
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.widthIn(max = 150.dp),
-        )
+        Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(10.dp))
+        Text(value, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.widthIn(max = 165.dp))
     }
 }
 
 @Composable
 private fun InfoRowFull(title: String, value: String) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = title,
-            fontSize = 13.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = value,
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(10.dp))
+        Text(value, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.widthIn(max = 180.dp))
     }
 }
 
@@ -4757,11 +4847,11 @@ private fun SiteToggleRow(
                 .size(18.dp)
                 .clip(RoundedCornerShape(4.dp))
                 .background(
-                    if (checked) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    if (checked) MaterialTheme.colorScheme.onSurface else Color.Transparent,
                 )
                 .border(
                     1.5.dp,
-                    if (checked) MaterialTheme.colorScheme.primary
+                    if (checked) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.outline,
                     RoundedCornerShape(4.dp),
                 ),
@@ -4772,7 +4862,7 @@ private fun SiteToggleRow(
                     Modifier
                         .size(8.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(MaterialTheme.colorScheme.onPrimary),
+                        .background(MaterialTheme.colorScheme.background),
                 )
             }
         }
