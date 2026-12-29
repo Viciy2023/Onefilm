@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -179,9 +178,12 @@ fun MobileCategoryScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(stringResource(R.string.mobile_category_load_failed), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { retry++ }, modifier = Modifier.padding(top = 12.dp)) {
-                    Text(stringResource(R.string.mobile_retry))
-                }
+                com.onefilm.android.tv.mobileui.design.MobileButton(
+                    text = stringResource(R.string.mobile_retry),
+                    style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                    modifier = Modifier.padding(top = 12.dp),
+                    onClick = { retry++ },
+                )
             }
             else -> {
                 val onItemClick: (MediaCard) -> Unit = { card ->
@@ -196,9 +198,11 @@ fun MobileCategoryScreen(
                         if (loadingMore) {
                             CircularProgressIndicator(modifier = Modifier.height(24.dp).width(24.dp))
                         } else if (loadMoreError) {
-                            Button(onClick = { scope.launch { loadMore() } }) {
-                                Text(stringResource(R.string.mobile_category_load_failed) + " · " + stringResource(R.string.mobile_retry))
-                            }
+                            com.onefilm.android.tv.mobileui.design.MobileButton(
+                                text = stringResource(R.string.mobile_category_load_failed) + " · " + stringResource(R.string.mobile_retry),
+                                style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                                onClick = { scope.launch { loadMore() } },
+                            )
                         } else {
                             LaunchedEffect(items.size, pageNum, hasMore) { if (hasMore) loadMore() }
                         }

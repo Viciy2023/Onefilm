@@ -35,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -144,15 +143,15 @@ fun MobileNetdiskScreen(
                     onClick = { adding = true },
                 )
             } else {
-                TextButton(
+                com.onefilm.android.tv.mobileui.design.MobileButton(
+                    text = stringResource(com.onefilm.android.tv.compose.R.string.common_back),
+                    style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Text,
+                    height = 44.dp,
                     onClick = {
                         error = null
                         if (dirStack.size > 1) dirStack = dirStack.dropLast(1) else drive = null
                     },
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text(stringResource(com.onefilm.android.tv.compose.R.string.common_back))
-                }
+                )
                 Text(
                     text = dirStack.drop(1).joinToString(" / ") { seg -> seg.trimEnd('/').substringAfterLast('/').ifBlank { "/" } }.ifBlank { "/" },
                     fontSize = 13.sp,
@@ -161,9 +160,12 @@ fun MobileNetdiskScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { adding = true }, modifier = Modifier.heightIn(min = 44.dp)) {
-                    Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_add))
-                }
+                com.onefilm.android.tv.mobileui.design.MobileButton(
+                    text = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_add),
+                    style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                    height = 44.dp,
+                    onClick = { adding = true },
+                )
             }
         }
 
@@ -241,7 +243,12 @@ fun MobileNetdiskScreen(
                 if (activeDrive.type == 2 && entries.size >= 100) {
                     item {
                         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                            TextButton(
+                            com.onefilm.android.tv.mobileui.design.MobileButton(
+                                text = stringResource(
+                                    if (loadingMore) com.onefilm.android.tv.compose.R.string.settings_loading
+                                    else com.onefilm.android.tv.compose.R.string.netdisk_load_more,
+                                ),
+                                style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
                                 enabled = !loadingMore,
                                 onClick = {
                                     loadingMore = true
@@ -255,14 +262,7 @@ fun MobileNetdiskScreen(
                                         loadingMore = false
                                     }
                                 },
-                            ) {
-                                Text(
-                                    stringResource(
-                                        if (loadingMore) com.onefilm.android.tv.compose.R.string.settings_loading
-                                        else com.onefilm.android.tv.compose.R.string.netdisk_load_more,
-                                    ),
-                                )
-                            }
+                            )
                         }
                     }
                 }
@@ -436,26 +436,14 @@ private fun PanelButton(
     enabled: Boolean = true,
     danger: Boolean = false,
 ) {
-    Box(
-        Modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            .border(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                RoundedCornerShape(10.dp),
-            )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            fontSize = 13.sp,
-            color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-        )
-    }
+    com.onefilm.android.tv.mobileui.design.MobileButton(
+        text = text,
+        style = if (danger) com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Danger
+            else com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+        enabled = enabled,
+        height = 44.dp,
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -721,17 +709,21 @@ private fun MobileDriveDialog(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
-                            TextButton(onClick = { showPicker = true }, modifier = Modifier.heightIn(min = 44.dp)) {
-                                Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_select_dir))
-                            }
+                            com.onefilm.android.tv.mobileui.design.MobileButton(
+                                text = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_select_dir),
+                                style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                                height = 44.dp,
+                                onClick = { showPicker = true },
+                            )
                         }
                         // SAF 系统目录选择器：返回 content:// tree Uri，可持久化读写权限并复用数据源 DocumentFile 分支
-                        TextButton(
+                        com.onefilm.android.tv.mobileui.design.MobileButton(
+                            text = "通过系统文件管理器选择目录 (SAF)",
+                            style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                            modifier = Modifier.fillMaxWidth(),
+                            height = 44.dp,
                             onClick = { safLauncher.launch(null) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                        ) {
-                            Text("通过系统文件管理器选择目录 (SAF)")
-                        }
+                        )
                     }
                     1 -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CompactField(

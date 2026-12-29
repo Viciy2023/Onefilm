@@ -357,12 +357,13 @@ fun MobileDetailScreen(
                         if (siteSwitchCandidates.isEmpty() && !siteSwitchSearching) {
                             Text("未搜到其它可用站点", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        androidx.compose.foundation.lazy.LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.heightIn(max = 320.dp),
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.heightIn(max = 360.dp),
                         ) {
-                            items(siteSwitchCandidates.size, key = { "${siteSwitchCandidates[it].key}:${siteSwitchCandidates[it].id}" }) { idx ->
-                                val c = siteSwitchCandidates[idx]
+                            items(items = siteSwitchCandidates, key = { c -> "${c.key}:${c.id}" }) { c ->
                                 Column(
                                     Modifier
                                         .fillMaxWidth()
@@ -374,25 +375,30 @@ fun MobileDetailScreen(
                                         }
                                         .padding(12.dp),
                                 ) {
-                                    Text(c.title.ifBlank { "未命名" }, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(
+                                        c.title.ifBlank { "未命名" },
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
                                     Text(
                                         listOfNotNull(c.siteName, c.subtitle).filter { it.isNotBlank() }.joinToString(" · "),
                                         fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text(
-                            "关闭",
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .align(Alignment.End)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { showSiteSwitchSheet = false }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        com.onefilm.android.tv.mobileui.design.MobileButton(
+                            text = stringResource(com.onefilm.android.tv.R.string.dialog_negative),
+                            style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                            modifier = Modifier.fillMaxWidth(),
+                            height = 44.dp,
+                            onClick = { showSiteSwitchSheet = false },
                         )
                     }
                 }
