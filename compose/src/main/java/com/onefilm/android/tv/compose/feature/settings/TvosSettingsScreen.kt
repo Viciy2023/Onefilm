@@ -1383,7 +1383,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         .width(292.dp)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(p.card)
+                        .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha.coerceIn(0.72f, 1f)))
                         .border(1.dp, p.ring, RoundedCornerShape(16.dp))
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -1440,7 +1440,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         .width(500.dp)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(p.card)
+                        .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha.coerceIn(0.72f, 1f)))
                         .border(1.dp, p.ring, RoundedCornerShape(16.dp)),
                 ) {
                     Row(
@@ -1538,7 +1538,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(p.card)
+                        .background(p.card.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha.coerceIn(0.72f, 1f)))
                         .border(1.dp, p.ring, RoundedCornerShape(16.dp))
                         .then(
                             if (inlineSearchSites || categoryIndex == 0 || inlineModelBox || inlineLanguageBox) {

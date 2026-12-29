@@ -434,7 +434,7 @@ private fun CategoryRail(
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 28.sp),
                     modifier = Modifier
                         .clip(RoundedCornerShape(36.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha.coerceIn(0.72f, 1f)))
                         .clickable { onCategoryClick(category) }
                         .padding(horizontal = 32.dp, vertical = 18.dp),
                 )
