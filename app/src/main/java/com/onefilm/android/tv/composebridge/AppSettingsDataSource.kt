@@ -254,7 +254,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         }?.first ?: context.getString(R.string.settings_custom),
         subtitleEdgeWidth = SubtitleSetting.getEdgeWidth(),
         danmakuBlockWords = com.github.catvod.utils.Prefers.getString("compose_danmaku_block_words"),
-        danmakuShow = DanmakuSetting.isShow(),
+        danmakuShow = com.onefilm.android.tv.compose.feature.player.DanmakuController.enabled,
         danmakuLoad = DanmakuSetting.isLoad(),
         danmakuAuto = DanmakuSetting.isAuto(),
         danmakuApi = DanmakuSetting.getEffectiveApiUrl().orEmpty(),
@@ -296,7 +296,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
             }
         },
         incognito = Setting.isIncognito(),
-        aiSubtitleEnabled = com.github.catvod.utils.Prefers.getBoolean("ai_subtitle_enabled", false),
+        aiSubtitleEnabled = com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSubtitle?.enabledState?.value ?: false,
         dohLabel = runCatching { Doh.objectFrom(Setting.getDoh()).getName() }.getOrNull().orEmpty(),
         themeMode = com.github.catvod.utils.Prefers.getInt("compose_theme_mode", 0),
         posterStyle = com.github.catvod.utils.Prefers.getInt("compose_poster_style", 0),
@@ -440,7 +440,8 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     }
 
     override fun setDanmakuShow(show: Boolean) {
-        DanmakuSetting.putShow(show)
+        // 设置页开关同步到当前会话运行开关（不写持久，下次启动默认关闭）
+        com.onefilm.android.tv.compose.feature.player.DanmakuController.updateEnabled(show)
     }
 
     override fun setDanmakuLoad(enabled: Boolean) {
@@ -589,10 +590,13 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
                 if (!isDepotLine) config.update()
                 if (type == 0 && isDepotLine) DepotStore.selectLine(url)
                 if (type == 0) {
-                    // 换接口后必须丢掉首页与它的分类，否则会停留在上一份接口的分类上。
+                    // 换接口后必须丢掉首页、分类与详情缓存（含旧配置缓存，不能用新 URL hash 去删）：
                     HomeFeedCache.feed = null
-                    // 缓存文件名为 onefilm_home_<接口hash>_<主页源hash>_<语言>.ser
-                    DiskCache.deletePrefix("home_${url.hashCode()}_")
+                    com.onefilm.android.tv.compose.bridge.DetailCache.clear()
+                    com.onefilm.android.tv.compose.feature.category.CategoryCache.clear()
+                    DiskCache.deletePrefix("home_")
+                    DiskCache.deletePrefix("detail_")
+                    DiskCache.deletePrefix("category_")
                 }
                 if (type == 1) {
                     com.github.catvod.utils.Prefers.put("compose_live_url", url)
@@ -894,16 +898,15 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     // ---- AI 字幕 ----
 
     override fun aiSubtitleEnabled(): Boolean =
-        com.github.catvod.utils.Prefers.getBoolean("ai_subtitle_enabled", false)
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSubtitle?.enabledState?.value ?: false
 
     override fun setAiSubtitleEnabled(enabled: Boolean) {
         // 同步驱动 Bridge 内存 enabledState，使设置开关与播放器 AI 字幕 UI 状态一致，不再分裂空转
         val bridge = com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSubtitle
         if (bridge != null) {
             bridge.setEnabled(enabled)
-        } else {
-            com.github.catvod.utils.Prefers.put("ai_subtitle_enabled", enabled)
-            if (!enabled) runCatching { com.onefilm.android.tv.aisubtitle.AiSubtitleEngine.get().shutdown() }
+        } else if (!enabled) {
+            runCatching { com.onefilm.android.tv.aisubtitle.AiSubtitleEngine.get().shutdown() }
         }
     }
 
@@ -933,7 +936,11 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     }
 
     override fun configPushUrl(): String = runCatching {
-        com.onefilm.android.tv.server.Server.get().getAddress(4)
+        com.onefilm.android.tv.server.Server.get().getAddress(4) + "&target=vod"
+    }.getOrDefault("")
+
+    override fun liveConfigPushUrl(): String = runCatching {
+        com.onefilm.android.tv.server.Server.get().getAddress(4) + "&target=live"
     }.getOrDefault("")
 
     override fun searchPushUrl(): String = runCatching {
@@ -941,29 +948,15 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     }.getOrDefault("")
 
     override fun qrBitmap(content: String, size: Int): android.graphics.Bitmap? = runCatching {
-        val hints = hashMapOf<com.google.zxing.EncodeHintType, Any>(
-            com.google.zxing.EncodeHintType.CHARACTER_SET to "UTF-8",
-            com.google.zxing.EncodeHintType.MARGIN to 1,
-        )
-        val matrix = com.google.zxing.MultiFormatWriter().encode(
-            content,
-            com.google.zxing.BarcodeFormat.QR_CODE,
-            size,
-            size,
-            hints,
-        )
-        val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
-        for (x in 0 until size) {
-            for (y in 0 until size) {
-                bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
-            }
-        }
-        bitmap
+        QrCodeRenderer.render(content, size)
     }.getOrNull()
 
     override fun setCacheDays(days: Int) {
         Setting.putHistoryDays(days)
     }
+
+    override fun searchThreadOptions(): List<Int> =
+        if (SearchSettings.isLite()) listOf(4, 8, 12, 16) else com.onefilm.android.tv.compose.bridge.SEARCH_THREAD_OPTIONS
 
     override fun setSearchThreads(threads: Int) {
         SearchSettings.putThreads(threads)
@@ -991,6 +984,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         Path.clear(Path.cache())
         HomeFeedCache.feed = null
         DetailCache.clear()
+        com.onefilm.android.tv.compose.feature.category.CategoryCache.clear()
         SearchResultCache.items = emptyList()
         runCatching {
             Path.files().listFiles { _, name -> name.startsWith("vod_config_") }

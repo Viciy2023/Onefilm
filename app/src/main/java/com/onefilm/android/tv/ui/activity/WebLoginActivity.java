@@ -138,6 +138,16 @@ public class WebLoginActivity extends AppCompatActivity {
         return 0.92f;
     }
 
+    /** compact 模式下弹窗宽度上限占比，子类可覆盖（默认 0.68f 保持 TV 行为）。 */
+    protected float compactWidthCap() {
+        return 0.68f;
+    }
+
+    /** compact 模式下是否显示顶部紧凑标题/关闭/完成栏，子类可覆盖（默认 false 保持 TV 行为）。 */
+    protected boolean showCompactBar() {
+        return false;
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private View createContentView() {
         FrameLayout root = new FrameLayout(this);
@@ -308,8 +318,8 @@ public class WebLoginActivity extends AppCompatActivity {
         doneParams.setMarginEnd(dp(8));
         bar.addView(done, doneParams);
         if (compact) {
-            // 配置中心这类页面：完全交给接口页面自己的样式，隐藏我们的标题栏并铺白
-            bar.setVisibility(View.GONE);
+            // 配置中心这类页面：默认交给接口页面自己的样式并铺白；子类可通过 showCompactBar() 保留紧凑关闭栏（bar 内关闭/完成按钮一并显示）
+            bar.setVisibility(showCompactBar() ? View.VISIBLE : View.GONE);
             cardBackground.setColor(Color.WHITE);
         }
         card.addView(bar, new LinearLayout.LayoutParams(
@@ -332,7 +342,7 @@ public class WebLoginActivity extends AppCompatActivity {
         onPageContainerReady(pageContainer);
 
         DisplayMetrics metrics = getResources().getDisplayMetrics();
-        int width = (int) (metrics.widthPixels * (compact ? Math.min(dialogWidthRatio(), 0.68f) : dialogWidthRatio()));
+        int width = (int) (metrics.widthPixels * (compact ? Math.min(dialogWidthRatio(), compactWidthCap()) : dialogWidthRatio()));
         int height = (int) (metrics.heightPixels * dialogHeightRatio());
         FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(width, height, Gravity.CENTER);
         root.addView(card, cardParams);
@@ -378,7 +388,7 @@ public class WebLoginActivity extends AppCompatActivity {
         WebView view = webView;
         if (view != null) {
             view.evaluateJavascript(
-                    "(() => { if (typeof window.spiderBack !== 'function') return false; window.spiderBack(); return true; })()",
+                    "(function() { if (typeof window.spiderBack !== 'function') return false; window.spiderBack(); return true; })()",
                     handled -> {
                         if (!"true".equals(handled)) close(false);
                     });

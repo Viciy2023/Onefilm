@@ -38,10 +38,8 @@ class AppAiSubtitleBridge(private val context: Context) : AiSubtitleBridge {
     }
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** Compose 可观察的开关状态：播放中切换会触发 UI 重新订阅。 */
-    private val enabledStateImpl = mutableStateOf(
-        com.github.catvod.utils.Prefers.getBoolean("ai_subtitle_enabled", false),
-    )
+    /** Compose 可观察的会话运行开关：每次 App 启动默认 false，仅用户手动开启后在当前会话生效。 */
+    private val enabledStateImpl = mutableStateOf(false)
 
     init {
         AiSubtitleEngine.get().setAppContext(context)
@@ -49,9 +47,9 @@ class AppAiSubtitleBridge(private val context: Context) : AiSubtitleBridge {
         AiSubtitleEngine.setLanguage(
             com.github.catvod.utils.Prefers.getString("ai_subtitle_language", defaultLanguage)
         )
-        // 开关实时生效：抽头常驻，引擎在 feedPcm 里按开关懒启停（无需重播）
+        // 开关实时生效：引擎按会话运行开关懒启停，绝不因持久偏好自动启动识别消耗性能
         AiSubtitleEngine.get().setEnabledProvider {
-            com.github.catvod.utils.Prefers.getBoolean("ai_subtitle_enabled", false)
+            enabledStateImpl.value
         }
         AiSubtitleEngine.get().setPositionProvider { AiAudioClock.playedMs() }
         // 排程以配置的预读量为准（实测值受 AudioSink 缓冲层级影响，会稳定偏离约 -1.2s）
@@ -105,7 +103,7 @@ class AppAiSubtitleBridge(private val context: Context) : AiSubtitleBridge {
         get() = enabledStateImpl
 
     override fun setEnabled(enabled: Boolean) {
-        com.github.catvod.utils.Prefers.put("ai_subtitle_enabled", enabled)
+        // 仅改当前会话运行态，不写持久偏好：确保每次启动 App 及新播放会话默认关闭
         enabledStateImpl.value = enabled
         // 关闭时立刻释放模型与识别线程；抽头保留，下次开启无需重播
         if (!enabled) {

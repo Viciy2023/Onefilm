@@ -16,9 +16,32 @@ import kotlin.coroutines.resume
 
 class AppDanmakuDataSource : DanmakuDataSource {
 
-    private companion object {
+    companion object {
         /** 服务端冷抓取实测 6~72 秒，不能用默认 30 秒客户端。 */
         const val LOAD_TIMEOUT_MS = 45_000L
+
+        /** 弹幕 XML 响应体最大读取字节数（8MB），防止超大 XML 一次性 body.string() 读爆内存。 */
+        internal const val MAX_BODY_BYTES = 8 * 1024 * 1024
+
+        /** 流式限长读取：最多读 maxBytes 字节后停止，按指定字符集解码（超出部分直接截断，后续不完整标签由解析器忽略）。 */
+        internal fun readBodyLimited(
+            input: java.io.InputStream,
+            maxBytes: Int = MAX_BODY_BYTES,
+            charset: java.nio.charset.Charset = Charsets.UTF_8,
+        ): String {
+            if (maxBytes <= 0) return ""
+            val out = java.io.ByteArrayOutputStream(minOf(maxBytes, 64 * 1024))
+            val buffer = ByteArray(minOf(8192, maxBytes))
+            var total = 0
+            while (total < maxBytes) {
+                val count = input.read(buffer, 0, minOf(buffer.size, maxBytes - total))
+                if (count < 0) break
+                if (count == 0) continue
+                out.write(buffer, 0, count)
+                total += count
+            }
+            return String(out.toByteArray(), charset)
+        }
     }
 
     override suspend fun search(name: String, episode: String): List<DanmakuSource> =
@@ -41,7 +64,9 @@ class AppDanmakuDataSource : DanmakuDataSource {
         try {
             OkHttp.newCall(OkHttp.client(LOAD_TIMEOUT_MS), url).execute().use { response ->
                 if (!response.isSuccessful) return@withContext null
-                response.body?.string()?.takeIf { it.isNotBlank() }
+                response.body?.let { body ->
+                    readBodyLimited(body.byteStream(), MAX_BODY_BYTES).takeIf { it.isNotBlank() }
+                }
             }
         } catch (t: Throwable) {
             android.util.Log.w("AppDanmaku", "load failed: $url", t)

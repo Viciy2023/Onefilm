@@ -73,22 +73,24 @@ public class Source {
 
     private static volatile long lastLiteProtocolNoticeAt;
 
-    private static boolean isLiteUnsupportedProtocol(String url) {
+    static boolean isLiteUnsupportedProtocol(String url) {
         if (url == null) return false;
         String lower = url.toLowerCase(java.util.Locale.ROOT).trim();
-        return lower.startsWith("magnet:") || lower.startsWith("ed2k:") || lower.startsWith("thunder:") || lower.startsWith("tvbus:");
+        return lower.startsWith("magnet:") || lower.startsWith("ed2k:") || lower.startsWith("thunder:")
+                || lower.startsWith("tvbus:") || lower.startsWith("smb:");
     }
 
     public String fetch(Result result) throws Exception {
         Uri uri = result.getUrl().uri();
         String url = result.getUrl().v();
-        // 仅 LITE（无迅雷/TVBus 内核）遇到磁力/ed2k/tvbus 原始链接时给一次明确提示（节流 10s），TV/Mobile 不受影响。
+        // 仅 LITE（无迅雷/TVBus 内核）遇到磁力/ed2k/tvbus/smb 原始链接时给明确提示（节流 10s）并抛错，不再原样喂 Exo 空重试；TV/Mobile 不受影响。
         if (App.get().getPackageName().endsWith(".lite") && isLiteUnsupportedProtocol(url)) {
             long now = System.currentTimeMillis();
             if (now - lastLiteProtocolNoticeAt > 10_000L) {
                 lastLiteProtocolNoticeAt = now;
-                App.post(() -> Notify.show("LITE 精简版不支持迅雷/磁力/电驴/tvbus 协议解析"));
+                App.post(() -> Notify.show("LITE 精简版不支持迅雷/磁力/电驴/tvbus/smb 协议解析"));
             }
+            throw new com.onefilm.android.tv.exception.ExtractException("LITE 精简版不支持该协议: " + uri.getScheme());
         }
         Extractor extractor = getExtractor(uri);
         if (extractor != null) result.setParse(0);

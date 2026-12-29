@@ -56,13 +56,15 @@ object DanmakuController {
     private var lastPosition: Long = 0L
     private var loadJob: Job? = null
     private var currentKey: String = ""
+    private var currentContentPrefix: String = ""
     // 同一部剧的源列表缓存：换集只重新选源，不再重复搜索。
     @Volatile private var cachedShow: String = ""
     @Volatile private var cachedSources: List<DanmakuSource> = emptyList()
     @Volatile private var cachedAt: Long = 0L
     private var canSearch = true
 
-    var enabled by mutableStateOf(true)
+    /** 当前播放会话弹幕开关：每次 App 启动默认 false，仅手动开启后在当前会话生效。 */
+    var enabled by mutableStateOf(false)
         private set
     var loading by mutableStateOf(false)
         private set
@@ -81,8 +83,8 @@ object DanmakuController {
     private fun syncSettings() {
         val dataSource = ComposeDependencies.danmakuDataSource
         val config = dataSource.displayConfig()
-        enabled = config.show
-        canSearch = config.show && config.load && config.auto && config.apiConfigured
+        // 同步外观配置但绝不覆盖运行开关 enabled：保证冷启动和切配置不会自动开启弹幕
+        canSearch = config.load && config.apiConfigured
         textScale = config.scale
         transparency = config.transparency
         densityLines = config.lines
@@ -152,6 +154,12 @@ object DanmakuController {
         if (key != null && key != currentKey) {
             // 新视频/新集：立即丢弃上一部的缓存与弹幕（含已解析列表和远程弹幕），避免 attach 先于 ensureLoaded 导致串片
             cancelLoad()
+            // 换不同影片/频道时弹幕开关重置为默认关闭（同部剧切集前缀不变则保留本次手动开启）
+            val contentPrefix = key.substringBeforeLast(':', key)
+            if (contentPrefix != currentContentPrefix) {
+                currentContentPrefix = contentPrefix
+                enabled = false
+            }
             currentKey = key
             loadedKey = ""
             xml = null
@@ -163,9 +171,9 @@ object DanmakuController {
         Log.d(TAG, "attach view=${target.hashCode()} enabled=$enabled canSearch=$canSearch xmlLen=${xml?.length ?: -1}")
         target.setHost(host)
         target.setPlayer(player)
-        val cached = xml
-        if (cached != null && canSearch && currentKey.isNotEmpty() && loadedKey == currentKey) {
-            runCatching { target.setItems(parseFiltered(cached)) }
+        // 复用已解析并过滤好的 loadedItems，不在主线程 attach 时重新全量正则解析 XML
+        if (loadedKey == currentKey && currentKey.isNotEmpty()) {
+            runCatching { target.setItems(loadedItems) }
             target.setEnabled(enabled)
         } else {
             target.setItems(emptyList())
@@ -220,7 +228,9 @@ object DanmakuController {
         val items = runCatching { DanmakuParser.parseXml(xml) }.getOrDefault(emptyList())
         val item = items.firstOrNull() ?: return false
         userItems.add(item)
-        val merged = (loadedItems + userItems).sortedBy { it.timeMs }
+        // 两个列表各自有序，双指针线性归并（O(N+M)）避免每次发弹幕全量 O(N log N) 重排
+        val userSorted = userItems.sortedBy { it.timeMs }
+        val merged = mergeSortedByTime(loadedItems, userSorted)
         val target = view ?: return false
         target.setItems(merged)
         // 不强行点亮用户已关闭的弹幕开关（避免视图 setEnabled(true) 与状态字段 enabled=false 不一致）
@@ -228,27 +238,49 @@ object DanmakuController {
         return true
     }
 
+    private fun mergeSortedByTime(a: List<DanmakuItem>, b: List<DanmakuItem>): List<DanmakuItem> {
+        if (a.isEmpty()) return b
+        if (b.isEmpty()) return a
+        val out = ArrayList<DanmakuItem>(a.size + b.size)
+        var i = 0
+        var j = 0
+        while (i < a.size && j < b.size) {
+            if (a[i].timeMs <= b[j].timeMs) out.add(a[i++]) else out.add(b[j++])
+        }
+        while (i < a.size) out.add(a[i++])
+        while (j < b.size) out.add(b[j++])
+        return out
+    }
+
     fun updateEnabled(value: Boolean) {
+        // 会话运行开关：仅手动开启后当前会话生效，不写持久化以免下次启动自动开启
         enabled = value
-        ComposeDependencies.settingsDataSource.setDanmakuShow(value)
-        view?.setEnabled(value && canSearch)
+        view?.setEnabled(value)
         statusRes = if (value) R.string.common_on else R.string.common_off
+        if (!value) {
+            cancelLoad()
+        }
     }
 
     fun toggle(context: Context, key: String, dataSource: DanmakuDataSource) {
-        enabled = !enabled
-        ComposeDependencies.settingsDataSource.setDanmakuShow(enabled)
-        view?.setEnabled(enabled && canSearch)
+        updateEnabled(!enabled)
         if (enabled) {
             ensureLoaded(context, key, dataSource)
         } else {
-            cancelLoad()
             statusRes = R.string.common_off
         }
     }
 
     fun ensureLoaded(context: Context, key: String, dataSource: DanmakuDataSource) {
         syncSettings()
+        if (!enabled) {
+            // 红线保护：未手动开启弹幕时绝不搜索/下载/解析弹幕
+            cancelLoad()
+            view?.setItems(emptyList())
+            view?.setEnabled(false)
+            statusRes = R.string.common_off
+            return
+        }
         if (!canSearch) {
             cancelLoad()
             view?.setItems(emptyList())
@@ -408,15 +440,20 @@ object DanmakuController {
     }
 
     private suspend fun applySuccess(key: String, content: String, items: List<DanmakuItem>) {
+        val userSnapshot = withContext(Dispatchers.Main) { userItems.toList() }
+        // 合并与排序放到 Default 线程，不阻塞主线程 UI/焦点
+        val merged = withContext(Dispatchers.Default) {
+            (items + userSnapshot).sortedBy { it.timeMs }
+        }
         withContext(Dispatchers.Main) {
             if (currentKey != key) return@withContext
             loading = false
-            xml = content
             loadedKey = key
             loadedItems = items
+            xml = null
             statusRes = R.string.common_on
             view?.let { target ->
-                runCatching { target.setItems((items + userItems).sortedBy { it.timeMs }) }
+                runCatching { target.setItems(merged) }
                 target.setEnabled(enabled)
                 target.setClock(lastPosition)
             }

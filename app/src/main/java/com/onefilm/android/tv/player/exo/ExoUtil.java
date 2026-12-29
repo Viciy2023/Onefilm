@@ -97,11 +97,12 @@ public final class ExoUtil {
     }
 
     private static boolean isAudioSoftwareDecode(int decode) {
-        return decode == PlayerEngine.SOFT && DecodeSetting.isAudioPrefer();
+        // 菜单切到 SOFT 即整体按软解排布扩展渲染器（原额外要求 isAudioPrefer 默认 false 导致软解假切换）
+        return decode == PlayerEngine.SOFT;
     }
 
     private static boolean isVideoSoftwareDecode(int decode) {
-        return decode == PlayerEngine.SOFT && DecodeSetting.isVideoPrefer();
+        return decode == PlayerEngine.SOFT;
     }
 
     static RenderersFactory buildRenderersFactory() {

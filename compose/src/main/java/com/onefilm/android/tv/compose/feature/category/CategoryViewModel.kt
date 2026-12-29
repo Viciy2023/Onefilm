@@ -47,8 +47,16 @@ class CategoryViewModel(
 
     fun loadMore() {
         val current = _state.value
-        if (loading || current !is CategoryUiState.Content || current.endReached) return
+        if (loading || current !is CategoryUiState.Content || current.endReached || current.loadingMore) return
         load(reset = false)
+    }
+
+    /** 一键重置全部筛选并只触发一次首页请求（避免逐个 toggleFilter 连发请求）。 */
+    fun resetFilters() {
+        if (selected.isEmpty()) return
+        selected.clear()
+        _selectedFilters.value = emptyMap()
+        load(reset = true)
     }
 
     private fun load(reset: Boolean, keepContent: Boolean = false) {
@@ -59,7 +67,14 @@ class CategoryViewModel(
         loading = true
         loadJob = viewModelScope.launch {
             try {
-                if (reset && !keepContent && token == requestSeq) _state.value = CategoryUiState.Loading
+                if (reset && !keepContent && token == requestSeq) {
+                    _state.value = CategoryUiState.Loading
+                } else if (!reset && token == requestSeq) {
+                    val cur = _state.value
+                    if (cur is CategoryUiState.Content) {
+                        _state.value = cur.copy(loadingMore = true, loadMoreError = false)
+                    }
+                }
                 val pageData = dataSource.load(key, tid, targetPage, selected.toMap())
                 // 旧慢响应：代次不符直接丢弃，不覆盖新筛选结果也不推进页码
                 if (token != requestSeq) return@launch
@@ -80,7 +95,8 @@ class CategoryViewModel(
                 val content = CategoryUiState.Content(
                     page = merged,
                     loadingMore = false,
-                    endReached = pageData.items.isEmpty() || (!reset && previous != null && fresh.isEmpty()),
+                    endReached = !pageData.hasMore || pageData.items.isEmpty() || (!reset && previous != null && fresh.isEmpty()),
+                    loadMoreError = false,
                 )
                 _state.value = content
                 // 筛选后的结果不写缓存：离开该分类再回来时应回到无筛选页面。
@@ -90,9 +106,14 @@ class CategoryViewModel(
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
-                // 加载更多失败保留已加载内容可重试，仅首页/筛选加载失败显示整页错误
-                if (token == requestSeq && (reset || _state.value !is CategoryUiState.Content)) {
-                    _state.value = CategoryUiState.Error()
+                // 加载更多失败保留已加载内容并置 loadMoreError 供底部可聚焦重试，仅首页/筛选加载失败显示整页错误
+                if (token == requestSeq) {
+                    val cur = _state.value
+                    if (!reset && cur is CategoryUiState.Content) {
+                        _state.value = cur.copy(loadingMore = false, loadMoreError = true)
+                    } else {
+                        _state.value = CategoryUiState.Error()
+                    }
                 }
             } finally {
                 if (token == requestSeq) loading = false

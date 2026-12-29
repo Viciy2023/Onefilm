@@ -19,6 +19,11 @@ public final class SharedFilePolicy {
     private SharedFilePolicy() {
     }
 
+    /** 文件写接口统一安全策略：必须 POST，且 Origin/Referer 同源（规则与 /action 完全一致）。 */
+    public static boolean isWriteAllowed(String method, String origin, String referer, String host) {
+        return ActionSecurityPolicy.isActionAllowed(method, origin, referer, host);
+    }
+
     public static boolean isMethodAllowed(String url, String method) {
         if (url == null || method == null) return false;
         String m = method.toUpperCase(java.util.Locale.ROOT);

@@ -38,4 +38,17 @@ interface ParseEngine {
         flag: String = "",
         siteKey: String = "",
     ): ParseOutcome
+
+    /**
+     * 带 spider playUrl 解析路由前缀的解析入口（默认委托普通 parse 保持 PC/旧实现兼容）。
+     * routePrefix 支持原生 ParseJob 识别的 `json:<接口>` / `parse:<引擎名>` 等前缀。
+     */
+    suspend fun parseWithRoute(
+        url: String,
+        engine: String? = null,
+        headers: Map<String, String> = emptyMap(),
+        flag: String = "",
+        siteKey: String = "",
+        routePrefix: String = "",
+    ): ParseOutcome = parse(url, engine, headers, flag, siteKey)
 }

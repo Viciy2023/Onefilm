@@ -18,7 +18,10 @@ class AppCategoryDataSource : CategoryDataSource {
         page: Int,
         selected: Map<String, String>,
     ): CategoryPage = withContext(Dispatchers.IO) {
-        val cacheKey = "category_${key}_${tid}_${page}_${selected.hashCode()}_${com.github.catvod.utils.LocaleManager.get()}"
+        VodConfig.get().ensureLoaded()
+        // 磁盘缓存带配置 cid 隔离，避免切接口后同 key/tid 命中上一接口分类
+        val scope = VodConfig.getCid().toString()
+        val cacheKey = "category_${scope}_${key}_${tid}_${page}_${selected.hashCode()}_${com.github.catvod.utils.LocaleManager.get()}"
         // 仅首页读磁盘缓存：分页请求必须打真实接口，避免第二页永远拿旧快照/漏页
         if (page <= 1) DiskCache.read<CategoryPage>(cacheKey)?.let { cached ->
             if (cached.filters.isNotEmpty()) {

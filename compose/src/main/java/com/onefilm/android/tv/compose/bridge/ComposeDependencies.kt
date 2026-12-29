@@ -24,6 +24,8 @@ object ComposeDependencies {
     var manualUpdateResultHandler: ((UpdateInfo?) -> Unit)? = null
     /** 跳转到 AI 字幕设置页的回调（由宿主注入，支持手机底部设置 Tab 或 TV 设置路由）。 */
     var aiSettingsOpener: (() -> Unit)? = null
+    /** 请求 TV/LITE 设置页切到的目标分类索引（消费后清空，纯 Compose 状态兼容 PC）。 */
+    val pendingSettingsCategory = androidx.compose.runtime.mutableStateOf<Int?>(null)
     var dlnaDataSource: DlnaDataSource? = null
     var fileLauncher: FileLauncher? = null
     /** 打开接口下发的网页（配置中心这类站点的动作项）。 */
@@ -36,6 +38,11 @@ object ComposeDependencies {
     var aiModel: AiModelBridge? = null
     /** S3：TVOS UI 只读数据出口（DoH / 壁纸 / 模型 / 网盘空间）。 */
     var tvosCatalog: TvosCatalog? = null
+    /** 局域网同步落库后递增，驱动历史/收藏页 LaunchedEffect 自动重载刷新。 */
+    @JvmField
+    val libraryRevision = androidx.compose.runtime.mutableIntStateOf(0)
+    var lanSyncLocalSnapshotJsonProvider: (() -> String)? = null
+    var lanSyncReceiveSnapshotJson: ((String) -> Unit)? = null
     /** 打开网盘文件浏览（宿主负责导航；参数为空间 id，null 表示空间列表）。 */
     var openNetdisk: ((Int?) -> Unit)? = null
     /** 调试专用：地址二屏只读字段模式（手机输入法会抢焦点，S11 前删除）。 */

@@ -10,16 +10,21 @@
 <body>
     <div id="container"></div>
     <script>
-        const jxs = "%s";
-        const url = "%s";
-        const list = jxs.split(";");
-        const container = document.getElementById('container');
-        list.forEach(item => {
-            const iframe = document.createElement('iframe');
-            iframe.src = item + url;
-            iframe.sandbox = 'allow-scripts allow-same-origin allow-forms';
-            container.appendChild(iframe);
-        });
+        (function () {
+            var jxs = "%s";
+            var url = "%s";
+            if (!jxs || jxs === 'null' || !url || url === 'null') return;
+            var list = jxs.split(';');
+            var container = document.getElementById('container');
+            for (var i = 0; i < list.length; i++) {
+                var item = list[i];
+                if (!item) continue;
+                var iframe = document.createElement('iframe');
+                iframe.src = item + url;
+                iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
+                container.appendChild(iframe);
+            }
+        }());
     </script>
 </body>
 

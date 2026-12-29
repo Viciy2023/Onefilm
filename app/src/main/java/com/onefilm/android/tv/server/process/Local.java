@@ -39,8 +39,10 @@ public class Local implements Process {
     public Response doResponse(IHTTPSession session, String url, Map<String, String> files) {
         try {
             if (isFile(url)) return getFile(session, url);
-            if (!SharedFilePolicy.isMethodAllowed(url, session.getMethod().name())) {
-                return Nano.error(Response.Status.METHOD_NOT_ALLOWED, "POST required");
+            String method = session.getMethod() != null ? session.getMethod().name() : "";
+            Map<String, String> headers = session.getHeaders();
+            if (!SharedFilePolicy.isWriteAllowed(method, headers.get("origin"), headers.get("referer"), headers.get("host"))) {
+                return Nano.jsonError(Response.Status.FORBIDDEN, "write requires POST and same origin");
             }
             Map<String, String> params = session.getParms();
             if (url.equals("/upload")) upload(params, files);

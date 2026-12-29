@@ -51,6 +51,47 @@ public class SharedFilePolicyTest {
         assertTrue(SharedFilePolicy.MAX_ZIP_BYTES <= 4L * 1024 * 1024 * 1024L);
     }
 
+    @Test
+    public void writeAllowedEnforcesPostAndOriginRules() {
+        String host = "192.168.1.8:9978";
+        // 非 POST 一律拒绝（含跨站 GET 上传/删除）
+        assertFalse(SharedFilePolicy.isWriteAllowed("GET", null, null, host));
+        assertFalse(SharedFilePolicy.isWriteAllowed("HEAD", "http://192.168.1.8:9978", null, host));
+        assertFalse(SharedFilePolicy.isWriteAllowed(null, null, null, host));
+
+        // 同源 Origin 的浏览器 POST 放行；跨源 / "null" Origin 拒绝
+        assertTrue(SharedFilePolicy.isWriteAllowed("POST", "http://192.168.1.8:9978", null, host));
+        assertFalse(SharedFilePolicy.isWriteAllowed("POST", "http://evil.example", null, host));
+        assertFalse(SharedFilePolicy.isWriteAllowed("POST", "null", null, host));
+        assertFalse(SharedFilePolicy.isWriteAllowed("POST", "http://192.168.1.8:8080", null, host));
+
+        // 无 Origin 看 Referer；两者皆无放行本机脚本 POST
+        assertTrue(SharedFilePolicy.isWriteAllowed("POST", null, "http://192.168.1.8:9978/index.html", host));
+        assertFalse(SharedFilePolicy.isWriteAllowed("POST", null, "http://evil.example/page", host));
+        assertTrue(SharedFilePolicy.isWriteAllowed("POST", null, null, host));
+        assertTrue(SharedFilePolicy.isWriteAllowed("POST", null, null, "127.0.0.1:9978"));
+    }
+
+    @Test
+    public void fileUriFormsResolveInsideSharedRoot() throws Exception {
+        File root = Files.createTempDirectory("shared-uri-root").toFile();
+        try {
+            File tv = new File(root, "TV");
+            assertTrue(tv.mkdirs());
+            File video = new File(tv, "a video.mp4");
+            assertTrue(video.createNewFile());
+
+            assertEquals(video.getCanonicalFile(), SharedFilePolicy.resolveInsideRoot(root, "file:/TV/a video.mp4"));
+            assertEquals(video.getCanonicalFile(), SharedFilePolicy.resolveInsideRoot(root, "file:///TV/a video.mp4"));
+            assertEquals(video.getCanonicalFile(), SharedFilePolicy.resolveInsideRoot(root, "/TV/a video.mp4"));
+            assertEquals(video.getCanonicalFile(), SharedFilePolicy.resolveInsideRoot(root, video.getAbsolutePath()));
+            assertEquals(video.getCanonicalFile(), SharedFilePolicy.resolveInsideRoot(root, "file://" + video.getAbsolutePath()));
+            assertBlocked(root, "file:///../../data/data/com.onefilm.android.tv/shared_prefs/x.xml");
+        } finally {
+            deleteTree(root);
+        }
+    }
+
     private static void deleteTree(File file) {
         File[] children = file.listFiles();
         if (children != null) for (File child : children) deleteTree(child);

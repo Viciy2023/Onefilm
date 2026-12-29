@@ -45,6 +45,13 @@ public class CustomWebView extends WebView implements DialogInterface.OnDismissL
     private static final Pattern PLAYER = Pattern.compile("player.*https?://");
     private static final String BLANK = "about:blank";
     private static final int MAX_URLS = 5;
+    /** 单个 WebView 生命周期内最多派生的子嗅探实例数，防单个页面递归刷 player 链接无限派生。 */
+    private static final int MAX_SPAWN_PER_WEBVIEW = 8;
+
+    /** 子 WebView 派生追踪回调：返回 false 表示外层任务已结束或超出并发上限，子实例须立即回收。 */
+    public interface SpawnListener {
+        boolean onSpawn(CustomWebView child);
+    }
 
     private final AtomicReference<ParseCallback> callbackRef = new AtomicReference<>();
     private LinkedHashSet<String> urls;
@@ -52,6 +59,9 @@ public class CustomWebView extends WebView implements DialogInterface.OnDismissL
     private WebDialog dialog;
     private Runnable timer;
     private boolean stopped;
+    private volatile boolean destroyed;
+    private int spawnedCount;
+    private SpawnListener spawnListener;
     private boolean detect;
     private String click;
     private String from;
@@ -136,9 +146,12 @@ public class CustomWebView extends WebView implements DialogInterface.OnDismissL
             }
 
             @Override
-            @SuppressLint("WebViewClientOnReceivedSslError")
             public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
-                handler.proceed();
+                // 与 WebLoginActivity 安全策略一致：嗅探解析不放行不可信证书，防中间人劫持解析结果
+                try {
+                    handler.cancel();
+                } catch (Throwable ignored) {
+                }
             }
 
             @Override
@@ -161,12 +174,20 @@ public class CustomWebView extends WebView implements DialogInterface.OnDismissL
     }
 
     private void hideDialog() {
-        if (dialog != null) dialog.dismiss();
+        WebDialog current = dialog;
         dialog = null;
+        if (current != null) {
+            try {
+                current.dismiss();
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     @Override
     public void onDismiss(DialogInterface dialog) {
+        // WebDialog.dismiss() 主动关闭时已先清掉监听器；走到这里说明是用户手动关闭弹窗
+        this.dialog = null;
         stop(true);
     }
 
@@ -203,10 +224,38 @@ public class CustomWebView extends WebView implements DialogInterface.OnDismissL
         }
     }
 
+    public void setSpawnListener(SpawnListener listener) {
+        this.spawnListener = listener;
+    }
+
+    public boolean isDestroyed() {
+        return destroyed;
+    }
+
+    private static Context resolveSniffContext() {
+        return App.activity() != null ? App.activity() : App.get();
+    }
+
     private void onParseAdd(Map<String, String> headers, String url) {
-        ParseCallback cb = callbackRef.get();
-        if (cb == null) return;
-        post(() -> CustomWebView.create(App.get()).start(key, from, headers, url, click, cb, false));
+        if (callbackRef.get() == null || stopped || destroyed) return;
+        if (spawnedCount >= MAX_SPAWN_PER_WEBVIEW) return;
+        spawnedCount++;
+        post(() -> {
+            ParseCallback cb = callbackRef.get();
+            if (cb == null || stopped || destroyed) return;
+            SpawnListener listener = spawnListener;
+            CustomWebView child = CustomWebView.create(resolveSniffContext());
+            child.setSpawnListener(listener);
+            if (listener != null && !listener.onSpawn(child)) {
+                child.stop(false);
+                return;
+            }
+            if (stopped || child.destroyed) {
+                child.stop(false);
+                return;
+            }
+            child.start(key, from, headers, url, click, cb, false);
+        });
     }
 
     private void onParseSuccess(Map<String, String> headers, String url) {
@@ -215,19 +264,48 @@ public class CustomWebView extends WebView implements DialogInterface.OnDismissL
         post(() -> stop(false));
     }
 
-    private void onParseError() {
-        ParseCallback cb = callbackRef.getAndSet(null);
-        if (cb != null) cb.onParseError();
-    }
-
+    /**
+     * 幂等停止并销毁底层 WebView：先停加载、移除计时器与弹窗、从父容器摘除，再调用 super.destroy()。
+     * 绝不只 loadUrl(about:blank) 留 native 实例在内存里堆积。
+     */
     public void stop(boolean error) {
         if (stopped) return;
         stopped = true;
-        hideDialog();
-        stopLoading();
-        loadUrl(BLANK);
         App.removeCallbacks(timer);
-        if (error) onParseError();
-        else callbackRef.set(null);
+        hideDialog();
+        ParseCallback cb = error ? callbackRef.getAndSet(null) : null;
+        callbackRef.set(null);
+        try {
+            stopLoading();
+        } catch (Throwable ignored) {
+        }
+        destroyWebView();
+        if (cb != null) {
+            try {
+                cb.onParseError();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    @Override
+    @SuppressLint("MissingSuperCall")
+    public void destroy() {
+        // 外部直接调 destroy() 也统一走 removeView + 幂等销毁，保证 isDestroyed() 与资源释放状态一致
+        destroyWebView();
+    }
+
+    private void destroyWebView() {
+        if (destroyed) return;
+        destroyed = true;
+        try {
+            android.view.ViewParent parent = getParent();
+            if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(this);
+        } catch (Throwable ignored) {
+        }
+        try {
+            super.destroy();
+        } catch (Throwable ignored) {
+        }
     }
 }

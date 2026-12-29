@@ -118,6 +118,12 @@ public class App extends Application implements Application.ActivityLifecycleCal
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setLiveLauncher(new com.onefilm.android.tv.composebridge.AppLiveLauncher());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setExternalIntentHandler(new com.onefilm.android.tv.composebridge.AppExternalIntentHandler());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setNetdiskDataSource(new com.onefilm.android.tv.composebridge.AppNetdiskDataSource(this));
+        com.onefilm.android.tv.compose.bridge.NetdiskPlaybackSupport.init(this);
+        String savedSmooth = getSharedPreferences("onefilm_smooth_mode", MODE_PRIVATE).getString("enabled", null);
+        com.onefilm.android.tv.compose.design.component.SmoothModeState.enabledState.setValue(Boolean.valueOf(
+                com.onefilm.android.tv.compose.design.component.SmoothModeState.computeInitialEnabled(
+                        getPackageName().endsWith(".lite"), savedSmooth)));
+        com.onefilm.android.tv.composebridge.AppRemoteComposeBridge.register();
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setTvosCatalog(new com.onefilm.android.tv.composebridge.AppTvosCatalog(this));
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setWebPageLauncher(new com.onefilm.android.tv.composebridge.AppWebPageLauncher());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setPanConfigActions(com.onefilm.android.tv.composebridge.AppPanConfig.INSTANCE);        com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setUpdateDataSource(new com.onefilm.android.tv.composebridge.AppUpdateDataSource());
@@ -159,12 +165,30 @@ public class App extends Application implements Application.ActivityLifecycleCal
                                 "threads=" + count + " native=" + (nativeHeap / 1048576)
                                         + "MB java=" + (javaHeap / 1048576) + "MB");
                         com.bumptech.glide.Glide.get(App.this).clearMemory();
+                        clearCoilMemoryCache();
                     }
                 } catch (Throwable ignored) {
                 }
                 handler.postDelayed(this, 60_000L);
             }
         }, 60_000L);
+    }
+
+    /**
+     * 看门狗内存超阈值时同步清理 Coil 图片内存缓存。
+     * leanback :app 编译期未声明 Coil 依赖，这里统一走反射 + 全异常兜底，缺类或接口差异都不影响 TV 主流程。
+     */
+    private void clearCoilMemoryCache() {
+        try {
+            Class<?> coilClass = Class.forName("coil.Coil");
+            Object loader = coilClass.getMethod("imageLoader", Context.class).invoke(null, this);
+            if (loader == null) return;
+            Object cache = Class.forName("coil.ImageLoader").getMethod("getMemoryCache").invoke(loader);
+            if (cache != null) {
+                Class.forName("coil.memory.MemoryCache").getMethod("clear").invoke(cache);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     /**

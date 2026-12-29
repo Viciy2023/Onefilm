@@ -96,13 +96,21 @@ class AppHomeDataSource : HomeDataSource {
     private fun pinnedHomeSite(): Site {
         val key = pinnedHomeKey()
         val site = if (key.isNullOrBlank()) VodConfig.get().getHome() else VodConfig.get().getSite(key)
-        return site.takeIf { it.key.isNotBlank() } ?: VodConfig.get().getHome()
+        val base = site.takeIf { it.key.isNotBlank() } ?: VodConfig.get().getHome()
+        // LITE 下若接口 home 指向 .py 源：回退到首个可见非 .py 源，避免首页空白且弹窗里看不到当前源
+        if (isLitePythonSite(base)) {
+            val fallback = VodConfig.get().getSites().firstOrNull { s ->
+                s.key.isNotBlank() && !s.isHide() && !isLitePythonSite(s)
+            }
+            if (fallback != null) return fallback
+        }
+        return base
     }
 
     /** LITE 无 Python 运行库：在运行包名为 .lite 时把 Python(.py) 站点从源列表过滤（其它端零影响）。 */
     private fun isLitePythonSite(site: Site): Boolean {
-        if (!com.onefilm.android.tv.App.get().packageName.endsWith(".lite")) return false
-        return site.api?.contains(".py") == true || site.key?.contains(".py") == true
+        val isLite = runCatching { com.onefilm.android.tv.App.get().packageName.endsWith(".lite") }.getOrDefault(false)
+        return LiteSupportPolicy.isLiteUnsupportedPythonSite(site, isLite)
     }
 
     override fun sites(): List<HomeSiteOption> {
@@ -117,10 +125,10 @@ class AppHomeDataSource : HomeDataSource {
         if (site.key.isBlank()) return false
         // 持久化 + RefreshEvent.home() 都在 VodConfig 里完成
         VodConfig.get().setHome(site)
-        // 站点变了：分类缓存与旧主页快照都属于上一个首页源，必须失效
+        // 站点变了：分类缓存与旧主页快照都属于上一个首页源，必须失效（清全部 home_ 前缀不限 URL hash）
         CategoryCache.clear()
         HomeFeedCache.feed = null
-        DiskCache.deletePrefix("home_${VodConfig.getUrl().orEmpty().hashCode()}_")
+        DiskCache.deletePrefix("home_")
         return true
     }
 
@@ -141,12 +149,14 @@ class AppHomeDataSource : HomeDataSource {
         if (homeSite.key.isNullOrBlank()) {
             return@withContext HomeFeed(emptyList(), emptyList())
         }
+        // LITE 下当前选中源若为 .py：分类跟随回退到可用 homeSite，避免分类请求空桩
+        val effectiveSelected = if (isLitePythonSite(selected)) homeSite else selected
 
         // 首页影片：永远取接口声明的主页源
         val homeResult = runCatching { SiteApi.homeContent(homeSite) }.getOrNull()
         // 分类：跟随用户选中的站点；它没有分类时用主页源的
-        val selectedResult: Result? = if (selected.key != homeSite.key) {
-            runCatching { SiteApi.homeContent(selected) }.getOrNull()
+        val selectedResult: Result? = if (effectiveSelected.key != homeSite.key) {
+            runCatching { SiteApi.homeContent(effectiveSelected) }.getOrNull()
         } else {
             homeResult
         }

@@ -49,6 +49,30 @@ class AppSubtitleRepository : SubtitleRepository {
         }
     }
 
+    override suspend fun downloadAll(item: SubtitleCandidate): List<com.onefilm.android.tv.compose.bridge.DownloadedSubtitle> {
+        val target = SubtitleSearchItem.from(item.id, item.name, item.url, item.lang) ?: return emptyList()
+        return suspendCancellableCoroutine { cont ->
+            SubtitleApi.loadSubtitle(
+                target,
+                { files ->
+                    if (cont.isActive) {
+                        val out = files.orEmpty().mapNotNull { f ->
+                            val p = f.url.orEmpty()
+                            if (p.isBlank()) null else com.onefilm.android.tv.compose.bridge.DownloadedSubtitle(
+                                name = f.name.orEmpty().ifBlank { p.substringAfterLast('/') },
+                                path = p,
+                                lang = f.lang.orEmpty().ifBlank { item.lang },
+                            )
+                        }
+                        cont.resume(out)
+                    }
+                },
+                { if (cont.isActive) cont.resume(emptyList()) },
+            )
+            cont.invokeOnCancellation { SubtitleApi.cancel() }
+        }
+    }
+
     override fun cancel() = SubtitleApi.cancel()
 
     private fun toCandidate(item: SubtitleSearchItem): SubtitleCandidate = SubtitleCandidate(

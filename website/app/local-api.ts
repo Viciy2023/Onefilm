@@ -4,31 +4,31 @@ export const localSections = [
   ["connection", "連線與回應"],
   ["action", "動作指令"],
   ["sync", "裝置同步"],
-  ["remote", "網頁播放與遙控器"],
-  ["logs", "日誌下載與分享"],
+  ["remote", "網頁分頁與播放控制"],
+  ["logs", "日誌（未實作）"],
   ["media", "播放狀態"],
   ["device", "裝置資訊"],
   ["files", "檔案管理"],
-  ["transfers", "續傳與裝置下載"],
+  ["transfers", "續傳與下載（未實作）"],
   ["cache", "鍵值快取"],
   ["internal", "代理與內部端點"],
 ] as const;
 
 export const localActions = [
-  ["control", "type", "控制目前播放器；可用指令見下表。"],
-  ["danmaku", "text", "送出一條即時彈幕；需要有效的播放服務與非空文字。"],
+  ["control", "type；seek 加 position、speed 加 speed", "控制目前播放器；無活躍播放或播放服務未繫結回 HTTP 409。可用指令見下表。"],
+  ["danmaku", "text", "送出一條即時彈幕；須非空文字、播放器已開啟彈幕開關且彈幕視圖就緒，未投遞回 400/409 不報假成功。"],
   [
     "refresh",
     "type；依類型加 path 或 json",
     "重新整理頁面，或推送字幕、彈幕及 Vod 更新。",
   ],
-  ["push", "url", "把非空 URL 交給 App 推送播放流程。"],
-  ["file", "path", "開啟裝置上的檔案；不是上傳檔案。"],
-  ["search", "word", "把非空關鍵字交給 App 搜尋介面。"],
+  ["push", "url", "把非空 URL 交給 App 推送播放流程；url 為空回 400。"],
+  ["file", "path", "播放共享根內影音檔、掛載字幕或安裝 APK；細節見下方 do=file 說明，不會上傳電腦檔案。"],
+  ["search", "word", "把非空關鍵字交給 App 搜尋介面；word 為空回 400。"],
   [
     "setting",
-    "text、name（選填）",
-    "把配置位置或設定文字交給設定流程；text 不可為空。",
+    "text、name（選填）、target（選填）",
+    "把配置位置或設定文字交給設定流程；text 不可缺（mtran_key/llm_key 允許空串以清空）。LITE 對 mtran_url/mtran_key/llm_url/llm_key/llm_model 一律回 HTTP 400（LITE 精簡版不支援 AI 翻譯配置）。",
   ],
   [
     "cast",
@@ -50,6 +50,8 @@ export const localControls = [
   ["next", "下一項"],
   ["repeat", "切換循環模式"],
   ["replay", "重新播放"],
+  ["seek", "跳到 position（必填非負整數毫秒）指定的位置，超過總長時夾到總長。"],
+  ["speed", "以 speed（必填，0.1–5.0 有限數值）設定倍速。"],
 ] as const;
 
 export const localRemoteControls = [
@@ -158,24 +160,22 @@ export const localRefresh = [
 ] as const;
 
 export const localFileEndpoints = [
-  ["/file/{path}", "GET", "瀏覽目錄或下載檔案；/file 為共用儲存根目錄。"],
+  ["/file/{path}", "GET（唯讀）", "瀏覽目錄或下載檔案；/file 為共用儲存根目錄。"],
   [
     "/upload",
     "POST multipart/form-data",
-    "path 必填且目錄須已存在；檔案使用 multipart 欄位上傳。",
+    "path 必填且目錄須已存在；檔案使用 multipart 欄位上傳；須通過 Origin 檢查。",
   ],
-  ["/newFolder", "GET / POST", "path 為既有父目錄，name 為新資料夾名稱。"],
-  ["/rename", "POST 表單", "path 為既有檔案或目錄，name 為新名稱；目標不可已存在。"],
-  ["/move", "POST 表單", "path 為來源，target 為既有目標目錄；保留名稱，不覆蓋同名項目，也不可搬進自身目錄。"],
+  ["/newFolder", "POST 表單", "path 為既有父目錄，name 為新資料夾名稱；須通過 Origin 檢查。"],
   [
     "/delFolder",
-    "GET / POST",
-    "path 必填；遞迴刪除指定項目，不可刪除儲存根目錄。",
+    "POST 表單",
+    "path 必填；遞迴刪除指定項目，不可刪除儲存根目錄；須通過 Origin 檢查。",
   ],
   [
     "/delFile",
-    "GET / POST",
-    "與 /delFolder 共用刪除邏輯，並非只允許刪除一般檔案。",
+    "POST 表單",
+    "與 /delFolder 共用刪除邏輯，並非只允許刪除一般檔案；須通過 Origin 檢查。",
   ],
 ] as const;
 
@@ -191,16 +191,26 @@ export const localTransferEndpoints = [
 ] as const;
 
 export const localCacheActions = [
-  ["get", "key、rule（選填）", "回傳儲存的字串；不存在時為空字串。"],
-  ["set", "key、value、rule（選填）", "寫入字串，回傳 OK。"],
-  ["del", "key、rule（選填）", "移除鍵，回傳 OK。"],
+  ["get", "key、rule（選填）", "GET 讀取儲存的字串；不存在時為空字串。POST 呼叫會回 405。"],
+  ["set", "key、value、rule（選填）", "僅 POST 表單且須通過 Origin 檢查；寫入字串回 OK，失敗回 403。"],
+  ["del", "key、rule（選填）", "僅 POST 表單且須通過 Origin 檢查；移除鍵回 OK，失敗回 403。"],
 ] as const;
 
 export const localMediaFields: Field[] = [
   {
+    name: "code",
+    type: "integer",
+    description: "固定為 0。",
+  },
+  {
+    name: "active",
+    type: "boolean",
+    description: "是否有可遙控的本機播放（已繫結播放器且有目前媒體項目）；false 時控制面板應停用控制按鈕。",
+  },
+  {
     name: "state",
     type: "integer",
-    description: "3＝正在播放；6＝緩衝中；2＝就緒但未播放；其餘狀態回傳 1。",
+    description: "3＝正在播放；6＝緩衝中；2＝就緒但未播放；其餘狀態（含未播放/已播完）回傳 1。",
   },
   {
     name: "speed",
@@ -210,8 +220,7 @@ export const localMediaFields: Field[] = [
   {
     name: "duration",
     type: "integer",
-    description:
-      "播放器回報的總長，單位毫秒；未知長度可能是負值，不保證為 -1。",
+    description: "播放器回報的總長，單位毫秒；無播放或未知長度回傳 0。",
   },
   {
     name: "position",
@@ -241,6 +250,21 @@ export const localMediaFields: Field[] = [
 ];
 
 export const localDeviceFields: Field[] = [
+  {
+    name: "platform",
+    type: "string",
+    description: "平台識別：android-tv、android-mobile、lite（LITE 精簡版）或 windows（PC）。",
+  },
+  {
+    name: "version",
+    type: "string",
+    description: "App 版本名稱（如 0.1.80；PC 為其桌面版本）。",
+  },
+  {
+    name: "capabilities",
+    type: "object",
+    description: "能力物件：aiSubtitle（LITE 為 false，其餘 Android 版為 true）、danmaku、filePlay（目前 Android 均為 true）。",
+  },
   {
     name: "uuid",
     type: "string",
@@ -289,6 +313,8 @@ export const localDeviceFields: Field[] = [
 
 export const localExamples = {
   media: {
+    code: 0,
+    active: true,
     state: 3,
     speed: 1,
     duration: 7200000,
@@ -303,6 +329,9 @@ export const localExamples = {
     name: "影視TV 示意裝置",
     ip: "http://192.0.2.10:9978",
     type: 0,
+    platform: "android-tv",
+    version: "0.1.80",
+    capabilities: { aiSubtitle: true, danmaku: true, filePlay: true },
     serial: "",
     eth: "",
     wlan: "",

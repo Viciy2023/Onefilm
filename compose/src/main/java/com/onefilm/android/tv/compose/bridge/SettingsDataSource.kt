@@ -105,6 +105,8 @@ data class EpgEntry(
 
 /** Compose 设置页与旧 *Setting 类的桥接。 */
 interface SettingsDataSource {
+    /** 搜索并发候选档（LITE 低内存端提供 4/8 档，默认保持原档位兼容各端）。 */
+    fun searchThreadOptions(): List<Int> = SEARCH_THREAD_OPTIONS
     fun load(): SettingsSnapshot
 
     /** 服务端最新版本号；失败返回空串。 */
@@ -263,6 +265,8 @@ interface SettingsDataSource {
     /** 「检查更新」总开关：关掉后彻底不再检查版本。 */
     fun setUpdateCheck(enabled: Boolean) {}
     fun configPushUrl(): String
+    /** 直播接口推送二维码地址（默认回退 configPushUrl 保持兼容，网页显式带 target=live）。 */
+    fun liveConfigPushUrl(): String = configPushUrl()
     /** 远程搜索推送地址（9978 网页的搜索页，tab=1）；空字符串表示不可用。 */
     fun searchPushUrl(): String = ""
     fun qrBitmap(content: String, size: Int): Bitmap?

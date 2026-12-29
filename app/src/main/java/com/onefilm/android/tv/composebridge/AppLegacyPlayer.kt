@@ -43,6 +43,7 @@ class AppLegacyPlayer(
         val title: String,
         val startMs: Long,
         val headers: Map<String, String>,
+        val extras: com.onefilm.android.tv.compose.bridge.ResolvedPlaybackExtras? = null,
     )
 
     private val context: Context = App.get()
@@ -166,18 +167,49 @@ class AppLegacyPlayer(
         startMs: Long,
         headers: Map<String, String>,
     ) {
-        val pending = PendingStart(url, key, title, startMs, headers)
+        startWithExtras(url, key, title, startMs, headers, com.onefilm.android.tv.compose.bridge.ResolvedPlaybackExtras())
+    }
+
+    override fun startWithExtras(
+        url: String,
+        key: String,
+        title: String,
+        startMs: Long,
+        headers: Map<String, String>,
+        extras: com.onefilm.android.tv.compose.bridge.ResolvedPlaybackExtras,
+    ) {
+        val pending = PendingStart(url, key, title, startMs, headers, extras)
         if (manager != null) startInternal(pending) else pendingStart = pending
     }
 
     private fun startInternal(pending: PendingStart) {
         val metadata = MediaMetadata.Builder().setTitle(pending.title).build()
-        val spec = PlaySpec.from(
-            pending.key,
-            pending.url,
-            pending.headers.toMutableMap(),
-            metadata,
-        ).checkUa()
+        val e = pending.extras
+        val hasRichExtras = e != null && (e.format.isNotBlank() || e.drmKey.isNotBlank() || e.drmType.isNotBlank() || e.subs.isNotEmpty())
+        val spec = if (hasRichExtras && e != null) {
+            // 复用原生 PlaySpec.from(Result, ...) 携带 format(mime)/drm/subs 构造完整播放规格
+            val r = com.onefilm.android.tv.bean.Result().apply {
+                setUrl(pending.url)
+                setHeader(pending.headers)
+                if (e.format.isNotBlank()) setFormat(e.format)
+                if (e.drmKey.isNotBlank() || e.drmType.isNotBlank()) {
+                    setDrm(com.onefilm.android.tv.bean.Drm.create(e.drmKey, e.drmType, e.drmHeaders, e.drmForceKey))
+                }
+                if (e.subs.isNotEmpty()) {
+                    setSubs(e.subs.map { s ->
+                        com.onefilm.android.tv.bean.Sub.from(s.name, s.url, s.lang, s.format)
+                    })
+                }
+            }
+            PlaySpec.from(r, pending.key, metadata).checkUa()
+        } else {
+            PlaySpec.from(
+                pending.key,
+                pending.url,
+                pending.headers.toMutableMap(),
+                metadata,
+            ).checkUa()
+        }
         manager?.start(spec, PlayerSetting.getPlayTimeout() * 1000L, pending.startMs)
     }
 
@@ -211,7 +243,7 @@ class AppLegacyPlayer(
         manager?.toggleDecode()
     }
 
-    override fun isSoftwareDecode(): Boolean = manager?.decodeText?.contains("软") == true
+    override fun isSoftwareDecode(): Boolean = manager?.isSoftwareDecode == true
 
     override fun decodeText(): String = if (isSoftwareDecode()) context.getString(R.string.player_decode_sw) else context.getString(R.string.player_decode_hw)
 

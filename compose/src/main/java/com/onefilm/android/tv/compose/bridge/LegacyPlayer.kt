@@ -47,6 +47,19 @@ interface LegacyPlayerListener {
 interface LegacyPlayer {
     val player: Player?
     var listener: LegacyPlayerListener?
+
+    /** 携带外挂字幕 / DRM / MIME 格式起播；默认回退普通 start 保持其他实现兼容。 */
+    fun startWithExtras(
+        url: String,
+        key: String,
+        title: String,
+        startMs: Long,
+        headers: Map<String, String>,
+        extras: com.onefilm.android.tv.compose.bridge.ResolvedPlaybackExtras,
+    ) {
+        start(url, key, title, startMs, headers)
+    }
+
     fun start(
         url: String,
         key: String,

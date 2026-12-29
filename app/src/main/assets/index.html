@@ -69,26 +69,33 @@
                     </div>
                     <button onclick="setting()" class="md-btn md-btn-filled md-btn-full" data-i18n="action.confirm"></button>
 
-                    <div class="section-title" data-i18n="settings.section.ai"></div>
+                    <div id="aiSection" class="panel-content">
+                        <div class="section-title" data-i18n="settings.section.ai"></div>
 
-                    <div class="md-field">
-                        <input id="ai_mtran_url" class="md-input" type="text" data-i18n-ph="ai.mtran.url.ph" />
-                    </div>
-                    <div class="md-field">
-                        <input id="ai_mtran_key" class="md-input" type="text" data-i18n-ph="ai.mtran.key.ph" />
-                    </div>
-                    <button onclick="pushAiMtran()" class="md-btn md-btn-tonal md-btn-full" data-i18n="ai.mtran.push"></button>
+                        <div class="md-field">
+                            <input id="ai_mtran_url" class="md-input" type="text" data-i18n-ph="ai.mtran.url.ph" />
+                        </div>
+                        <div class="md-field">
+                            <input id="ai_mtran_key" class="md-input" type="text" data-i18n-ph="ai.mtran.key.ph" />
+                        </div>
+                        <button onclick="pushAiMtran()" class="md-btn md-btn-tonal md-btn-full" data-i18n="ai.mtran.push"></button>
 
-                    <div class="md-field">
-                        <input id="ai_llm_url" class="md-input" type="text" data-i18n-ph="ai.llm.url.ph" />
+                        <div class="md-field">
+                            <input id="ai_llm_url" class="md-input" type="text" data-i18n-ph="ai.llm.url.ph" />
+                        </div>
+                        <div class="md-field">
+                            <input id="ai_llm_key" class="md-input" type="text" data-i18n-ph="ai.llm.key.ph" />
+                        </div>
+                        <div class="md-field">
+                            <input id="ai_llm_model" class="md-input" type="text" data-i18n-ph="ai.llm.model.ph" />
+                        </div>
+                        <button onclick="pushAiLlm()" class="md-btn md-btn-tonal md-btn-full" data-i18n="ai.llm.push"></button>
                     </div>
-                    <div class="md-field">
-                        <input id="ai_llm_key" class="md-input" type="text" data-i18n-ph="ai.llm.key.ph" />
-                    </div>
-                    <div class="md-field">
-                        <input id="ai_llm_model" class="md-input" type="text" data-i18n-ph="ai.llm.model.ph" />
-                    </div>
-                    <button onclick="pushAiLlm()" class="md-btn md-btn-tonal md-btn-full" data-i18n="ai.llm.push"></button>
+                    <p id="aiUnsupportedNote" class="section-note" style="display:none" data-i18n="ai.unsupported"></p>
+                    <div class="section-title" style="margin-top:20px" data-i18n="diag.section"></div>
+                    <p class="section-note" data-i18n="diag.note"></p>
+                    <button id="diagDownloadBtn" type="button" onclick="downloadDiagnostics()" class="md-btn md-btn-tonal md-btn-full" data-i18n="diag.download"></button>
+                    <button id="bundleExportBtn" type="button" onclick="openConfigBundle()" class="md-btn md-btn-tonal md-btn-full" style="margin-top:10px" data-i18n="bundle.open"></button>
                 </div>
             </div>
             <!-- 本地 -->
@@ -99,6 +106,39 @@
                     <button class="md-btn md-btn-tonal" onclick="showNewFolderDialog()" data-i18n="file.newFolder"></button>
                 </div>
                 <div id="file_list"></div>
+            </div>
+            <!-- 播放控制 -->
+            <div id="panel6" class="tab-panel">
+                <div class="panel-content">
+                    <div class="section-title" id="controlTitle">-</div>
+                    <p class="section-note" id="controlStatus" data-i18n="control.idle"></p>
+
+                    <div class="md-field">
+                        <input type="range" id="controlSeek" min="0" max="1000" value="0" step="1" style="width:100%" disabled oninput="onSeekInput()" onchange="onSeekCommit()" />
+                    </div>
+                    <div class="md-toolbar" style="justify-content: space-between; margin-bottom: 0;">
+                        <span class="section-note" id="controlPositionText">00:00</span>
+                        <span class="section-note" id="controlDurationText">00:00</span>
+                    </div>
+
+                    <p class="section-note" data-i18n="control.speed"></p>
+                    <div class="md-field">
+                        <select id="controlSpeed" class="md-input" disabled onchange="onSpeedChange()">
+                            <option value="0.75">0.75x</option>
+                            <option value="1" selected>1.0x</option>
+                            <option value="1.25">1.25x</option>
+                            <option value="1.5">1.5x</option>
+                            <option value="2">2.0x</option>
+                        </select>
+                    </div>
+
+                    <div class="md-toolbar">
+                        <button type="button" id="controlPrevBtn" class="md-btn md-btn-tonal control-btn" disabled onclick="sendControl('prev')" data-i18n="control.prev"></button>
+                        <button type="button" id="controlPlayPauseBtn" class="md-btn md-btn-filled control-btn" disabled onclick="toggleControlPlay()"><span id="controlPlayPauseLabel" data-i18n="control.play"></span></button>
+                        <button type="button" id="controlNextBtn" class="md-btn md-btn-tonal control-btn" disabled onclick="sendControl('next')" data-i18n="control.next"></button>
+                        <button type="button" id="controlStopBtn" class="md-btn md-btn-tonal control-btn" disabled onclick="sendControl('stop')" data-i18n="control.stop"></button>
+                    </div>
+                </div>
             </div>
         </div>
         <!-- Navigation Bar -->
@@ -132,6 +172,12 @@
                     <svg class="md-nav-icon" viewBox="0 0 24 24"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M9.17 6l2 2H20v10H4V6h5.17M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
                 </div>
                 <span class="md-nav-label" data-i18n="nav.local"></span>
+            </div>
+            <div id="tab6" class="md-nav-item" onclick="showPanel(6)">
+                <div class="md-nav-indicator">
+                    <svg class="md-nav-icon" viewBox="0 0 24 24"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                </div>
+                <span class="md-nav-label" data-i18n="nav.control"></span>
             </div>
         </nav>
     </div>

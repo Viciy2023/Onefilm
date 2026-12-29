@@ -1,6 +1,8 @@
 package com.onefilm.android.tv.lite
 
 import android.app.Activity
+import android.content.ComponentCallbacks2
+import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import android.util.DisplayMetrics
@@ -28,8 +30,13 @@ import kotlin.math.roundToInt
  */
 class LiteApp : App() {
 
+    /** 通过反射持有的 Coil MemoryCache（coil.memory.MemoryCache 实例），避免 lite-tv 编译期依赖 Coil。 */
+    @Volatile
+    private var coilMemoryCache: Any? = null
+
     override fun onCreate() {
         super.onCreate()
+        installLiteCoilImageLoader()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
                 applyDesignDensity(activity)
@@ -83,8 +90,69 @@ class LiteApp : App() {
         }
     }
 
+    /**
+     * LITE 的 appcore-lite / lite-tv 编译 classpath 不含 Coil（compose-lite 以 implementation 引入），
+     * 这里用与 Coil 2.7.0 核对过的公开 API 签名通过反射构建并设置全局 ImageLoader：
+     * - MemoryCache.Builder(Context).maxSizePercent(Double).build()
+     * - ImageLoader.Builder(Context).memoryCache(MemoryCache).build()
+     * - Coil.setImageLoader(ImageLoader)
+     * 任何一步失败都静默跳过（退回 Coil 默认配置），绝不影响 LITE 启动。
+     */
+    private fun installLiteCoilImageLoader() {
+        try {
+            val memoryCacheClass = Class.forName("coil.memory.MemoryCache")
+            val builder = Class.forName("coil.memory.MemoryCache\$Builder")
+                .getConstructor(Context::class.java)
+                .newInstance(this)
+            builder.javaClass.getMethod("maxSizePercent", java.lang.Double.TYPE)
+                .invoke(builder, COIL_MEMORY_CACHE_PERCENT)
+            val cache = builder.javaClass.getMethod("build").invoke(builder)
+            coilMemoryCache = cache
+
+            val loader = Class.forName("coil.ImageLoader\$Builder")
+                .getConstructor(Context::class.java)
+                .newInstance(this)
+            loader.javaClass.getMethod("memoryCache", memoryCacheClass).invoke(loader, cache)
+            val imageLoader = loader.javaClass.getMethod("build").invoke(loader)
+            Class.forName("coil.Coil").getMethod("setImageLoader", Class.forName("coil.ImageLoader"))
+                .invoke(null, imageLoader)
+            android.util.Log.i("LiteApp", "Coil memory cache limited to 12%")
+        } catch (t: Throwable) {
+            android.util.Log.w("LiteApp", "init Coil cache failed", t)
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        try {
+            val cache = coilMemoryCache ?: return
+            if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+                clearCoilCache(cache)
+            } else if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+                Class.forName("coil.memory.MemoryCache").getMethod("trimMemory", Int::class.javaPrimitiveType)
+                    .invoke(cache, level)
+            }
+        } catch (ignored: Throwable) {
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        try {
+            coilMemoryCache?.let { clearCoilCache(it) }
+        } catch (ignored: Throwable) {
+        }
+    }
+
+    private fun clearCoilCache(cache: Any) {
+        Class.forName("coil.memory.MemoryCache").getMethod("clear").invoke(cache)
+    }
+
     private companion object {
         /** 与 leanback 资源里的 design_width_in_dp 保持一致 */
         const val DESIGN_WIDTH_DP = 960f
+
+        /** LITE 老盒子内存紧，Coil 海报内存缓存上限压到可用内存的 12%（Coil 默认 25%）。 */
+        const val COIL_MEMORY_CACHE_PERCENT = 0.12
     }
 }

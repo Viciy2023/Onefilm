@@ -6,11 +6,11 @@ import java.util.concurrent.ConcurrentHashMap
 object DetailCache {
     private val cache = ConcurrentHashMap<String, DetailInfo>()
 
-    fun get(key: String, id: String): DetailInfo? = cache["$key:$id"]
+    fun get(key: String, id: String, scope: String = ""): DetailInfo? = cache["$scope|$key:$id"]
 
     fun clear() = cache.clear()
 
-    fun put(info: DetailInfo) {
-        cache["${info.key}:${info.id}"] = info
+    fun put(info: DetailInfo, scope: String = "") {
+        cache["$scope|${info.key}:${info.id}"] = info
     }
 }

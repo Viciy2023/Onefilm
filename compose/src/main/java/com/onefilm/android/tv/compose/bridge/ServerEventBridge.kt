@@ -80,6 +80,45 @@ object RemotePushRules {
         else -> SettingKind.ADDRESS_DRAFT
     }
 
+    enum class PushAction {
+        ADDRESS_DRAFT,
+        ADDRESS_KEY_DRAFT,
+        ADDRESS_MODEL_DRAFT,
+        SAVE_DANMAKU_API,
+        SAVE_EPG_URL,
+        SAVE_AI_SETTING,
+    }
+
+    /** 统一设置推送决策：非地址专用键绝不返回地址草稿，地址草稿必带明确 target（vod/live）。 */
+    data class SettingDecision(
+        val action: PushAction,
+        val target: String = "vod",
+        val text: String = "",
+        val name: String = "",
+        val kind: SettingKind? = null,
+    )
+
+    @JvmStatic
+    @JvmOverloads
+    fun classifyPushedSetting(pushed: PushedSetting, currentTargetHint: String = "vod"): SettingDecision {
+        val text = pushed.text.trim()
+        val target = when (pushed.target.lowercase()) {
+            "live" -> "live"
+            "vod" -> "vod"
+            else -> if (currentTargetHint.equals("live", ignoreCase = true)) "live" else "vod"
+        }
+        return when (val kind = mapSettingKind(pushed.name)) {
+            SettingKind.DANMAKU_API -> SettingDecision(PushAction.SAVE_DANMAKU_API, target, text, pushed.name, kind)
+            SettingKind.EPG_URL -> SettingDecision(PushAction.SAVE_EPG_URL, target, text, pushed.name, kind)
+            SettingKind.MTRAN_URL, SettingKind.MTRAN_KEY,
+            SettingKind.LLM_URL, SettingKind.LLM_KEY, SettingKind.LLM_MODEL,
+            -> SettingDecision(PushAction.SAVE_AI_SETTING, target, text, pushed.name, kind)
+            SettingKind.ADDRESS_KEY -> SettingDecision(PushAction.ADDRESS_KEY_DRAFT, target, text, pushed.name, kind)
+            SettingKind.ADDRESS_MODEL -> SettingDecision(PushAction.ADDRESS_MODEL_DRAFT, target, text, pushed.name, kind)
+            SettingKind.ADDRESS_DRAFT -> SettingDecision(PushAction.ADDRESS_DRAFT, target, text, pushed.name, kind)
+        }
+    }
+
     /** 解析网页弹幕格式 [timeOffsetSec,mode,size,color]text，或纯文本弹幕；时间相对当前播放进度偏移。 */
     @JvmStatic
     fun parseDanmaku(raw: String?, currentPositionMs: Long): ParsedDanmaku? {

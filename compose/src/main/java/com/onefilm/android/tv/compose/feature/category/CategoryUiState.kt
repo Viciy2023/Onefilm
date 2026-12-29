@@ -8,6 +8,7 @@ sealed interface CategoryUiState {
         val page: CategoryPage,
         val loadingMore: Boolean = false,
         val endReached: Boolean = false,
+        val loadMoreError: Boolean = false,
     ) : CategoryUiState
     data class Error(val message: String = "") : CategoryUiState
 }

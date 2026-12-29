@@ -37,17 +37,30 @@ import okhttp3.Response;
 
 public class ParseJob implements ParseCallback {
 
+    /** 同一解析任务同时存活的嗅探 WebView 上限（含根实例），防老盒子多实例并发 OOM。 */
+    private static final int MAX_SNIFF_WEBVIEWS = 6;
+
     private final AtomicBoolean done = new AtomicBoolean();
-    private final List<CustomWebView> webViews;
+    private final List<CustomWebView> webViews = java.util.Collections.synchronizedList(new ArrayList<>());
     private ExecutorService executor;
     private ExecutorService infinite;
     private ParseCallback callback;
     private Parse parse;
 
+    private final CustomWebView.SpawnListener spawnListener = child -> {
+        if (done.get() || child == null) return false;
+        synchronized (webViews) {
+            int alive = 0;
+            for (CustomWebView item : webViews) if (item != null && !item.isDestroyed()) alive++;
+            if (alive >= MAX_SNIFF_WEBVIEWS) return false;
+            webViews.add(child);
+            return true;
+        }
+    };
+
     private ParseJob(ParseCallback callback) {
         this.executor = Executors.newSingleThreadExecutor();
         this.infinite = Executors.newCachedThreadPool();
-        this.webViews = new ArrayList<>();
         this.callback = callback;
     }
 
@@ -186,7 +199,13 @@ public class ParseJob implements ParseCallback {
         if (!WebViewUtil.support()) {
             onParseError();
         } else {
-            App.post(() -> webViews.add(CustomWebView.create(App.get()).start(key, from, headers, url, click, this, !url.contains("player/?url="))));
+            App.post(() -> {
+                if (done.get()) return;
+                CustomWebView webView = CustomWebView.create(App.activity() != null ? App.activity() : App.get());
+                webView.setSpawnListener(spawnListener);
+                webViews.add(webView);
+                webView.start(key, from, headers, url, click, this, !url.contains("player/?url="));
+            });
         }
     }
 
@@ -215,9 +234,22 @@ public class ParseJob implements ParseCallback {
     }
 
     private void stopWeb() {
-        for (CustomWebView webView : webViews) webView.stop(false);
-        for (CustomWebView webView : webViews) webView.destroy();
-        if (!webViews.isEmpty()) webViews.clear();
+        // stop() 可能由协程取消在非主线程触发，WebView 销毁统一回到主线程执行
+        App.post(() -> {
+            List<CustomWebView> snapshot;
+            synchronized (webViews) {
+                snapshot = new ArrayList<>(webViews);
+                webViews.clear();
+            }
+            for (CustomWebView webView : snapshot) {
+                if (webView == null) continue;
+                try {
+                    webView.stop(false);
+                    if (!webView.isDestroyed()) webView.destroy();
+                } catch (Throwable ignored) {
+                }
+            }
+        });
     }
 
     public void stop() {

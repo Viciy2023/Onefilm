@@ -70,29 +70,50 @@ public final class CrashLog {
         }
     }
 
-    /** 把最近一次崩溃 + 当前环境信息导出到 Download，返回文件路径；失败返回空串。 */
+    /**
+     * 把最近一次崩溃 + 当前环境信息导出到 Download，返回实际成功写入的文件绝对路径；全部候选失败返回空串。
+     * 每个候选目录独立 try-catch：公共 Download 不可写/抛异常时可靠落到私有目录（无需权限），不再直接 return 空。
+     */
     public static String export(Context context) {
         if (context == null) return "";
         try {
             String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
             String name = "onefilm-diagnostics-" + stamp + ".txt";
             String report = buildEnv(context) + "\n\n" + readLast(context);
-            File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-            File target = null;
-            if (downloads != null && (downloads.exists() || downloads.mkdirs())) {
-                target = new File(downloads, name);
-                writeFile(target, report);
+            java.util.List<File> candidates = new java.util.ArrayList<>();
+            try {
+                candidates.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS));
+            } catch (Throwable ignored) {
+                candidates.add(null);
             }
-            if (target == null) {
-                File fallback = new File(context.getExternalFilesDir(null), name);
-                writeFile(fallback, report);
-                target = fallback;
+            try {
+                candidates.add(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS));
+            } catch (Throwable ignored) {
+                candidates.add(null);
             }
-            return target.getAbsolutePath();
+            candidates.add(new File(context.getFilesDir(), "diagnostics"));
+            return writeFirstAvailable(candidates, name, report);
         } catch (Throwable e) {
             Log.w(TAG, "export diagnostics failed", e);
             return "";
         }
+    }
+
+    /** 依次尝试候选目录写文件，任一目录成功写入即返回其文件绝对路径；纯文件 IO，便于 JVM 单测。 */
+    static String writeFirstAvailable(java.util.List<File> dirs, String fileName, String text) {
+        if (dirs == null || fileName == null || text == null) return "";
+        for (File dir : dirs) {
+            if (dir == null) continue;
+            try {
+                if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) continue;
+                File target = new File(dir, fileName);
+                writeFile(target, text);
+                if (target.isFile()) return target.getAbsolutePath();
+            } catch (Throwable ignored) {
+                // 当前目录不可写，继续下一个候选目录
+            }
+        }
+        return "";
     }
 
     private static String buildReport(Thread thread, Throwable error) {

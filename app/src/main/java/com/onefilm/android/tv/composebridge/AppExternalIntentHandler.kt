@@ -34,6 +34,22 @@ class AppExternalIntentHandler : ExternalIntentHandler {
 
         fun isSupportedIntent(context: Context, intent: Intent): Boolean = classify(context, intent) != null
 
+        /**
+         * LITE 精简版（无迅雷 / TVBus / 磁力内核）明确不支持的外部协议与种子类型。
+         * 命中后 classify 返回 null，由 handle 统一走 [notifyUnsupported] 提示，且 isSupportedIntent 同步返回 false。
+         */
+        internal fun isLiteUnsupportedUrl(raw: String, mime: String = ""): Boolean {
+            val lower = raw.trim().lowercase(java.util.Locale.ROOT)
+            val pathPart = lower.substringBefore(';').substringBefore('?')
+            return lower.startsWith("magnet:") ||
+                lower.startsWith("ed2k:") ||
+                lower.startsWith("thunder:") ||
+                lower.startsWith("tvbus:") ||
+                lower.startsWith("smb:") ||
+                pathPart.endsWith(".torrent") ||
+                mime.equals("application/x-bittorrent", ignoreCase = true)
+        }
+
         fun classify(context: Context, intent: Intent): ExternalPlaybackRequest.Request? {
             val raw = when (intent.action) {
                 Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let { Sniffer.getUrl(it) ?: it.trim() }
@@ -54,6 +70,7 @@ class AppExternalIntentHandler : ExternalIntentHandler {
             val mime = if (raw.startsWith("content://")) {
                 runCatching { context.contentResolver.getType(android.net.Uri.parse(raw)).orEmpty() }.getOrDefault("")
             } else ""
+            if (context.packageName.endsWith(".lite") && isLiteUnsupportedUrl(raw, mime)) return null
             val isTorrent = lower.substringBefore(';').endsWith(".torrent") || mime == "application/x-bittorrent"
 
             return when {

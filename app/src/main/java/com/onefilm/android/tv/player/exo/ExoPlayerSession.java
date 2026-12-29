@@ -59,10 +59,8 @@ final class ExoPlayerSession {
 
     ExoPlayerSession(int decode, Player.Listener listener, AudioProcessor audioProcessor) {
         this.initialDecode = decode;
-        this.initialAudioSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT
-                && com.onefilm.android.tv.setting.DecodeSetting.isAudioPrefer();
-        this.initialVideoSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT
-                && com.onefilm.android.tv.setting.DecodeSetting.isVideoPrefer();
+        this.initialAudioSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT;
+        this.initialVideoSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT;
         this.decodeTrackSelectorFactory = new DecodeTrackSelectorFactory(decode);
         SecondaryTextTrackSelector.Factory secondaryTextTrackSelectorFactory = new SecondaryTextTrackSelector.Factory(decodeTrackSelectorFactory);
         SecondaryTextOutput secondaryTextOutput = new SecondaryTextOutput();
@@ -119,10 +117,8 @@ final class ExoPlayerSession {
 
     /** 当前 decode 期望的软解优先级是否与构建本 ExoPlayer 时一致（不一致则 Renderer 顺序需重建播放器生效）。 */
     boolean hasDecodeSoftPreferenceChanged(int decode) {
-        boolean wantAudioSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT
-                && com.onefilm.android.tv.setting.DecodeSetting.isAudioPrefer();
-        boolean wantVideoSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT
-                && com.onefilm.android.tv.setting.DecodeSetting.isVideoPrefer();
+        boolean wantAudioSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT;
+        boolean wantVideoSoft = decode == com.onefilm.android.tv.player.engine.PlayerEngine.SOFT;
         return wantAudioSoft != initialAudioSoft || wantVideoSoft != initialVideoSoft;
     }
 

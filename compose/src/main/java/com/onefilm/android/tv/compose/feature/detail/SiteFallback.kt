@@ -25,4 +25,7 @@ object SiteFallback {
 
     @Synchronized
     fun mark(key: String): Boolean = tried.add(key)
+
+    @Synchronized
+    fun isTried(key: String): Boolean = tried.contains(key)
 }

@@ -8,6 +8,9 @@ import java.util.regex.Pattern;
 /** Parses Bilibili-style XML danmaku documents. */
 public final class DanmakuParser {
 
+    /** 单次解析最大弹幕条数上限，超出后停止继续正则提取，防无界 ArrayList 膨胀 OOM。 */
+    public static final int MAX_ITEMS = 30000;
+
     private static final Pattern ITEM = Pattern.compile("<d p=\"([^\"]+)\"[^>]*>(.*?)</d>", Pattern.DOTALL);
 
     private DanmakuParser() {
@@ -17,7 +20,7 @@ public final class DanmakuParser {
         List<DanmakuItem> items = new ArrayList<>();
         if (xml == null || xml.isEmpty()) return items;
         Matcher matcher = ITEM.matcher(xml);
-        while (matcher.find()) {
+        while (items.size() < MAX_ITEMS && matcher.find()) {
             try {
                 String[] p = matcher.group(1).split(",");
                 if (p.length < 4) continue;

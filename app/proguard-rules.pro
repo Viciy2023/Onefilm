@@ -1,3 +1,10 @@
+# Coil 反射配置内存缓存（LITE App 与看门狗清理使用 Class.forName 防 leanback 编译期无 Coil 依赖），R8 下需保留类名
+-keep class coil.Coil { *; }
+-keep class coil.ImageLoader { *; }
+-keep class coil.memory.MemoryCache { *; }
+-keep class coil.memory.MemoryCache$Builder { *; }
+-keep class coil.ImageLoader$Builder { *; }
+
 # Bugly (crash reporting + analytics)
 -keep class com.tencent.bugly.** { *; }
 -dontwarn com.tencent.bugly.**

@@ -7,7 +7,6 @@ import com.onefilm.android.tv.compose.bridge.ParseEntry
 import com.onefilm.android.tv.compose.bridge.ParseOutcome
 import com.onefilm.android.tv.impl.ParseCallback
 import com.onefilm.android.tv.player.parse.ParseJob
-import com.onefilm.android.tv.utils.WebViewUtil
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
@@ -17,7 +16,11 @@ import kotlin.coroutines.resume
  * （json 解析接口、json 扩展、站点 JS、WebView 嗅探、神解析）。
  */
 class AppParseEngine : ParseEngine {
-    override val available: Boolean get() = WebViewUtil.support()
+    /**
+     * 不再绑定 WebViewUtil.support()：type 1/2/3 等 JSON 解析走 OkHttp 不依赖 WebView，
+     * type 0 WebView 嗅探由 ParseJob.startWeb 内部判 WebViewUtil.support() 并回调 onParseError。
+     */
+    override val available: Boolean get() = true
 
     override fun engines(): List<ParseEntry> =
         VodConfig.get().parses.map { ParseEntry(it.name, it.type == 4) }
@@ -28,8 +31,17 @@ class AppParseEngine : ParseEngine {
         headers: Map<String, String>,
         flag: String,
         siteKey: String,
+    ): ParseOutcome = parseWithRoute(url, engine, headers, flag, siteKey, "")
+
+    override suspend fun parseWithRoute(
+        url: String,
+        engine: String?,
+        headers: Map<String, String>,
+        flag: String,
+        siteKey: String,
+        routePrefix: String,
     ): ParseOutcome {
-        if (!available || url.isBlank()) return ParseOutcome.failure
+        if (url.isBlank()) return ParseOutcome.failure
         return suspendCancellableCoroutine { cont ->
             val resumed = AtomicBoolean()
             val job = ParseJob.create(object : ParseCallback {
@@ -63,6 +75,9 @@ class AppParseEngine : ParseEngine {
                     val parse = VodConfig.get().getParse(engine)
                     if (parse != null && !parse.isEmpty) VodConfig.get().setParse(parse)
                 }
+            } else if (routePrefix.isNotBlank()) {
+                // spider playUrl 指定的解析路由（如 json:... / parse:...），交给 ParseJob.setParse 选择对应解析器
+                result.setPlayUrl(routePrefix)
             }
             cont.invokeOnCancellation { job.stop() }
             job.start(result, engine.isNullOrBlank())

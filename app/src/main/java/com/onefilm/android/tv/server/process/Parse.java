@@ -24,10 +24,30 @@ public class Parse implements Process {
     public Response doResponse(IHTTPSession session, String url, Map<String, String> files) {
         try {
             Map<String, String> params = session.getParms();
-            String html = String.format(Asset.read("parse.html"), params.get("jxs"), params.get("url"));
+            // parse.html 由 String.format 填充两个 %s（模板内其它 % 已规避），此处转义 JS 字符串字面量防引号/脚本注入破坏语法
+            String jxs = escapeJsLiteral(params.get("jxs"));
+            String urlParam = escapeJsLiteral(params.get("url"));
+            String html = String.format(java.util.Locale.ROOT, Asset.read("parse.html"), jxs, urlParam);
             return newFixedLengthResponse(Status.OK, MIME_HTML, html);
         } catch (Exception e) {
             return Nano.error(e.getMessage());
         }
+    }
+
+    private static String escapeJsLiteral(String raw) {
+        if (raw == null) return "";
+        StringBuilder sb = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            switch (c) {
+                case '\\': sb.append("\\\\"); break;
+                case '"': sb.append("\\\""); break;
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '<': sb.append("\\u003c"); break;
+                default: sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 }

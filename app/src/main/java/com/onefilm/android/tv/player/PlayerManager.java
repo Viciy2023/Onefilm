@@ -533,6 +533,11 @@ public class PlayerManager implements ParseCallback {
         return decode == PlayerEngine.HARD;
     }
 
+    /** 当前是否为软解模式（真实状态，供 UI 直接展示，不依赖本地化文案匹配）。 */
+    public boolean isSoftwareDecode() {
+        return decode == PlayerEngine.SOFT;
+    }
+
     private void onPlayTimeout() {
         callback.onError(ResUtil.getString(R.string.error_play_timeout));
         stop();
