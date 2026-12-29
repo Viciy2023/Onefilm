@@ -3,6 +3,9 @@ package com.onefilm.android.tv.compose.feature.local
 import android.net.Uri
 import android.os.Environment
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
@@ -30,231 +33,292 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
+import com.onefilm.android.tv.compose.design.ThemeController
 import com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette
 import com.onefilm.android.tv.compose.design.tvos.TvosActionButton
+import com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle
 import com.onefilm.android.tv.compose.design.tvos.TvosFocusable
-import com.onefilm.android.tv.compose.design.tvos.TvosFolderPicker
+import com.onefilm.android.tv.compose.design.tvos.TvosTheme
 import com.onefilm.android.tv.compose.design.tvos.TvosType
 import com.onefilm.android.tv.compose.feature.player.PlaybackEpisode
 import com.onefilm.android.tv.compose.feature.player.PlaybackSession
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 
 /**
- * TV / LITE 本地文件内嵌页（与历史/收藏/网盘一样作为 NavHost 路由页，由宿主顶栏显示导航名）。
- * - 不自动打开用户目录：起始页显示存储根位置供挑选，也可点「选择目录」弹出统一 TvosFolderPicker。
- * - 返回键由宿主统一处理一次回主页；本页不注册任何返回拦截，绝不反复弹路径选择框。
+ * TV / LITE「本地/U盘」内嵌页：外观 1:1 复用 TvosFolderPicker 的「选择目录」面板
+ * （860×560 白底圆角面板、标题 + 当前路径 + 根目录胶囊 chips、58dp 行 / 22dp 图标 / 2dp 行距、底部三按钮），
+ * 同时放在宿主顶栏下方作为普通路由页：
+ * - 系统返回键与「取消」均一次回主页，绝不弹任何选择框循环；
+ * - 点文件夹进入下一层，点视频/音频直接全屏连播；「选择此目录」播放当前目录全部音视频。
  */
 @Composable
 fun TvLocalFilesScreen(
     onOpenPlayer: () -> Unit = {},
+    onExit: () -> Unit = {},
 ) {
-    val context = LocalContext.current
-    val p = LocalTvosPalette.current
-    var currentDir by remember { mutableStateOf<File?>(null) }
-    var entries by remember { mutableStateOf<List<File>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
-    var unreadable by remember { mutableStateOf(false) }
-    var showPicker by remember { mutableStateOf(false) }
-
-    val storageRoots = remember {
-        val out = LinkedHashMap<String, File>()
-        fun addRoot(f: File?) {
-            if (f != null && f.isDirectory && f.canRead() && !out.containsKey(f.absolutePath)) {
-                out[f.absolutePath] = f
-            }
-        }
-        runCatching { Environment.getExternalStorageDirectory() }.getOrNull()?.let { addRoot(it) }
-        for (base in listOf("/storage", "/mnt/media_rw")) {
-            runCatching { File(base).listFiles() }.getOrNull()?.forEach { f ->
-                if (f.isDirectory && f.canRead() && !f.name.startsWith(".") &&
-                    !f.name.equals("emulated", true) && !f.name.equals("self", true)
-                ) addRoot(f)
-            }
-        }
-        out.values.toList()
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> isSystemInDarkTheme()
     }
+    TvosTheme(darkTheme = dark) {
+        val context = LocalContext.current
+        val p = LocalTvosPalette.current
+        val shape = RoundedCornerShape(18.dp)
 
-    LaunchedEffect(currentDir) {
-        val target = currentDir ?: return@LaunchedEffect
-        loading = true
-        val result = withContext(Dispatchers.IO) {
-            runCatching {
-                val files = target.listFiles()
-                if (files == null) null
-                else files.sortedWith(compareByDescending<File> { it.isDirectory }.thenBy { it.name.lowercase() })
-            }.getOrNull()
-        }
-        loading = false
-        unreadable = result == null
-        entries = result.orEmpty()
-    }
-
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                text = currentDir?.absolutePath ?: "选择存储位置（点击右侧「选择目录」可自定义任意目录路径）",
-                style = TvosType.body,
-                color = p.label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            TvosActionButton(
-                text = "选择目录",
-                onClick = { showPicker = true },
-                minWidth = 170.dp,
-            )
-        }
-
-        when {
-            currentDir == null -> {
-                if (storageRoots.isEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("未发现可读取的存储位置，请点「选择目录」手动选择", style = TvosType.body, color = p.label2)
-                    }
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        itemsIndexed(storageRoots, key = { _, f -> f.absolutePath }) { _, root ->
-                            RootRow(
-                                title = rootLabel(root),
-                                subtitle = root.absolutePath,
-                                onClick = { currentDir = root },
-                            )
+        val roots = remember {
+            val out = LinkedHashMap<String, File>()
+            val names = HashSet<String>()
+            fun addRoot(file: File?) {
+                if (file == null || !file.isDirectory || !file.canRead()) return
+                if (!names.add(file.name)) return
+                out[file.absolutePath] = file
+            }
+            runCatching { Environment.getExternalStorageDirectory() }.getOrNull()?.let { addRoot(it) }
+            listOf("/storage", "/mnt/media_rw", "/mnt/usb", "/mnt/udisk", "/mnt/usb_storage", "/usbhost", "/mnt/sdcard")
+                .forEach { base ->
+                    runCatching { File(base).listFiles() }
+                        .getOrNull()
+                        ?.filter {
+                            it.isDirectory && it.canRead() &&
+                                !it.name.startsWith(".") &&
+                                !it.name.equals("emulated", true) &&
+                                !it.name.equals("self", true)
                         }
-                    }
+                        ?.sortedBy { it.name.lowercase() }
+                        ?.forEach { addRoot(it) }
                 }
+            out.values.toList()
+        }
+        fun rootLabel(root: File): String {
+            val internal = Environment.getExternalStorageDirectory()?.absolutePath
+            return when {
+                root.absolutePath == internal -> "内部存储"
+                root.name == "0" && root.parentFile?.name.equals("emulated", true) -> "内部存储"
+                else -> root.name
             }
-            loading -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("正在读取目录…", style = TvosType.body, color = p.label2)
-                }
-            }
-            unreadable -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("该目录无读取权限或无法访问，可点击「选择目录」换一个目录", style = TvosType.body, color = p.label2)
-                }
-            }
-            entries.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("该目录下暂无文件", style = TvosType.body, color = p.label2)
-                }
-            }
-            else -> {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize(),
+        }
+
+        val startDir = roots.firstOrNull() ?: File("/storage")
+        var dir by remember { mutableStateOf(startDir) }
+        val listing = remember(dir) { runCatching { dir.listFiles() } }
+        val rawChildren = listing.getOrNull()
+        // 只显示非隐藏的文件夹与可播放音视频，过滤系统 . 目录和安装包/图片等杂项
+        val children = rawChildren
+            ?.filter { (it.isDirectory || isMediaFile(it)) && !it.name.startsWith(".") }
+            ?.sortedWith(compareByDescending<File> { it.isDirectory }.thenBy { it.name.lowercase() })
+            .orEmpty()
+        val mediaFiles = children.filter { it.isFile && isMediaFile(it) }
+        val unreadable = rawChildren == null
+        val firstFocus = remember { FocusRequester() }
+
+        LaunchedEffect(dir) {
+            delay(80)
+            runCatching { firstFocus.requestFocus() }
+        }
+
+        fun openFile(clicked: File) {
+            val list = mediaFiles.ifEmpty { listOf(clicked) }
+            val idx = list.indexOfFirst { it.absolutePath == clicked.absolutePath }.coerceAtLeast(0)
+            playLocalFolder(clicked, list, idx, context, onOpenPlayer)
+        }
+
+        // 页面区域不铺额外大色块，保持与网盘/片源页一致的宿主画布底色，面板居中。
+        Box(
+            modifier = Modifier.fillMaxSize().padding(top = 12.dp, bottom = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(860.dp)
+                    .height(560.dp)
+                    .clip(shape)
+                    .background(p.card, shape)
+                    .border(1.dp, p.ring, shape)
+                    .padding(horizontal = 28.dp, vertical = 22.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    itemsIndexed(entries, key = { _, f -> f.absolutePath }) { _, file ->
-                        LocalFileRow(file = file) {
-                            if (file.isDirectory) {
-                                currentDir = file
-                            } else if (isMediaFile(file)) {
-                                playLocalFolder(file, entries.filter { it.isFile && isMediaFile(it) }, context, onOpenPlayer)
-                            } else {
-                                android.widget.Toast.makeText(context, "不是可播放的音视频文件", android.widget.Toast.LENGTH_SHORT).show()
+                    Icon(
+                        Icons.Outlined.Folder,
+                        contentDescription = null,
+                        tint = p.label2,
+                        modifier = Modifier.size(26.dp),
+                    )
+                    Text(
+                        text = "本地/U盘",
+                        style = TvosType.heading,
+                        color = p.label,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = middleEllipsis(dir.path, 80),
+                    style = TvosType.hint,
+                    color = p.label2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (roots.size > 1) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        roots.forEach { root ->
+                            val selected = dir.absolutePath.startsWith(root.absolutePath)
+                            TvosFocusable(
+                                selected = selected,
+                                shape = RoundedCornerShape(9.dp),
+                                baseColor = if (selected) p.sel else Color.Transparent,
+                                selectedColor = p.sel,
+                                onClick = { dir = root },
+                            ) {
+                                Text(
+                                    text = rootLabel(root).let {
+                                        if (it.length > 18) it.take(17) + "…" else it
+                                    },
+                                    style = TvosType.hint,
+                                    color = Color.Unspecified,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
                             }
                         }
                     }
                 }
-            }
-        }
-    }
+                Spacer(Modifier.height(10.dp))
 
-    if (showPicker) {
-        TvosFolderPicker(
-            initial = currentDir?.absolutePath ?: storageRoots.firstOrNull()?.absolutePath.orEmpty(),
-            onDismiss = { showPicker = false },
-            onPick = { path ->
-                showPicker = false
-                if (!path.isNullOrBlank()) {
-                    val picked = File(path)
-                    if (picked.isDirectory) currentDir = picked
+                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    when {
+                        unreadable -> {
+                            Text(
+                                text = "无法读取此文件夹，请在系统设置授予文件访问权限",
+                                style = TvosType.body,
+                                color = p.red,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
+                            )
+                        }
+                        children.isEmpty() -> {
+                            Text(
+                                text = "此文件夹暂无文件夹或可播放的音视频",
+                                style = TvosType.body,
+                                color = p.label3,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
+                            )
+                        }
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                items(children.size) { index ->
+                                    val child = children[index]
+                                    TvosFocusable(
+                                        modifier = if (index == 0) {
+                                            Modifier.focusRequester(firstFocus)
+                                        } else {
+                                            Modifier
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        onClick = {
+                                            if (child.isDirectory) {
+                                                dir = child
+                                            } else {
+                                                openFile(child)
+                                            }
+                                        },
+                                    ) { focused ->
+                                        val rowColor = if (focused) p.focusFg else p.label
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(58.dp)
+                                                .padding(horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            Icon(
+                                                if (child.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Movie,
+                                                contentDescription = null,
+                                                tint = rowColor,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                            Text(
+                                                text = child.name,
+                                                style = TvosType.value,
+                                                color = rowColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            if (!child.isDirectory) {
+                                                Text(
+                                                    text = formatSize(child.length()),
+                                                    style = TvosType.hint,
+                                                    color = if (focused) p.focusFg.copy(alpha = 0.7f) else p.label2,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-            },
-        )
-    }
-}
 
-@Composable
-private fun RootRow(title: String, subtitle: String, onClick: () -> Unit) {
-    val p = LocalTvosPalette.current
-    TvosFocusable(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        baseColor = p.card,
-        baseForeground = p.label,
-        showOutline = true,
-        focusScale = 1.01f,
-        onClick = onClick,
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Icon(Icons.Outlined.Folder, contentDescription = null, tint = p.label2, modifier = Modifier.size(32.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = TvosType.row, color = p.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = TvosType.hint, color = p.label2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TvosActionButton(
+                        text = "上一层",
+                        onClick = {
+                            val parent = dir.parentFile
+                            if (parent != null && parent.absolutePath != "/" && dir.absolutePath != parent.absolutePath) {
+                                dir = parent
+                            }
+                        },
+                        minWidth = 150.dp,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TvosActionButton(
+                        text = "取消",
+                        onClick = onExit,
+                        minWidth = 130.dp,
+                    )
+                    TvosActionButton(
+                        text = "选择此目录",
+                        onClick = {
+                            if (mediaFiles.isEmpty()) {
+                                android.widget.Toast.makeText(context, "当前目录没有可播放的音视频文件", android.widget.Toast.LENGTH_SHORT).show()
+                            } else {
+                                playLocalFolder(mediaFiles.first(), mediaFiles, 0, context, onOpenPlayer)
+                            }
+                        },
+                        style = TvosButtonStyle.Primary,
+                        minWidth = 190.dp,
+                    )
+                }
             }
         }
     }
-}
-
-@Composable
-private fun LocalFileRow(file: File, onClick: () -> Unit) {
-    val p = LocalTvosPalette.current
-    TvosFocusable(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        baseColor = p.card,
-        baseForeground = p.label,
-        showOutline = true,
-        focusScale = 1.01f,
-        onClick = onClick,
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Icon(
-                imageVector = if (file.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Movie,
-                contentDescription = null,
-                tint = p.label2,
-                modifier = Modifier.size(30.dp),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(file.name, style = TvosType.row, color = p.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    text = if (file.isDirectory) "文件夹" else formatSize(file.length()),
-                    style = TvosType.hint,
-                    color = p.label2,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-private fun rootLabel(root: File): String {
-    val internal = runCatching { Environment.getExternalStorageDirectory()?.absolutePath }.getOrNull()
-    return if (root.absolutePath == internal) "内部存储" else "外置存储 / U盘（${root.name}）"
 }
 
 private fun formatSize(bytes: Long): String {
@@ -277,9 +341,14 @@ private val MEDIA_EXTS = setOf(
 private fun isMediaFile(file: File): Boolean =
     file.isFile && (file.extension.lowercase() in MEDIA_EXTS)
 
-private fun playLocalFolder(clicked: File, mediaFiles: List<File>, context: android.content.Context, onOpenPlayer: () -> Unit) {
+private fun playLocalFolder(
+    clicked: File,
+    mediaFiles: List<File>,
+    index: Int,
+    context: android.content.Context,
+    onOpenPlayer: () -> Unit,
+) {
     val list = mediaFiles.ifEmpty { listOf(clicked) }
-    val idx = list.indexOfFirst { it.absolutePath == clicked.absolutePath }.coerceAtLeast(0)
     val episodes = list.map { PlaybackEpisode(it.nameWithoutExtension, Uri.fromFile(it).toString()) }
     PlaybackSession.setQueue(
         key = "local_media",
@@ -288,8 +357,16 @@ private fun playLocalFolder(clicked: File, mediaFiles: List<File>, context: andr
         vodPoster = "",
         flag = "本地文件",
         episodes = episodes,
-        index = idx,
+        index = index,
     )
-    PlaybackSession.playEpisode(context, idx, ComposeDependencies.playbackResolver)
+    PlaybackSession.playEpisode(context, index, ComposeDependencies.playbackResolver)
     onOpenPlayer()
+}
+
+/** 路径中间省略：保留开头与结尾，便于识别当前位置。 */
+private fun middleEllipsis(text: String, max: Int): String {
+    if (text.length <= max) return text
+    val head = max / 2 - 2
+    val tail = max - head - 3
+    return text.take(head) + "…" + text.takeLast(tail)
 }

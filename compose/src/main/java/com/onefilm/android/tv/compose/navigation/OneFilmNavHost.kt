@@ -70,6 +70,14 @@ fun OneFilmNavHost(
         composable(Routes.LOCAL_FILES) {
             com.onefilm.android.tv.compose.feature.local.TvLocalFilesScreen(
                 onOpenPlayer = { navController.navigate(Routes.PLAYER) { launchSingleTop = true } },
+                onExit = {
+                    if (!navController.popBackStack(Routes.HOME, false)) {
+                        navController.navigate(Routes.HOME) {
+                            popUpTo(navController.graph.startDestinationId) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    }
+                },
             )
         }
         composable(Routes.SETTINGS) {
