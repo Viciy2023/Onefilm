@@ -53,7 +53,9 @@ class AppPlaybackResolver : PlaybackResolver {
                     .ifBlank { result.realUrl.orEmpty() }
                 if (mediaUrl.isBlank() || mediaUrl.equals("null", ignoreCase = true)) return@runCatching null
                 val drm = result.drm
-                val needParseFlag = result.needParse() || result.isUseParse() || (key == SiteApi.PUSH && isWebPage(mediaUrl))
+                // 只按 spider/站点明确返回的 parse/jx（needParse()）决定二次解析；严禁叠加 isUseParse()：
+                // 全局 flags 含「哔哩哔哩」等名称，isUseParse() 会把 spider 已解析出的直链误判送网页解析器拼出 HTML 页导致 Source error。
+                val needParseFlag = result.needParse() || (key == SiteApi.PUSH && isWebPage(mediaUrl))
                 ResolvedPlayback(
                     url = mediaUrl,
                     headers = result.header,

@@ -126,9 +126,13 @@ fun DetailRoute(
         } else {
             PlaybackSession.setMarks(0L, 0L)
         }
-        // 三参签名与 PC allowlist 的 PlaybackSession 完全兼容（两端各自实现内部代次与历史恢复）
-        PlaybackSession.playEpisode(context, index, playbackResolver)
-        playingUrl = PlaybackSession.url
+        // 解析起播是异步的：必须在 onResult 成功回调里更新小窗门控。同步读 PlaybackSession.url 拿到的是旧值/null，
+        // 会让详情页只出声不挂 VideoSurface 或停在「点击播放」，直到手动点剧集才出现画面。
+        PlaybackSession.playEpisode(context, index, playbackResolver, onResult = { ok ->
+            if (ok && PlaybackSession.siteKey == key && PlaybackSession.vodId == id) {
+                playingUrl = PlaybackSession.url
+            }
+        })
     }
 
     // 会话播放地址/索引变化时同步小窗显示门控（currentUrl 非 Compose state，借助 currentIndex/error 触发）
