@@ -772,6 +772,7 @@ fun SettingsScreen(
                                 configLoading = false
                                 onConfigChanged()
                                 snapshot = dataSource.load()
+                                editLines = runCatching { dataSource.configLines(type) }.getOrDefault(emptyList())
                                 reportConfig(type, editName.ifBlank { target }, true, "")
                             },
                             onFailure = { message ->
@@ -970,6 +971,7 @@ fun SettingsScreen(
                 // 跨端配置迁移/数据同步弹窗状态（手机原生弹窗）
                 var mobileLanInput by remember { mutableStateOf<String?>(null) }
                 var mobileLanAddrDraft by remember { mutableStateOf("") }
+                var mobileLanTokenDraft by remember { mutableStateOf("") }
                 var mobileBundleConfirm by remember { mutableStateOf<com.onefilm.android.tv.compose.bridge.ConfigBundleV1?>(null) }
                 val mobileLanScope = rememberCoroutineScope()
                 // 与 TV 同一套 2 列设置布局。
@@ -2340,7 +2342,12 @@ fun SettingsScreen(
                                                 if (bundle != null) mobileBundleConfirm = bundle
                                                 else TvosToast.show(lanCtx, err)
                                             } else {
-                                                val (ok, msg) = com.onefilm.android.tv.compose.bridge.LanSyncClient.syncWithPeer(addr)
+                                                val (ok, msg) = com.onefilm.android.tv.compose.bridge.LanSyncClient.syncWithPeer(addr, mobileLanTokenDraft)
+                                                if (ok) {
+                                                    snapshot = dataSource.load()
+                                                    onConfigChanged()
+                                                }
+                                                mobileLanTokenDraft = ""
                                                 TvosToast.show(lanCtx, msg)
                                             }
                                         }
@@ -2350,12 +2357,30 @@ fun SettingsScreen(
                         },
                     ) {
                         var draft by remember { mutableStateOf(mobileLanAddrDraft) }
-                        com.onefilm.android.tv.compose.design.component.PanTextField(
-                            value = draft,
-                            onValueChange = { draft = it; mobileLanAddrDraft = it },
-                            placeholder = "192.168.1.10:9978",
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            com.onefilm.android.tv.compose.design.component.PanTextField(
+                                value = draft,
+                                onValueChange = { draft = it; mobileLanAddrDraft = it },
+                                placeholder = "192.168.1.10:9978",
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (target == "sync") {
+                                var tokenIn by remember { mutableStateOf(mobileLanTokenDraft) }
+                                var localToken by remember { mutableStateOf(com.onefilm.android.tv.compose.bridge.LanSyncClient.localPairToken()) }
+                                com.onefilm.android.tv.compose.design.component.PanTextField(
+                                    value = tokenIn,
+                                    onValueChange = { tokenIn = it; mobileLanTokenDraft = it },
+                                    placeholder = "对方 Token（选填，Token 不一致时填写）",
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("本机 Token：${localToken.take(8)}…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                                    SettingsButton(text = "重置", onClick = {
+                                        localToken = com.onefilm.android.tv.compose.bridge.LanSyncClient.resetPairToken()
+                                    })
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -2381,6 +2406,7 @@ fun SettingsScreen(
                                     mobileLanScope.launch {
                                         val msg = com.onefilm.android.tv.compose.bridge.LanSyncClient.applyConfigBundle(dataSource, bundle)
                                         snapshot = dataSource.load()
+                                        onConfigChanged()
                                         TvosToast.show(lanCtx, msg)
                                     }
                                 },
