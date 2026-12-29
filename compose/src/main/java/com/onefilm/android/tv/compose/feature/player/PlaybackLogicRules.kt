@@ -74,6 +74,39 @@ object PlaybackLogicRules {
     @JvmStatic
     fun subtitleStyleAfterColorPick(currentStyle: Int): Int = 2
 
+    /** 弹幕取色索引：colorMode=2 随机用实例随机种子；colorMode=3 彩色按序号循环调色板。 */
+    @JvmStatic
+    fun danmakuColorIndex(colorMode: Int, sequence: Int, randomSeed: Int, paletteSize: Int): Int {
+        if (paletteSize <= 0) return 0
+        return when (colorMode) {
+            2 -> (randomSeed and Int.MAX_VALUE) % paletteSize
+            3 -> ((sequence % paletteSize) + paletteSize) % paletteSize
+            else -> 0
+        }
+    }
+
+    /** 按屏蔽词过滤弹幕文本（当前集已加载内存列表即时重过滤）。 */
+    @JvmStatic
+    fun filterDanmakuTexts(texts: List<String>, words: List<String>): List<String> {
+        if (words.isEmpty()) return texts
+        return texts.filter { text -> words.none { w -> text.contains(w) } }
+    }
+
+    /** LRU 磁盘缓存裁剪计划：entries 为 (key, sizeBytes, lastAccessMs)，按最久未使用排序依次删除直到 <= limitBytes。 */
+    @JvmStatic
+    fun lruPrunePlan(entries: List<Triple<String, Long, Long>>, limitBytes: Long): List<String> {
+        if (limitBytes <= 0L) return entries.map { it.first }
+        val sorted = entries.sortedBy { it.third }
+        var total = sorted.sumOf { it.second }
+        val out = ArrayList<String>()
+        for (e in sorted) {
+            if (total <= limitBytes) break
+            out.add(e.first)
+            total -= e.second
+        }
+        return out
+    }
+
     /** 片头仅在不超过全片 20% 的合理片头区间内自动跳过。 */
     @JvmStatic
     fun shouldSkipOpening(openingMs: Long, durationMs: Long): Boolean =

@@ -149,20 +149,26 @@ class OutlineSubtitleView(context: Context) : View(context) {
         synchronized(activeViews) { activeViews.remove(this) }
     }
 
+    private fun buildLayout(text: String, paint: TextPaint, availW: Int): StaticLayout {
+        return if (android.os.Build.VERSION.SDK_INT >= 23) {
+            StaticLayout.Builder.obtain(text, 0, text.length, paint, availW)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setLineSpacing(0f, 1.12f)
+                .build()
+        } else {
+            @Suppress("DEPRECATION")
+            StaticLayout(text, paint, availW, Layout.Alignment.ALIGN_CENTER, 1.12f, 0f, false)
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (cues.isEmpty() || hasBitmap) return
         val text = cues.joinToString("\n") { it.text.toString() }.trim()
         if (text.isEmpty()) return
         val availW = (width - paddingLeft - paddingRight).coerceAtLeast(1)
-        val strokeLayout = StaticLayout.Builder.obtain(text, 0, text.length, strokePaint, availW)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setLineSpacing(0f, 1.12f)
-            .build()
-        val fillLayout = StaticLayout.Builder.obtain(text, 0, text.length, fillPaint, availW)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setLineSpacing(0f, 1.12f)
-            .build()
+        val strokeLayout = buildLayout(text, strokePaint, availW)
+        val fillLayout = buildLayout(text, fillPaint, availW)
         val bottomFraction = (1.0f - SubtitleSetting.getPosition() / 100.0f).coerceIn(0.08f, 1.0f)
         val bottomPadPx = (height * (1f - bottomFraction)).coerceIn(0f, height * 0.48f)
         val topY = (height - bottomPadPx - fillLayout.height).coerceAtLeast(0f)

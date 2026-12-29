@@ -164,6 +164,7 @@ object DanmakuController {
             loadedKey = ""
             xml = null
             loadedItems = emptyList()
+            rawLoadedItems = emptyList()
             userItems.clear()
         }
         view = target
@@ -211,7 +212,27 @@ object DanmakuController {
     }
 
     private var loadedItems: List<DanmakuItem> = emptyList()
+    /** 未过滤原始弹幕项：供屏蔽词修改后立即重过滤当前集已加载弹幕（不重新发网络请求）。 */
+    private var rawLoadedItems: List<DanmakuItem> = emptyList()
     private val userItems = ArrayList<DanmakuItem>()
+
+    /** 屏蔽词保存后立即重过滤当前已加载内存弹幕并刷新画面，无需换集。 */
+    fun applyBlockWordsNow() {
+        val words = com.github.catvod.utils.Prefers.getString("compose_danmaku_block_words", "").let {
+            com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.parseBlockWords(it)
+        }
+        blockWords = words
+        if (rawLoadedItems.isNotEmpty()) {
+            val filtered = rawLoadedItems.filter { item ->
+                PlaybackLogicRules.filterDanmakuTexts(listOf(item.text), words).isNotEmpty()
+            }
+            loadedItems = filtered
+            val merged = mergeSortedByTime(filtered, userItems.sortedBy { it.timeMs })
+            view?.setItems(merged)
+        }
+        engineConfig = runCatching { ComposeDependencies.danmakuDataSource.engineConfig() }.getOrNull()
+        applyConfig()
+    }
 
     /**
      * 远程发送弹幕（网页 do=danmaku）：按当前播放进度 + 偏移量插入弹幕项并刷新弹幕视图。
@@ -468,6 +489,7 @@ object DanmakuController {
     }
 
     private suspend fun applySuccess(key: String, content: String, items: List<DanmakuItem>) {
+        val rawAll = withContext(Dispatchers.Default) { runCatching { DanmakuParser.parseXml(content) }.getOrDefault(items) }
         val userSnapshot = withContext(Dispatchers.Main) { userItems.toList() }
         // 合并与排序放到 Default 线程，不阻塞主线程 UI/焦点
         val merged = withContext(Dispatchers.Default) {
@@ -478,6 +500,7 @@ object DanmakuController {
             loading = false
             loadedKey = key
             loadedItems = items
+            rawLoadedItems = rawAll
             xml = null
             statusRes = R.string.common_on
             view?.let { target ->

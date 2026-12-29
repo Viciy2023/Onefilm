@@ -38,6 +38,17 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
 
     private static StandaloneDatabaseProvider databaseProvider;
     private static Cache cache;
+    private static DynamicLruCacheEvictor dynamicEvictor;
+
+    /** 缓存配额调整后立即触发动态淘汰清理（无需冷启动）。 */
+    public static void trimCacheToLimitNow() {
+        try {
+            Cache c = cache;
+            DynamicLruCacheEvictor ev = dynamicEvictor;
+            if (c != null && ev != null) ev.trimNow(c);
+        } catch (Throwable ignored) {
+        }
+    }
 
     private final DefaultMediaSourceFactory defaultMediaSourceFactory;
     private final LibassPlaybackSession libassPlaybackSession;
@@ -82,12 +93,21 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     static synchronized Cache getCache() {
         if (cache != null) return cache;
         File dir = Path.exoCache();
-        return cache = new SimpleCache(dir, new LeastRecentlyUsedCacheEvictor(getMaxCacheSize(dir)), getDatabaseProvider());
+        dynamicEvictor = new DynamicLruCacheEvictor(ExoMediaSourceFactory::getMaxCacheSizeValue);
+        return cache = new SimpleCache(dir, dynamicEvictor, getDatabaseProvider());
     }
 
     private static StandaloneDatabaseProvider getDatabaseProvider() {
         if (databaseProvider == null) databaseProvider = new StandaloneDatabaseProvider(App.get());
         return databaseProvider;
+    }
+
+    private static long getMaxCacheSizeValue() {
+        File dir = Path.exoCache();
+        long usedBytes = Path.size(dir);
+        long availableBytes = Math.max(0, Path.available(dir));
+        long storageBudget = (usedBytes + availableBytes) * CACHE_SPACE_PERCENT / 100;
+        return Math.min(PreloadSetting.getSizeBytes(), Math.max(PreloadSetting.getSizeBytes() / 4, storageBudget));
     }
 
     private static long getMaxCacheSize(File dir) {

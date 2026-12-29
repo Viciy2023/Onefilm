@@ -19,6 +19,15 @@ public final class DanmakuItem {
     private static final int[] PALETTE = {
             0xFFFFFFFF, 0xFFE8B45A, 0xFF7FD1C8, 0xFFFF8A80, 0xFF9FA8DA, 0xFFA5D6A7,
     };
+    private static final int[] COLORFUL_PALETTE = {
+            0xFFFF5252, 0xFFFFC107, 0xFF69F0AE, 0xFF40C4FF, 0xFFE040FB, 0xFFFF6E40, 0xFF7C4DFF, 0xFF64DD17,
+    };
+    private static final java.util.concurrent.atomic.AtomicInteger SEQ = new java.util.concurrent.atomic.AtomicInteger(0);
+    private static final java.util.Random RNG = new java.util.Random();
+
+    /** 实例级随机色种子：随机模式同一条弹幕不闪变、不同弹幕随机分布。 */
+    private final int randomSeed = RNG.nextInt(Integer.MAX_VALUE);
+    private final int sequenceIndex = SEQ.getAndIncrement() & 0x7fffffff;
 
     public final long timeMs;
     public final int mode;
@@ -66,8 +75,9 @@ public final class DanmakuItem {
             case DanmakuConfig.COLOR_MODE_OVERRIDE:
                 return 0xFFFFFFFF;
             case DanmakuConfig.COLOR_MODE_RANDOM:
+                return PALETTE[(randomSeed & 0x7fffffff) % PALETTE.length];
             case DanmakuConfig.COLOR_MODE_COLORFUL:
-                return PALETTE[(text.hashCode() & 0x7fffffff) % PALETTE.length];
+                return COLORFUL_PALETTE[sequenceIndex % COLORFUL_PALETTE.length];
             default:
                 return color;
         }

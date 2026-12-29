@@ -426,6 +426,8 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun setDanmakuBlockWords(words: String) {
         com.github.catvod.utils.Prefers.put("compose_danmaku_block_words", words)
+        // 立即重过滤当前集已加载内存弹幕并刷新屏幕（无需重新下载/换集）
+        runCatching { com.onefilm.android.tv.compose.feature.player.DanmakuController.applyBlockWordsNow() }
     }
 
     override fun cycleSubtitleColor() {
@@ -591,6 +593,8 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
 
     override fun setPreloadSizeMb(sizeMb: Int) {
         PreloadSetting.putSizeMb(sizeMb)
+        // 容量上限支持运行时动态调整：立即按新配额清理超额预加载缓存，无需重启 App
+        runCatching { com.onefilm.android.tv.player.exo.ExoMediaSourceFactory.trimCacheToLimitNow() }
     }
 
     override fun resetUa() {
