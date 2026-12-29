@@ -22,7 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,11 +54,10 @@ import java.io.File
 import kotlinx.coroutines.delay
 
 /**
- * TV / LITE「本地/U盘」内嵌页：外观 1:1 复用 TvosFolderPicker 的「选择目录」面板
- * （860×560 白底圆角面板、标题 + 当前路径 + 根目录胶囊 chips、58dp 行 / 22dp 图标 / 2dp 行距、底部三按钮），
- * 同时放在宿主顶栏下方作为普通路由页：
- * - 系统返回键与「取消」均一次回主页，绝不弹任何选择框循环；
- * - 点文件夹进入下一层，点视频/音频直接全屏连播；「选择此目录」播放当前目录全部音视频。
+ * TV / LITE「本地/U盘」内嵌页：外观 1:1 复用 TvosFolderPicker 的「选择目录」面板。
+ * - 选目录模式：只列非隐藏子文件夹（与参考图一致），「选择此目录」零检测直接进入该目录内容列表；
+ * - 目录内容模式：列出全部非隐藏文件与文件夹（不按扩展名过滤、不预判媒体类型），点文件即播放；
+ * - 系统返回键与「取消」一次回主页，绝不反复弹框。
  */
 @Composable
 fun TvLocalFilesScreen(
@@ -110,29 +109,43 @@ fun TvLocalFilesScreen(
 
         val startDir = roots.firstOrNull() ?: File("/storage")
         var dir by remember { mutableStateOf(startDir) }
+        var picking by remember { mutableStateOf(true) }
         val listing = remember(dir) { runCatching { dir.listFiles() } }
         val rawChildren = listing.getOrNull()
-        // 只显示非隐藏的文件夹与可播放音视频，过滤系统 . 目录和安装包/图片等杂项
         val children = rawChildren
-            ?.filter { (it.isDirectory || isMediaFile(it)) && !it.name.startsWith(".") }
+            ?.filter { !it.name.startsWith(".") && (picking && it.isDirectory || !picking) }
             ?.sortedWith(compareByDescending<File> { it.isDirectory }.thenBy { it.name.lowercase() })
             .orEmpty()
-        val mediaFiles = children.filter { it.isFile && isMediaFile(it) }
         val unreadable = rawChildren == null
         val firstFocus = remember { FocusRequester() }
 
-        LaunchedEffect(dir) {
+        LaunchedEffect(dir, picking) {
             delay(80)
             runCatching { firstFocus.requestFocus() }
         }
 
         fun openFile(clicked: File) {
-            val list = mediaFiles.ifEmpty { listOf(clicked) }
-            val idx = list.indexOfFirst { it.absolutePath == clicked.absolutePath }.coerceAtLeast(0)
-            playLocalFolder(clicked, list, idx, context, onOpenPlayer)
+            // 不预判扩展名，由用户自行选择要播放的文件；队列放当前目录非隐藏文件
+            val siblings = rawChildren
+                .orEmpty()
+                .filter { it.isFile && !it.name.startsWith(".") }
+                .sortedBy { it.name.lowercase() }
+                .ifEmpty { listOf(clicked) }
+            val idx = siblings.indexOfFirst { it.absolutePath == clicked.absolutePath }.coerceAtLeast(0)
+            val episodes = siblings.map { PlaybackEpisode(it.nameWithoutExtension, Uri.fromFile(it).toString()) }
+            PlaybackSession.setQueue(
+                key = "local_media",
+                id = clicked.nameWithoutExtension,
+                vodTitle = clicked.nameWithoutExtension,
+                vodPoster = "",
+                flag = "本地文件",
+                episodes = episodes,
+                index = idx,
+            )
+            PlaybackSession.playEpisode(context, idx, ComposeDependencies.playbackResolver)
+            onOpenPlayer()
         }
 
-        // 页面区域不铺额外大色块，保持与网盘/片源页一致的宿主画布底色，面板居中。
         Box(
             modifier = Modifier.fillMaxSize().padding(top = 12.dp, bottom = 20.dp),
             contentAlignment = Alignment.Center,
@@ -157,7 +170,7 @@ fun TvLocalFilesScreen(
                         modifier = Modifier.size(26.dp),
                     )
                     Text(
-                        text = "本地/U盘",
+                        text = if (picking) "本地/U盘" else (dir.name.ifBlank { "本地/U盘" }),
                         style = TvosType.heading,
                         color = p.label,
                     )
@@ -185,7 +198,10 @@ fun TvLocalFilesScreen(
                                 shape = RoundedCornerShape(9.dp),
                                 baseColor = if (selected) p.sel else Color.Transparent,
                                 selectedColor = p.sel,
-                                onClick = { dir = root },
+                                onClick = {
+                                    dir = root
+                                    picking = true
+                                },
                             ) {
                                 Text(
                                     text = rootLabel(root).let {
@@ -214,7 +230,7 @@ fun TvLocalFilesScreen(
                         }
                         children.isEmpty() -> {
                             Text(
-                                text = "此文件夹暂无文件夹或可播放的音视频",
+                                text = "此文件夹为空",
                                 style = TvosType.body,
                                 color = p.label3,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
@@ -252,7 +268,7 @@ fun TvLocalFilesScreen(
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         ) {
                                             Icon(
-                                                if (child.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Movie,
+                                                if (child.isDirectory) Icons.Outlined.Folder else Icons.Outlined.InsertDriveFile,
                                                 contentDescription = null,
                                                 tint = rowColor,
                                                 modifier = Modifier.size(22.dp),
@@ -303,18 +319,21 @@ fun TvLocalFilesScreen(
                         onClick = onExit,
                         minWidth = 130.dp,
                     )
-                    TvosActionButton(
-                        text = "选择此目录",
-                        onClick = {
-                            if (mediaFiles.isEmpty()) {
-                                android.widget.Toast.makeText(context, "当前目录没有可播放的音视频文件", android.widget.Toast.LENGTH_SHORT).show()
-                            } else {
-                                playLocalFolder(mediaFiles.first(), mediaFiles, 0, context, onOpenPlayer)
-                            }
-                        },
-                        style = TvosButtonStyle.Primary,
-                        minWidth = 190.dp,
-                    )
+                    if (picking) {
+                        TvosActionButton(
+                            text = "选择此目录",
+                            onClick = { picking = false },
+                            style = TvosButtonStyle.Primary,
+                            minWidth = 180.dp,
+                        )
+                    } else {
+                        TvosActionButton(
+                            text = "重选目录",
+                            onClick = { picking = true },
+                            style = TvosButtonStyle.Primary,
+                            minWidth = 180.dp,
+                        )
+                    }
                 }
             }
         }
@@ -331,36 +350,6 @@ private fun formatSize(bytes: Long): String {
         idx++
     }
     return String.format(java.util.Locale.US, "%.1f %s", v, units[idx])
-}
-
-private val MEDIA_EXTS = setOf(
-    "mp4", "mkv", "avi", "mov", "flv", "webm", "ts", "m2ts", "mts", "mpg", "mpeg", "m4v", "wmv", "vob",
-    "mp3", "flac", "m4a", "aac", "wav", "ogg", "opus", "m3u8",
-)
-
-private fun isMediaFile(file: File): Boolean =
-    file.isFile && (file.extension.lowercase() in MEDIA_EXTS)
-
-private fun playLocalFolder(
-    clicked: File,
-    mediaFiles: List<File>,
-    index: Int,
-    context: android.content.Context,
-    onOpenPlayer: () -> Unit,
-) {
-    val list = mediaFiles.ifEmpty { listOf(clicked) }
-    val episodes = list.map { PlaybackEpisode(it.nameWithoutExtension, Uri.fromFile(it).toString()) }
-    PlaybackSession.setQueue(
-        key = "local_media",
-        id = clicked.nameWithoutExtension,
-        vodTitle = clicked.nameWithoutExtension,
-        vodPoster = "",
-        flag = "本地文件",
-        episodes = episodes,
-        index = index,
-    )
-    PlaybackSession.playEpisode(context, index, ComposeDependencies.playbackResolver)
-    onOpenPlayer()
 }
 
 /** 路径中间省略：保留开头与结尾，便于识别当前位置。 */
