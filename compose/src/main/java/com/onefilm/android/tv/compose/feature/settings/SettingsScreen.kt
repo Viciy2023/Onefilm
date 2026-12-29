@@ -1980,7 +1980,15 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_player_engine),
                     subtitle = stringResource(R.string.settings_mpv_legacy),
                     options = listOf("Exo" to !snapshot.engineMpv, "MPV" to snapshot.engineMpv),
-                ) { index -> refresh { setEngine(index == 1) } }
+                ) { index ->
+                    val targetMpv = index == 1
+                    val mpvReady = runCatching { dataSource.isMpvAvailable() }.getOrDefault(false)
+                    if (targetMpv && !mpvReady) {
+                        TvosToast.show(resContext, "未检测到 MPV 播放组件（Runtime 插件），请先安装 MPV Runtime 插件后再切换")
+                    } else {
+                        refresh { setEngine(targetMpv) }
+                    }
+                }
             }
             }
             item(span = { GridItemSpan(1) }) {
