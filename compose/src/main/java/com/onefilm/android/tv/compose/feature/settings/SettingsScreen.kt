@@ -977,12 +977,14 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxSize(),
                     state = listState,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
             if (settingsOpenCategory.value == 1) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            ConfigBlock(
+            item(span = { GridItemSpan(1) }) {
+                MobileSettingsGroupCard {
+                        run {
+ConfigBlock(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_vod_url),
                 value = snapshot.configUrl,
@@ -1008,9 +1010,9 @@ fun SettingsScreen(
                     }
                 },
             )
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            ConfigBlock(
+                        }
+                        run {
+ConfigBlock(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_live_url),
                 value = snapshot.liveConfigUrl,
@@ -1036,9 +1038,9 @@ fun SettingsScreen(
                     }
                 },
             )
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            ConfigBlock(
+                        }
+                        run {
+ConfigBlock(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_epg_url),
                 value = snapshot.epgUrl.ifBlank { stringResource(R.string.settings_epg_follow) },
@@ -1080,9 +1082,10 @@ fun SettingsScreen(
                     }
                 },
             )
-            }
-            if (!panelMode) item(span = { GridItemSpan(maxLineSpan) }) {
-            ConfigBlock(
+                        }
+                        run {
+if (!panelMode) {
+ConfigBlock(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_wall_url),
                 value = snapshot.wallConfigUrl,
@@ -1108,9 +1111,10 @@ fun SettingsScreen(
                     }
                 },
             )
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            ConfigBlock(
+}
+                        }
+                        run {
+ConfigBlock(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.settings_danmaku_api),
                 value = snapshot.danmakuApi.ifBlank { stringResource(R.string.settings_danmaku_api_default) },
@@ -1155,10 +1159,9 @@ fun SettingsScreen(
                     }
                 },
             )
-            }
-            // AI 翻译服务端点：与「点播接口」同一套（输入框 + 加载；点行进入第二屏）
-            item(key = "settings-ai-mtran", span = { GridItemSpan(maxLineSpan) }) {
-            ConfigBlock(
+                        }
+                        run {
+ConfigBlock(
                 modifier = Modifier.fillMaxWidth(),
                 title = aiMtranTitle,
                 value = aiTranslation?.mtranUrl.orEmpty(),
@@ -1167,9 +1170,9 @@ fun SettingsScreen(
                 onEdit = { openAiEndpoint(6) },
                 onReload = { testAiEndpoint(6) },
             )
-            }
-            item(key = "settings-ai-llm", span = { GridItemSpan(maxLineSpan) }) {
-            ConfigBlock(
+                        }
+                        run {
+ConfigBlock(
                 modifier = Modifier.fillMaxWidth(),
                 title = aiLlmTitle,
                 value = aiTranslation?.baseUrl.orEmpty(),
@@ -1178,33 +1181,41 @@ fun SettingsScreen(
                 onEdit = { openAiEndpoint(7) },
                 onReload = { testAiEndpoint(7) },
             )
+                        }
+                }
             }
-
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 MobileSettingsGroup("跨端协同（局域网同步/迁移）")
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                SettingsPanelRow {
+            item(span = { GridItemSpan(1) }) {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                     ActionRow(
                         title = "跨端配置迁移",
                         value = "从对端导入非敏感配置",
                         onClick = { mobileLanInput = "bundle" },
                     )
                 }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                     ActionRow(
                         title = "跨端数据同步",
                         value = "同步进度/收藏/历史",
                         onClick = { mobileLanInput = "sync" },
                     )
                 }
+                        }
+                }
             }
-}
+            }
+
             if (settingsOpenCategory.value == 2) {
             item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 ActionRow(
                     title = stringResource(R.string.settings_startup_title),
                     value = if (snapshot.startupTarget == 1) {
@@ -1215,9 +1226,9 @@ fun SettingsScreen(
                     modifier = Modifier.focusRequester(startupRowFocus),
                 ) { showStartupDialog = true }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_theme_title),
                     subtitle = stringResource(R.string.settings_theme_default_hint),
@@ -1231,14 +1242,16 @@ fun SettingsScreen(
                     ThemeController.apply(index)
                 }
             }
-            }
-            if (!panelMode) item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+if (!panelMode) {
+SettingsPanelRow {
                 ActionRow(stringResource(R.string.settings_wall_switch), snapshot.wallpaperLabel) { refresh { cycleWallpaper() } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+}
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_poster_style_title),
                     subtitle = if (snapshot.posterStyle == 1) {
@@ -1256,16 +1269,16 @@ fun SettingsScreen(
                     if (index == 1) showPosterStyleHint = true
                 }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_incognito), stringResource(R.string.settings_no_history), snapshot.incognito) {
                     refresh { setIncognito(it) }
                 }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 // DoH：弹窗选择（与启动页同一套弹窗），第一项固定是「跟随配置」
                 val dohPresets = remember(snapshot.dohLabel) {
                     runCatching { dataSource.dohOptions() }.getOrDefault(emptyList())
@@ -1288,8 +1301,10 @@ fun SettingsScreen(
                     }
                 }
             }
+                        }
+                }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 // 界面语言：分段控件 + 溢出胶囊（预览 07），不再就地展开长列表。
                 val languageTags = com.onefilm.android.tv.compose.bridge.LanguageBridge.tags()
                 val languageCurrent = com.onefilm.android.tv.compose.bridge.LanguageBridge.current()
@@ -1325,12 +1340,13 @@ fun SettingsScreen(
                     }
                 }
             }
-
-            // AI 实时影视字幕同步翻译：全部设置项直接内联在主面板（与其它设置一致，不再进二级页）
             }
+
             if (settingsOpenCategory.value == 3) {
-            item(key = "settings-ai-switch", span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+            item(span = { GridItemSpan(1) }) {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 val aiReady = runCatching { dataSource.aiSubtitleAvailable() }.getOrDefault(false)
                 SwitchRow(
                     title = stringResource(R.string.settings_ai_subtitle_enabled),
@@ -1341,10 +1357,9 @@ fun SettingsScreen(
                     snapshot = dataSource.load()
                 }
             }
-            }
-            // 识别语言 + 识别模型：状态框 + 行尾独立按钮框（与「网络接口」一致）
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_ai_language),
                     subtitle = aiLanguageLabel,
@@ -1359,8 +1374,10 @@ fun SettingsScreen(
                     }
                 }
             }
+                        }
+                }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 // 模型行只做信息展示，下载动作拆成下面的主按钮（预览 08）。
                 SettingsPanelRow {
                     val downloadingModel = aiModelBridge?.downloading?.value ?: false
@@ -1392,7 +1409,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 if (aiModelBridge != null) {
                     val downloadingModel = aiModelBridge.downloading.value
                     val totalMb = (aiModelBridge.totalBytes / 1048576L).toInt()
@@ -1427,7 +1444,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     stringResource(R.string.settings_ai_subtitle_privacy),
@@ -1453,8 +1470,8 @@ fun SettingsScreen(
                 }
             }
             }
-            val aiTr = aiTranslation
-            if (aiBridge != null && aiTr != null) {
+val aiTr = aiTranslation
+if (aiBridge != null && aiTr != null) {
             item(span = { GridItemSpan(maxLineSpan) }) {
             SettingsPanelRow {
                 SwitchRow(
@@ -1692,10 +1709,10 @@ fun SettingsScreen(
             }
             }
             }
-
             }
+
             if (settingsOpenCategory.value == 4) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 // 实时预览：用当前字号倍率渲染静态示例，不读播放器状态（预览 09）。
                 Box(
                     Modifier
@@ -1719,7 +1736,9 @@ fun SettingsScreen(
                 }
             }
             item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_subtitle_position),
                     subtitle = snapshot.subtitlePosition.toInt().toString(),
@@ -1728,15 +1747,15 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setSubtitlePosition(listOf(-5f, 0f, 5f, 10f, 20f)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ActionRow(stringResource(R.string.settings_subtitle_color), snapshot.subtitleColorLabel) { refresh { cycleSubtitleColor() } }
             }
-            }
-            if (onEditSubtitleToken != null) {
-                item(span = { GridItemSpan(1) }) {
-                SettingsPanelRow {
+                        }
+                        run {
+if (onEditSubtitleToken != null) {
+SettingsPanelRow {
                     val tokenLabel = remember(subtitleTokenSavedVersion, snapshot) {
                         if (runCatching { dataSource.getSubtitleSearchToken() }.getOrNull().isNullOrBlank()) "未设置" else "已设置"
                     }
@@ -1746,10 +1765,10 @@ fun SettingsScreen(
                         onClick = { onEditSubtitleToken.invoke() },
                     )
                 }
-                }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+}
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_subtitle_outline),
                     options = listOf(0f, 1f, 2f, 4f).map {
@@ -1757,9 +1776,9 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setSubtitleEdgeWidth(listOf(0f, 1f, 2f, 4f)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_subtitle_size),
                     subtitle = "%.1fx".format(snapshot.subtitleScale),
@@ -1768,9 +1787,9 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setSubtitleScale(listOf(0.8f, 1.0f, 1.2f, 1.5f)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_subtitle_style),
                     subtitle = stringResource(R.string.settings_style_choices),
@@ -1781,39 +1800,47 @@ fun SettingsScreen(
                     ),
                 ) { index -> refresh { setSubtitleStyle(index) } }
             }
+                        }
+                }
+            }
             }
 
-            }
             if (settingsOpenCategory.value == 5) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 MobileSettingsGroup(stringResource(R.string.settings_group_show))
             }
             item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_danmaku_show), stringResource(R.string.settings_load_danmaku), snapshot.danmakuShow) {
                     refresh { setDanmakuShow(it) }
                 }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_danmaku_load), stringResource(R.string.settings_danmaku_load_desc), snapshot.danmakuLoad) {
                     refresh { setDanmakuLoad(it) }
                 }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_danmaku_auto), stringResource(R.string.settings_danmaku_auto_desc), snapshot.danmakuAuto) {
                     refresh { setDanmakuAuto(it) }
                 }
             }
+                        }
+                }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 MobileSettingsGroup(stringResource(R.string.settings_group_look))
             }
             item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_danmaku_size),
                     options = listOf(0.8f, 1.0f, 1.2f, 1.5f).map {
@@ -1821,9 +1848,9 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setDanmakuScale(listOf(0.8f, 1.0f, 1.2f, 1.5f)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_danmaku_opacity),
                     options = listOf(0f, 0.25f, 0.5f, 0.7f).map {
@@ -1831,9 +1858,9 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setDanmakuTransparency(listOf(0f, 0.25f, 0.5f, 0.7f)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_danmaku_style),
                     options = listOf(
@@ -1844,9 +1871,9 @@ fun SettingsScreen(
                     ),
                 ) { index -> refresh { setDanmakuStyle(listOf(1, 2, 3, 0)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_danmaku_color),
                     options = listOf(
@@ -1858,19 +1885,23 @@ fun SettingsScreen(
                     ),
                 ) { index -> refresh { setDanmakuColorMode(index) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_danmaku_bold), "", snapshot.danmakuBold) {
                     refresh { setDanmakuBold(it) }
                 }
             }
+                        }
+                }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 MobileSettingsGroup(stringResource(R.string.settings_group_behavior))
             }
             item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_danmaku_speed),
                     options = listOf(6000L, 8000L, 10000L).map {
@@ -1878,9 +1909,9 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setDanmakuDuration(listOf(6000L, 8000L, 10000L)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_scroll_lines),
                     options = listOf(0, 4, 8, 12).map {
@@ -1888,9 +1919,9 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setDanmakuLines(listOf(0, 4, 8, 12)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_danmaku_top_lines),
                     options = listOf(0, 1, 2, 3, 5).map {
@@ -1898,9 +1929,9 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setDanmakuTopLines(listOf(0, 1, 2, 3, 5)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_danmaku_bottom_lines),
                     options = listOf(0, 1, 2, 3, 5).map {
@@ -1908,9 +1939,9 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setDanmakuBottomLines(listOf(0, 1, 2, 3, 5)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_danmaku_time_offset),
                     options = listOf(-2000L, -1000L, 0L, 1000L, 2000L).map {
@@ -1918,17 +1949,17 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setDanmakuTimeOffsetMs(listOf(-2000L, -1000L, 0L, 1000L, 2000L)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_danmaku_max_on_screen),
                     options = listOf(50, 100, 150, 200, 300).map { "$it" to (snapshot.danmakuMaxOnScreen == it) },
                 ) { index -> refresh { setDanmakuMaxOnScreen(listOf(50, 100, 150, 200, 300)[index]) } }
             }
-            }
-            item(key = "settings-block-words", span = { GridItemSpan(maxLineSpan) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ActionRow(
                     stringResource(R.string.settings_danmaku_block),
                     snapshot.danmakuBlockWords.ifBlank { stringResource(R.string.settings_not_set) },
@@ -1941,39 +1972,43 @@ fun SettingsScreen(
                     panelPage = 2
                 }
             }
+                        }
+                }
+            }
             }
 
-            }
             if (settingsOpenCategory.value == 6) {
             item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 SwitchRow(
                     stringResource(R.string.settings_adblock),
                     stringResource(R.string.settings_adblock_desc),
                     snapshot.adblock,
                 ) { enabled -> refresh { setAdblock(enabled) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 SwitchRow(
                     stringResource(R.string.settings_live_favorite),
                     stringResource(R.string.settings_live_favorite_desc),
                     snapshot.liveFavoriteEnabled,
                 ) { enabled -> refresh { setLiveFavorite(enabled) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_player_engine),
                     subtitle = stringResource(R.string.settings_mpv_legacy),
                     options = listOf("Exo" to !snapshot.engineMpv, "MPV" to snapshot.engineMpv),
                 ) { index -> refresh { setEngine(index == 1) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_background_play),
                     subtitle = stringResource(R.string.settings_home_behavior),
@@ -1984,9 +2019,9 @@ fun SettingsScreen(
                     ),
                 ) { index -> refresh { setBackground(index) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_buffer),
                     subtitle = stringResource(R.string.settings_seconds, snapshot.bufferSeconds),
@@ -1995,38 +2030,40 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setBufferSeconds(listOf(1, 2, 5, 10)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_render_mode),
                     subtitle = "Surface / TextureView",
                     options = listOf("Surface" to !snapshot.renderTexture, "Texture" to snapshot.renderTexture),
                 ) { index -> refresh { setRenderTexture(index == 1) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_tunnel), stringResource(R.string.settings_need_surface), snapshot.tunnel) { refresh { setTunnel(it) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ActionRow(
                     title = stringResource(R.string.settings_dv_output),
                     value = snapshot.dvPolicyLabel,
                 ) { refresh { cycleDolbyVisionPolicy() } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ActionRow(stringResource(R.string.settings_play_timeout), stringResource(R.string.settings_seconds, snapshot.playTimeoutSeconds)) { refresh { cyclePlayTimeout() } }
+            }
+                        }
+                }
             }
             }
 
-            }
             if (settingsOpenCategory.value == 7) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 // 直通 / 软解是二选一，改分段控件（预览 12）。
                 Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
                     MobileSettingsGroup(stringResource(R.string.settings_audio_output))
@@ -2045,21 +2082,27 @@ fun SettingsScreen(
                     )
                 }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 MobileSettingsGroup(stringResource(R.string.settings_group_compat))
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsPanelRow {
+            item(span = { GridItemSpan(1) }) {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_video_soft), stringResource(R.string.settings_soft_video_hint), snapshot.videoPrefer) {
                     refresh { setVideoPrefer(it) }
                 }
             }
+                        }
+                }
+            }
             }
 
-            }
             if (settingsOpenCategory.value == 8) {
             item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 // 线程数改「低/中/高」档位，括号里保留真实值（预览 13）。
                 val bands = listOf(
                     stringResource(R.string.settings_thread_band_1),
@@ -2078,9 +2121,9 @@ fun SettingsScreen(
                     refresh { setSearchThreads(SEARCH_THREAD_OPTIONS[index]) }
                 }
             }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 val sites = remember(snapshot.configUrl, showSearchSites) { dataSource.searchSites() }
                 val enabledCount = sites.count { it.enabled }
                 ActionRow(
@@ -2092,44 +2135,52 @@ fun SettingsScreen(
                     },
                 ) { showSearchSites = true }
             }
+                        }
+                }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 MobileSettingsGroup(stringResource(R.string.settings_preload_group))
             }
             item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_enable_preload), stringResource(R.string.settings_legacy_preload_hint), snapshot.preloadEnabled) {
                     refresh { setPreloadEnabled(it) }
                 }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 SwitchRow(stringResource(R.string.settings_preload_next), stringResource(R.string.settings_exo_only), snapshot.preloadNext) {
                     refresh { setPreloadNext(it) }
                 }
             }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_preload_threads),
                     options = (1..4).map { "$it" to (snapshot.preloadThreads == it) },
                 ) { index -> refresh { setPreloadThreads(index + 1) } }
             }
+                        }
+                }
+            }
             }
 
-            }
             if (settingsOpenCategory.value == 9) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 MobileSettingsGroup(stringResource(R.string.settings_storage_short))
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 // 只读信息用 kv 行（预览 14）。
                 MobileSettingsKv(stringResource(R.string.settings_cache_used), snapshot.cacheSizeLabel)
             }
             item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_cache_size),
                     options = listOf(128, 256, 512, 1024).map {
@@ -2137,9 +2188,9 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setPreloadSizeMb(listOf(128, 256, 512, 1024)[index]) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ExpandableChoiceRow(
                     title = stringResource(R.string.settings_cache_days),
                     options = listOf(7, 30, 60, 90).map {
@@ -2147,8 +2198,10 @@ fun SettingsScreen(
                     },
                 ) { index -> refresh { setCacheDays(listOf(7, 30, 60, 90)[index]) } }
             }
+                        }
+                }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 SettingsButton(
                     text = stringResource(R.string.settings_cache_clear) +
                         if (snapshot.cacheSizeLabel.isBlank()) "" else "（" + snapshot.cacheSizeLabel + "）",
@@ -2157,11 +2210,13 @@ fun SettingsScreen(
                     onClick = { showClearCacheConfirm = true },
                 )
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 MobileSettingsGroup(stringResource(R.string.settings_diag))
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsPanelRow {
+            item(span = { GridItemSpan(1) }) {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 val context = LocalContext.current
                 ActionRow(stringResource(R.string.settings_export_diag), stringResource(R.string.settings_write_download)) {
                     scope.launch {
@@ -2186,9 +2241,9 @@ fun SettingsScreen(
                     }
                 }
             }
-            }
-            item(key = "settings-ua", span = { GridItemSpan(maxLineSpan) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ActionRow(
                     title = stringResource(R.string.settings_custom_ua),
                     value = snapshot.ua.ifBlank { stringResource(R.string.common_default) },
@@ -2201,41 +2256,47 @@ fun SettingsScreen(
                     panelPage = 4
                 }
             }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ActionRow(stringResource(R.string.settings_reset_ua), stringResource(R.string.settings_clear_custom)) {
                     refresh { resetUa() }
                     TvosToast.show(resContext, resContext.getString(R.string.settings_reset_ua_done))
                 }
             }
+                        }
+                }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 MobileSettingsGroup(stringResource(R.string.settings_group_update))
             }
             item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                MobileSettingsGroupCard {
+                        run {
+SettingsPanelRow {
                 SwitchRow(
                     stringResource(R.string.settings_update_check),
                     stringResource(R.string.settings_update_check_hint),
                     snapshot.updateCheck,
                 ) { refresh { setUpdateCheck(it) } }
             }
-            }
-            item(span = { GridItemSpan(1) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 SwitchRow(
                     stringResource(R.string.settings_force_update),
                     stringResource(R.string.settings_force_update_hint),
                     snapshot.forceUpdate,
                 ) { refresh { setForceUpdate(it) } }
             }
+                        }
+                }
+            }
             }
 
-            }
             if (settingsOpenCategory.value == 10) {
-            val aboutHasUpdate = releaseVersionNewer(latestVersion.orEmpty(), snapshot.version)
-            item(span = { GridItemSpan(maxLineSpan) }) {
+val aboutHasUpdate = releaseVersionNewer(latestVersion.orEmpty(), snapshot.version)
+item(span = { GridItemSpan(maxLineSpan) }) {
                 // 信息卡：版本 / 最新版本 / 渠道（预览 15）。
                 Column(
                     Modifier
@@ -2264,7 +2325,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            if (aboutHasUpdate) {
+if (aboutHasUpdate) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     MobileUpdateNotesCard(
                         version = latestVersion.orEmpty(),
@@ -2272,7 +2333,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 SettingsButton(
                     text = stringResource(R.string.settings_update_check),
                     primary = true,
@@ -2280,8 +2341,10 @@ fun SettingsScreen(
                     onClick = onCheckUpdate,
                 )
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                MobileSettingsRow(
+            item(span = { GridItemSpan(1) }) {
+                MobileSettingsGroupCard {
+                        run {
+MobileSettingsRow(
                     title = stringResource(R.string.settings_official_site),
                     value = "film.onetv.de5.net",
                 ) {
@@ -2294,9 +2357,9 @@ fun SettingsScreen(
                         )
                     }
                 }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                MobileSettingsRow(
+                        }
+                        run {
+MobileSettingsRow(
                     title = stringResource(R.string.settings_github_project),
                     value = "github.com/Viciy2023/Onefilm",
                 ) {
@@ -2309,16 +2372,18 @@ fun SettingsScreen(
                         )
                     }
                 }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-            SettingsPanelRow {
+                        }
+                        run {
+SettingsPanelRow {
                 ActionRow(
                     stringResource(R.string.settings_contact_us),
                     stringResource(R.string.settings_contact_us_desc),
                 ) { showContact = !showContact }
             }
+                        }
+                }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+item(span = { GridItemSpan(maxLineSpan) }) {
                 if (showContact) {
                     Box(
                         Modifier
@@ -2336,8 +2401,8 @@ fun SettingsScreen(
                     }
             }
                 }
-                }
             }
+}
 
                 // 跨端协同输入地址弹窗（AppDialog useTvCanvas=false 自动采用 44dp 触控按钮与 16sp 输入框，色板随主题）
                 val lanCtx = LocalContext.current
@@ -3659,33 +3724,52 @@ private fun MobileSettingsRow(
     value: String = "",
     onClick: (() -> Unit)? = null,
 ) {
-    Row(
+    val colors = MaterialTheme.colorScheme
+    val inCard = LocalInsideSettingsGroupCard.current
+    val rowModifier = if (inCard) {
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    } else {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 50.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = onClick != null,
-                onClick = { onClick?.invoke() },
-            )
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.weight(1f))
-        if (value.isNotBlank()) {
-            Text(value, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp).widthIn(max = 165.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            rowModifier
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = onClick != null,
+                    onClick = { onClick?.invoke() },
+                )
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, fontSize = 14.sp, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f))
+            if (value.isNotBlank()) {
+                Text(value, fontSize = 12.5.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp).widthIn(max = 165.dp))
+            }
+            if (onClick != null) {
+                Spacer(Modifier.width(5.dp))
+                Text("›", fontSize = 14.sp, color = colors.onSurfaceVariant)
+            }
         }
-        if (onClick != null) {
-            Spacer(Modifier.width(5.dp))
-            Text("›", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (inCard) {
+            Box(
+                Modifier
+                    .padding(start = 14.dp)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.outlineVariant.copy(alpha = 0.32f)),
+            )
         }
     }
 }
+
 
 /** 只读 kv 行：无底色，左键右值（预览 14/15）。 */
 @Composable
@@ -4125,24 +4209,43 @@ private fun SettingsPanelRow(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 50.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                RoundedCornerShape(10.dp),
-            ),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            content()
+    val colors = MaterialTheme.colorScheme
+    val inCard = LocalInsideSettingsGroupCard.current
+    if (inCard) {
+        Column(Modifier.fillMaxWidth()) {
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+                    content()
+                }
+            }
+            Box(
+                Modifier
+                    .padding(start = 14.dp)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.outlineVariant.copy(alpha = 0.32f)),
+            )
+        }
+    } else {
+        Box(
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = 50.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.surface)
+                .border(1.dp, colors.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+                content()
+            }
         }
     }
 }
+
 
 /** 输入行：46dp / 圆角 12 / fill 底 + 1dp 描边（聚焦 2dp），只有输入框带边框。 */
 @Composable
@@ -4889,3 +4992,26 @@ private fun SiteToggleRow(
 private fun DialogAction(label: String, onClick: () -> Unit) {
     TvTagButton(text = label, onClick = onClick)
 }
+
+private val LocalInsideSettingsGroupCard = androidx.compose.runtime.compositionLocalOf { false }
+
+/** 手机分类子页的分组圆角白卡容器：一整张白卡包住多行设置项，行间分隔线由各行的 SettingsPanelRow 绘制（与预览 sec-2 一致）。 */
+@Composable
+private fun MobileSettingsGroupCard(content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+    ) {
+        CompositionLocalProvider(
+            LocalInsideSettingsGroupCard provides true,
+            LocalContentColor provides colors.onSurface,
+        ) {
+            content()
+        }
+    }
+}
+
