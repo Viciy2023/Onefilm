@@ -387,6 +387,7 @@
     <string name="home_section_recommend">Recommended</string>
     <string name="settings_wall_none">None</string>
     <string name="settings_wall_network">Network wallpaper</string>
+    <string name="settings_wall_custom">Custom wallpaper</string>
     <string name="settings_wall_solid">Solid color %1$d</string>
     <string name="settings_dv_force_on">Force on</string>
     <string name="settings_dv_force_off">Force off</string>

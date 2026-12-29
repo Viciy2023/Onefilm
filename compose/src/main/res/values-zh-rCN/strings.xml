@@ -387,6 +387,7 @@
     <string name="home_section_recommend">推荐</string>
     <string name="settings_wall_none">无</string>
     <string name="settings_wall_network">网络壁纸</string>
+    <string name="settings_wall_custom">自定义壁纸</string>
     <string name="settings_wall_solid">纯色 %1$d</string>
     <string name="settings_dv_force_on">强制支持</string>
     <string name="settings_dv_force_off">强制不支持</string>

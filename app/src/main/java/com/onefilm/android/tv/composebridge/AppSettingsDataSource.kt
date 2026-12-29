@@ -305,6 +305,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
         wallpaperLabel = when (Setting.getWall()) {
             0 -> context.getString(R.string.settings_wall_none)
             5 -> context.getString(R.string.settings_wall_network)
+            6 -> context.getString(R.string.settings_wall_custom)
             else -> context.getString(R.string.settings_wall_solid, Setting.getWall())
         },
         forceUpdate = Setting.getForceUpdate(),
@@ -1062,18 +1063,20 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     }
 
     override fun setWallpaper(value: Int) {
-        val next = value.coerceIn(0, 5)
+        val next = value.coerceIn(0, 6)
         Setting.putWall(next)
-        Setting.putWallType(if (next == 5) Setting.getExternalWallType() else 0)
+        Setting.putWallType(
+            com.onefilm.android.tv.utils.CustomWallpaperStore.wallTypeFor(next, Setting.getExternalWallType())
+        )
         if (next == 5) ensureWallpaperLoaded()
         com.onefilm.android.tv.event.ConfigEvent.wall()
     }
 
     override fun cycleWallpaper() {
-        val next = (Setting.getWall() + 1) % 6
+        val next = com.onefilm.android.tv.utils.CustomWallpaperStore.nextCycleWallpaper(Setting.getWall())
         Setting.putWall(next)
         Setting.putWallType(
-            if (next == 5) Setting.getExternalWallType() else 0,
+            com.onefilm.android.tv.utils.CustomWallpaperStore.wallTypeFor(next, Setting.getExternalWallType())
         )
         if (next == 5) ensureWallpaperLoaded()
         com.onefilm.android.tv.event.ConfigEvent.wall()

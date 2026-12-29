@@ -105,6 +105,10 @@ class AppTvosCatalog(private val context: Context) : TvosCatalog {
             value = 5,
             label = context.getString(R.string.settings_wall_network),
             colorArgb = 0,
+        ) + TvosWallpaperOption(
+            value = 6,
+            label = context.getString(R.string.settings_wall_custom),
+            colorArgb = 0,
         )
 
     override fun aiModelOptions(): List<TvosAiModelOption> {

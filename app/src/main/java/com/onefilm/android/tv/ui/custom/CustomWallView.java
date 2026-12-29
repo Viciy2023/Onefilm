@@ -106,7 +106,17 @@ public class CustomWallView extends FrameLayout implements DefaultLifecycleObser
         if (wall == 0) {
             binding.image.setImageDrawable(null);
             binding.image.setBackgroundColor(Color.TRANSPARENT);
-        } else if (isBuiltIn(wall, type)) loadRes(WALL_PAPERS[wall]);
+        } else if (wall == 6) {
+            // 自定义壁纸（value=6）：固定静态图片，独立缓存文件，不动外部网络壁纸类型
+            if (type != TYPE_RES) Setting.putWallType(TYPE_RES);
+            if (com.onefilm.android.tv.utils.CustomWallpaperStore.INSTANCE.hasImage(getContext())) {
+                loadImage();
+            } else {
+                binding.image.setImageDrawable(null);
+                binding.image.setBackgroundColor(Color.TRANSPARENT);
+            }
+        }
+        else if (isBuiltIn(wall, type)) loadRes(WALL_PAPERS[wall]);
         else if (type == TYPE_VIDEO) loadVideo(Path.wall(wall));
         else if (type == TYPE_GIF) loadGif(Path.wall(wall));
         else loadImage();
@@ -156,7 +166,13 @@ public class CustomWallView extends FrameLayout implements DefaultLifecycleObser
     }
 
     private Drawable cache() {
-        File file = Path.wallCache();
+        return cacheDrawable(Setting.getWall());
+    }
+
+    private Drawable cacheDrawable(int wall) {
+        File file = wall == 6
+                ? com.onefilm.android.tv.utils.CustomWallpaperStore.INSTANCE.imageFile(getContext())
+                : Path.wallCache();
         return file.exists() ? Drawable.createFromPath(file.getAbsolutePath()) : null;
     }
 
@@ -190,6 +206,10 @@ public class CustomWallView extends FrameLayout implements DefaultLifecycleObser
         int wall = Setting.getWall();
         int type = Setting.getWallType();
         if (wall == 0) return 0;
+        if (wall == 6) {
+            File cf = com.onefilm.android.tv.utils.CustomWallpaperStore.INSTANCE.imageFile(getContext());
+            return cf.exists() ? paletteColor(cf) : WALL_COLORS[1];
+        }
         if (isBuiltIn(wall, type)) return WALL_COLORS[wall];
         File file = Path.wallCache();
         return file.exists() ? paletteColor(file) : WALL_COLORS[1];
