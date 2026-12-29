@@ -105,6 +105,8 @@ fun TvosAddressEditor(
     firstDepotFocus: FocusRequester,
     /** 调试：字段不可聚焦，焦点顺序变成 返回 → 保存 → 取消（手机输入法会抢方向键）。 */
     readOnlyFields: Boolean = false,
+    hasStoredKey: Boolean = false,
+    urlFieldFocus: androidx.compose.ui.focus.FocusRequester? = null,
     modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
@@ -166,6 +168,7 @@ fun TvosAddressEditor(
                     value = url,
                     onValueChange = onUrlChange,
                     placeholder = "http://…/config.json",
+                    modifier = if (urlFieldFocus != null) Modifier.focusRequester(urlFieldFocus) else Modifier,
                 )
                 if (showKey) {
                     TvosField(
@@ -176,7 +179,7 @@ fun TvosAddressEditor(
                         placeholder = "留空表示沿用已保存的密钥",
                         password = true,
                     )
-                    if (key.isNotBlank() && !readOnlyFields) {
+                    if (hasStoredKey && !readOnlyFields) {
                         TvosInlineAction("清除已保存的密钥", enabled = !loading, onClick = onClearKey)
                     }
                 }

@@ -836,6 +836,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         }
         var pendingClearKey by remember { androidx.compose.runtime.mutableStateOf(false) }
         val dummyFocus = remember { FocusRequester() }
+        val addressUrlFocus = remember { FocusRequester() }
+        var pendingPushedTarget by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var pushedDraftCache by remember { androidx.compose.runtime.mutableStateOf<Pair<String, Pair<String, String>>?>(null) }
         var pushQr by remember {
             androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null)
         }
@@ -986,6 +989,9 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                 addressMessage = "已切换到该 EPG 接口"
             } else if (line.type in 3..5) {
                 ds.applyEndpointLine(line.type, line.url)
+                if (line.type == 3) {
+                    runCatching { com.onefilm.android.tv.compose.feature.player.DanmakuController.invalidate() }
+                }
                 reloadSnapshot()
                 refreshAddress(line.type)
                 addressMessage = "已切换到该接口"
@@ -1078,15 +1084,34 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
 
         LaunchedEffect(categoryIndex, itemIndex) {
             if (categoryIndex == 3) netdiskEditing = null
+            pushQr = null
             if (addressTypeOf(currentLabel) != Int.MIN_VALUE) {
                 refreshAddress(addressTypeOf(currentLabel))
-                if (pushQr == null) {
-                    pushQr = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        runCatching {
-                            val ds = ComposeDependencies.settingsDataSource
-                            ds.qrBitmap(ds.configPushUrl(), 640)
-                        }.getOrNull()
+                pushedDraftCache?.let { (lbl, pair) ->
+                    if (lbl == currentLabel) {
+                        addressUrl = pair.first
+                        if (pair.second.isNotBlank()) addressName = pair.second
+                        pushedDraftCache = null
                     }
+                }
+                if (pendingPushedTarget != null && current.label == pendingPushedTarget) {
+                    pendingPushedTarget = null
+                    tipMessage = "已跳转到对应接口页，请将网页推送的地址填入地址框"
+                }
+                pushQr = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    runCatching {
+                        val ds = ComposeDependencies.settingsDataSource
+                        val url = when (currentLabel) {
+                            "直播接口" -> ds.liveConfigPushUrl()
+                            "弹幕 API" -> ds.configPushUrl().replace("target=vod", "target=danmaku")
+                            "EPG 接口" -> ds.configPushUrl().replace("target=vod", "target=epg")
+                            "壁纸接口" -> ds.configPushUrl().replace("target=vod", "target=wall")
+                            "MTranServer字幕接口" -> ds.configPushUrl().replace("target=vod", "target=mtran")
+                            "AI字幕模型接口" -> ds.configPushUrl().replace("target=vod", "target=llm")
+                            else -> ds.configPushUrl()
+                        }
+                        ds.qrBitmap(url, 640)
+                    }.getOrNull()
                 }
             }
         }
@@ -1109,14 +1134,17 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_DANMAKU_API -> {
                         runCatching {
                             ComposeDependencies.settingsDataSource.setDanmakuApi(text)
-                            snapshot = ComposeDependencies.settingsDataSource.load()
+                            com.onefilm.android.tv.compose.feature.player.DanmakuController.invalidate()
+                            reloadSnapshot()
+                            if (current.label == "弹幕 API") refreshAddress(3)
                             tipMessage = "已接收并保存弹幕接口"
                         }
                     }
                     com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_EPG_URL -> {
                         runCatching {
-                            ComposeDependencies.settingsDataSource.setEpgUrl(text)
-                            snapshot = ComposeDependencies.settingsDataSource.load()
+                            ComposeDependencies.settingsDataSource.saveEpg("", text)
+                            reloadSnapshot()
+                            if (current.label == "EPG 接口") refreshAddress(-1)
                             tipMessage = "已接收并保存 EPG 地址"
                         }
                     }
@@ -1138,17 +1166,45 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         }
                     }
                     com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT -> {
-                        val expectedTarget = when (latestAddressLabel.value) {
+                        val labelNow = latestAddressLabel.value
+                        val expectedTarget = when (labelNow) {
                             "点播接口" -> "vod"
                             "直播接口" -> "live"
+                            "壁纸接口" -> "wall"
+                            "EPG 接口" -> "epg"
+                            "弹幕 API" -> "danmaku"
                             else -> null
                         }
-                        if (expectedTarget == decision.target) {
+                        if (expectedTarget != null && expectedTarget == decision.target) {
+                            if (labelNow == "EPG 接口") {
+                                ComposeDependencies.settingsDataSource.saveEpg(decision.name, text)
+                                reloadSnapshot()
+                            }
                             addressUrl = text
                             if (decision.name.isNotBlank()) addressName = decision.name
+                            addressLines = addressLines
                             tipMessage = "已填入接口地址草稿，请确认后保存"
                         } else {
-                            tipMessage = if (decision.target == "live") "已收到直播接口推送，请在「网络接口」选中「直播接口」行接收" else "已收到点播接口推送，请在「网络接口」选中「点播接口」行接收"
+                            // 自动跳到对应接口行接收草稿，避免推送丢失
+                            val targetLabel = when (decision.target) {
+                                "live" -> "直播接口"
+                                "epg" -> "EPG 接口"
+                                "wall" -> "壁纸接口"
+                                "danmaku" -> "弹幕 API"
+                                else -> "点播接口"
+                            }
+                            categoryIndex = 0
+                            val idxInItems = items.indexOfFirst { it.label == targetLabel }
+                            if (idxInItems >= 0) {
+                                pendingPushedTarget = targetLabel
+                                itemIndex = idxInItems
+                                pushedDraftCache = (targetLabel to (text to decision.name))
+                                addressUrl = text
+                                if (decision.name.isNotBlank()) addressName = decision.name
+                                tipMessage = "已收到「$targetLabel」地址推送，已切到对应行，请确认后保存"
+                            } else {
+                                tipMessage = "已收到接口推送（${decision.target}），请先进入对应接口编辑页"
+                            }
                         }
                     }
                     else -> Unit
@@ -1184,6 +1240,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             } else if (imeVisible) {
                 runCatching { keyboardCtl?.hide() }
             } else if (zone == "detail") {
+                if (addressTypeOf(current.label) != Int.MIN_VALUE) refreshAddress(addressTypeOf(current.label))
                 zone = "items"
             } else {
                 zone = "cats"
@@ -2624,7 +2681,12 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 refreshAddress(addressType)
                                                 zone = "items"
                                             },
-                                            onBack = { zone = "items" },
+                                            onBack = {
+                                                refreshAddress(addressType)
+                                                zone = "items"
+                                            },
+                                            hasStoredKey = addressLines.any { it.current && it.hasKey } || addressLines.any { it.hasKey && it.url == addressUrl },
+                                            urlFieldFocus = addressUrlFocus,
                                             onClearKey = { pendingClearKey = true },
                                             firstFieldFocus = if (addressLines.isEmpty() && depotLines.isEmpty()) {
                                                 detailFocus
@@ -2671,7 +2733,14 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     startAddressLoad(addressActiveType, addressActiveUrl, addressActiveName, addressActiveLine)
                 },
                 onChangeLine = { addressErrorDialog = false },
-                onOpenConfig = { addressErrorDialog = false },
+                onOpenConfig = {
+                    addressErrorDialog = false
+                    addressMessage = "请检查并修改地址后点击保存"
+                    addressMessageError = true
+                    runCatching { zone = "detail" }
+                    runCatching { addressUrlFocus.requestFocus() }
+                    runCatching { keyboardCtl?.show() }
+                },
             )
         }
         pendingDelete?.let { line ->
@@ -2726,13 +2795,21 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                 onConfirm = {
                     pendingClearKey = false
                     val type = currentAddressType
+                    var clearedOk = false
                     if (type == 4 || type == 5) {
+                        val savedTargetUrl = addressLines.firstOrNull { it.hasKey && it.current }?.url
+                            ?: addressLines.firstOrNull { it.hasKey }?.url
+                            ?: addressUrl.trim()
                         runCatching {
-                            ComposeDependencies.settingsDataSource.clearEndpointKey(type, addressUrl.trim())
+                            ComposeDependencies.settingsDataSource.clearEndpointKey(type, savedTargetUrl)
+                            clearedOk = true
                         }
                     }
                     addressKey = ""
-                    addressMessage = "密钥已清除"
+                    reloadSnapshot()
+                    refreshAddress(type)
+                    addressMessage = if (clearedOk) "密钥已清除" else "清除失败，请重试"
+                    addressMessageError = !clearedOk
                 },
                 onDismiss = { pendingClearKey = false },
                     settingsStyle = true,
@@ -2809,21 +2886,81 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         }
 
         // 跨端配置迁移 / 数据同步地址输入弹窗（TV D-pad）
+        var lanSyncTokenDraft by remember { androidx.compose.runtime.mutableStateOf("") }
         lanInputTarget?.let { target ->
-            TvosTextEditDialog(
-                title = if (target == "bundle") "从对端导入配置" else "局域网数据同步",
-                hint = "输入对方局域网地址（如 192.168.1.10:9978），对方需与本机处于同一局域网。",
-                initial = "",
-                placeholder = "192.168.1.10:9978",
-                onConfirm = { value ->
-                    lanInputTarget = null
-                    val addr = value.trim()
-                    if (addr.isEmpty()) {
-                        tipMessage = "地址不能为空"
-                    } else {
-                        tipMessage = "正在连接对端…"
-                        lanScope.launch {
-                            if (target == "bundle") {
+            if (target == "sync") {
+                // 数据同步使用双输入面板：地址 + 可选对端 Token，并提供本机 Token 展示与重置配对按钮
+                androidx.compose.ui.window.Dialog(
+                    onDismissRequest = { lanInputTarget = null; lanSyncTokenDraft = "" },
+                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+                ) {
+                    var addrState by remember { androidx.compose.runtime.mutableStateOf("") }
+                    var tokenState by remember { androidx.compose.runtime.mutableStateOf(lanSyncTokenDraft) }
+                    var localToken by remember { androidx.compose.runtime.mutableStateOf(com.onefilm.android.tv.compose.bridge.LanSyncClient.localPairToken()) }
+                    val shape = RoundedCornerShape(18.dp)
+                    Column(
+                        Modifier.width(780.dp).clip(shape).background(p.card).border(1.dp, p.ring, shape).padding(32.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Text("局域网数据同步", style = TvosType.heading.copy(fontSize = 28.sp), color = p.label)
+                        Text("输入对方地址（如 192.168.1.10:9978）。若曾各自配对过不同 Token，填入对方 Token 即可连接。", style = TvosType.hint.copy(fontSize = 20.sp), color = p.label2)
+                        com.onefilm.android.tv.compose.design.tvos.TvosField(label = "对方地址", value = addrState, onValueChange = { addrState = it }, placeholder = "192.168.1.10:9978")
+                        com.onefilm.android.tv.compose.design.tvos.TvosField(label = "对方 Token（选填）", value = tokenState, onValueChange = { tokenState = it; lanSyncTokenDraft = it }, placeholder = "留空使用本机已保存 Token")
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("本机 Token：${localToken.take(8)}…", style = TvosType.hint.copy(fontSize = 18.sp), color = p.label2, modifier = Modifier.weight(1f))
+                            TvosActionButton(
+                                text = "重置本机 Token",
+                                onClick = {
+                                    localToken = com.onefilm.android.tv.compose.bridge.LanSyncClient.resetPairToken()
+                                    tipMessage = "已重置本机配对 Token"
+                                },
+                                style = com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle.Secondary,
+                            )
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            TvosActionButton(
+                                text = "取消",
+                                onClick = { lanInputTarget = null; lanSyncTokenDraft = "" },
+                                style = com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle.Secondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TvosActionButton(
+                                text = "开始同步",
+                                onClick = {
+                                    val addr = addrState.trim()
+                                    if (addr.isEmpty()) {
+                                        tipMessage = "地址不能为空"
+                                    } else {
+                                        lanSyncTokenDraft = ""
+                                        lanInputTarget = null
+                                        tipMessage = "正在同步…"
+                                        lanScope.launch {
+                                            val (ok, msg) = com.onefilm.android.tv.compose.bridge.LanSyncClient.syncWithPeer(addr, tokenState)
+                                            if (ok) reloadSnapshot()
+                                            tipMessage = msg
+                                        }
+                                    }
+                                },
+                                style = com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle.Primary,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            } else {
+                TvosTextEditDialog(
+                    title = "从对端导入配置",
+                    hint = "输入对方局域网地址（如 192.168.1.10:9978），对方需与本机处于同一局域网。",
+                    initial = "",
+                    placeholder = "192.168.1.10:9978",
+                    onConfirm = { value ->
+                        lanInputTarget = null
+                        val addr = value.trim()
+                        if (addr.isEmpty()) {
+                            tipMessage = "地址不能为空"
+                        } else {
+                            tipMessage = "正在拉取配置…"
+                            lanScope.launch {
                                 val (bundle, err) = com.onefilm.android.tv.compose.bridge.LanSyncClient.fetchConfigBundle(addr)
                                 if (bundle != null) {
                                     pendingBundleImport = bundle
@@ -2831,16 +2968,13 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                 } else {
                                     tipMessage = err
                                 }
-                            } else {
-                                val (ok, msg) = com.onefilm.android.tv.compose.bridge.LanSyncClient.syncWithPeer(addr)
-                                tipMessage = msg
                             }
                         }
-                    }
-                },
-                onDismiss = { lanInputTarget = null },
+                    },
+                    onDismiss = { lanInputTarget = null },
                     settingsStyle = true,
                 )
+            }
         }
 
         // 导入前原生确认弹窗：列出将导入的线路名称与域名，确认后才批量导入（R2D-111）
@@ -2862,7 +2996,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                 val msg = com.onefilm.android.tv.compose.bridge.LanSyncClient.applyConfigBundle(
                                     ComposeDependencies.settingsDataSource, bundle,
                                 )
-                                snapshot = runCatching { ComposeDependencies.settingsDataSource.load() }.getOrNull()
+                                reloadSnapshot()
                                 tipMessage = msg
                             }
                         },
