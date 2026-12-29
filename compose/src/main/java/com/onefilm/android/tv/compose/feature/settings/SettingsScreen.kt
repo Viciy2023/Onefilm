@@ -1336,8 +1336,12 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.settings_ai_subtitle_enabled_hint),
                     checked = snapshot.aiSubtitleEnabled && aiReady,
                 ) { on ->
-                    dataSource.setAiSubtitleEnabled(on)
-                    snapshot = dataSource.load()
+                    if (on && !aiReady) {
+                        TvosToast.show(resContext, "请先下载当前语种的识别模型后再开启实时识别（每次启动 App 默认关闭）")
+                    } else {
+                        dataSource.setAiSubtitleEnabled(on)
+                        snapshot = dataSource.load()
+                    }
                 }
             }
             }
@@ -1672,26 +1676,56 @@ fun SettingsScreen(
             }
             if (settingsOpenCategory.value == 4) {
             item(span = { GridItemSpan(maxLineSpan) }, standalone = true) {
-                // 实时预览：用当前字号倍率渲染静态示例，不读播放器状态（预览 09）。
+                // 实时预览：同步字幕样式模式、颜色、描边粗细、字号与位置（与实际播放器字幕渲染口径一致）。
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                            RoundedCornerShape(16.dp),
-                        )
-                        .padding(14.dp),
-                    contentAlignment = Alignment.Center,
+                        .background(Color(0xFF222428))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .height(110.dp),
+                    contentAlignment = Alignment.BottomCenter,
                 ) {
-                    Text(
-                        text = stringResource(R.string.settings_subtitle_preview_sample),
-                        fontSize = (15f * snapshot.subtitleScale).sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                    )
+                    val previewMode = snapshot.subtitleStyle
+                    val previewColor = when {
+                        previewMode != 2 -> Color.White
+                        snapshot.subtitleColorLabel.startsWith("黄") -> Color(0xFFFFFF00)
+                        snapshot.subtitleColorLabel.startsWith("青") -> Color(0xFF00E5FF)
+                        snapshot.subtitleColorLabel.startsWith("绿") -> Color(0xFF76FF03)
+                        snapshot.subtitleColorLabel.startsWith("橙") -> Color(0xFFFF9800)
+                        else -> Color.White
+                    }
+                    val strokeW = when (previewMode) {
+                        2 -> snapshot.subtitleEdgeWidth.coerceIn(0f, 6f)
+                        1 -> 1.6f
+                        else -> 0.8f
+                    }
+                    val sampleTxt = stringResource(R.string.settings_subtitle_preview_sample)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = (26f - snapshot.subtitlePosition.coerceIn(-20f, 40f) * 0.35f).coerceIn(8f, 36f).dp),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        if (strokeW > 0.05f) {
+                            androidx.compose.material3.Text(
+                                text = sampleTxt,
+                                style = androidx.compose.ui.text.TextStyle(
+                                    fontSize = (14f * snapshot.subtitleScale).sp,
+                                    color = Color(0xFF111111),
+                                    drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = with(androidx.compose.ui.platform.LocalDensity.current) { (strokeW * 2.6f).dp.toPx() }, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+                                ),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        androidx.compose.material3.Text(
+                            text = sampleTxt,
+                            fontSize = (14f * snapshot.subtitleScale).sp,
+                            color = previewColor,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
             item(span = { GridItemSpan(1) }) {
