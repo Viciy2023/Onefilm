@@ -156,92 +156,43 @@ fun DetailScreen(
                 }
                 switchLoading = false
             }
-            com.onefilm.android.tv.compose.design.component.AppDialog(
+            TvCrossSiteSwitchDialog(
                 title = stringResource(R.string.detail_cross_site_switch),
-                subtitle = "为「$curTitle」选择其它站点源（选中后立即换源起播首集）",
+                subtitle = "为「$curTitle」选择其它站点源（选中后立即换源播放）",
+                loading = switchLoading,
+                sources = switchSources.orEmpty(),
                 onDismiss = { showSwitchPanel = false },
-                actions = {
-                    com.onefilm.android.tv.compose.design.component.AppDialogAction(
-                        label = stringResource(R.string.settings_cancel),
-                        autoFocus = false,
-                        onClick = { showSwitchPanel = false },
-                    )
-                },
-            ) {
-                val listNow = switchSources
-                val switchFirstFocus = remember(curTitle) { FocusRequester() }
-                when {
-                    switchLoading -> androidx.compose.material3.Text("正在跨站搜索可用片源…", style = androidx.compose.material3.MaterialTheme.typography.bodyLarge, color = p.label2)
-                    listNow.isNullOrEmpty() -> androidx.compose.material3.Text("未找到其它站点的同名片源", style = androidx.compose.material3.MaterialTheme.typography.bodyLarge, color = p.label2)
-                    else -> {
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(2),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
-                        ) {
-                            itemsIndexed(listNow, key = { _, src -> "${src.key}:${src.id}" }) { index, src ->
-                                TvosFocusable(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(64.dp)
-                                        .then(if (index == 0) Modifier.focusRequester(switchFirstFocus) else Modifier),
-                                    shape = RoundedCornerShape(12.dp),
-                                    baseColor = p.card,
-                                    baseForeground = p.label,
-                                    showOutline = true,
-                                    focusScale = 1.03f,
-                                    contentAlignment = Alignment.Center,
-                                    onClick = {
-                                        val picked = src
-                                        switchScope.launch {
-                                            val nd = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                runCatching {
-                                                    com.onefilm.android.tv.compose.bridge.ComposeDependencies.detailDataSource.load(picked.key, picked.id)
-                                                }.getOrNull()
-                                            }
-                                            val flag = nd?.flags?.firstOrNull { it.episodes.isNotEmpty() } ?: nd?.flags?.firstOrNull()
-                                            if (nd != null && flag != null && flag.episodes.isNotEmpty()) {
-                                                com.onefilm.android.tv.compose.feature.player.PlaybackSession.setQueue(
-                                                    key = picked.key,
-                                                    id = picked.id,
-                                                    vodTitle = nd.title.ifBlank { picked.title },
-                                                    vodPoster = nd.posterUrl,
-                                                    flag = flag.name,
-                                                    episodes = flag.episodes.map { ep ->
-                                                        com.onefilm.android.tv.compose.feature.player.PlaybackEpisode(ep.name.ifBlank { "播放" }, ep.url)
-                                                    },
-                                                    index = 0,
-                                                )
-                                                com.onefilm.android.tv.compose.feature.player.PlaybackSession.playEpisode(
-                                                    switchContext, 0, com.onefilm.android.tv.compose.bridge.ComposeDependencies.playbackResolver,
-                                                )
-                                                showSwitchPanel = false
-                                                onExpandPlayer()
-                                            } else {
-                                                android.widget.Toast.makeText(switchContext, "该源详情加载失败，请换其它站点", android.widget.Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                    },
-                                ) {
-                                    androidx.compose.material3.Text(
-                                        (src.siteName.ifBlank { src.key }) + " · " + src.title,
-                                        color = p.label,
-                                        fontSize = 28.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 22.dp),
-                                    )
-                                }
-                            }
+                onSelect = { picked ->
+                    switchScope.launch {
+                        val nd = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching {
+                                com.onefilm.android.tv.compose.bridge.ComposeDependencies.detailDataSource.load(picked.key, picked.id)
+                            }.getOrNull()
                         }
-                        LaunchedEffect(switchLoading, switchSources) {
-                            delay(100)
-                            runCatching { switchFirstFocus.requestFocus() }
+                        val flag = nd?.flags?.firstOrNull { it.episodes.isNotEmpty() } ?: nd?.flags?.firstOrNull()
+                        if (nd != null && flag != null && flag.episodes.isNotEmpty()) {
+                            com.onefilm.android.tv.compose.feature.player.PlaybackSession.setQueue(
+                                key = picked.key,
+                                id = picked.id,
+                                vodTitle = nd.title.ifBlank { picked.title },
+                                vodPoster = nd.posterUrl,
+                                flag = flag.name,
+                                episodes = flag.episodes.map { ep ->
+                                    com.onefilm.android.tv.compose.feature.player.PlaybackEpisode(ep.name.ifBlank { "播放" }, ep.url)
+                                },
+                                index = 0,
+                            )
+                            com.onefilm.android.tv.compose.feature.player.PlaybackSession.playEpisode(
+                                switchContext, 0, com.onefilm.android.tv.compose.bridge.ComposeDependencies.playbackResolver,
+                            )
+                            showSwitchPanel = false
+                            onExpandPlayer()
+                        } else {
+                            android.widget.Toast.makeText(switchContext, "该源详情加载失败，请换其它站点", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }
-                }
-            }
+                },
+            )
         }
         }
     }

@@ -824,6 +824,7 @@ class ComposeMainActivity : ComponentActivity() {
                                     route?.startsWith(Routes.HISTORY) == true -> stringResource(R.string.nav_history)
                                     route?.startsWith(Routes.LIBRARY) == true -> stringResource(R.string.nav_favorites)
                                     route?.startsWith(Routes.NETDISK) == true -> stringResource(R.string.nav_netdisk)
+                                    route?.startsWith(Routes.LOCAL_FILES) == true -> stringResource(R.string.nav_local_files)
                                     // 与 PC 一致：SEARCH_QUERY（search?q={q}）为搜索结果页，SEARCH 才是搜索落地页。
                                     route == Routes.SEARCH_QUERY -> stringResource(R.string.search_results_title)
                                     route == Routes.SEARCH -> if (searchResultVisible) stringResource(R.string.search_results_title) else stringResource(R.string.nav_search)
@@ -919,7 +920,7 @@ class ComposeMainActivity : ComponentActivity() {
                                 },
                                 onLocalFiles = {
                                     drawerOpen = false
-                                    runCatching { ComposeDependencies.fileLauncher?.open(this@ComposeMainActivity) }
+                                    navController.navigate(Routes.LOCAL_FILES) { launchSingleTop = true }
                                 },
                             )
                         }
@@ -1329,7 +1330,8 @@ class ComposeMainActivity : ComponentActivity() {
                         }
                         // 侧栏页面返回点播主页，不回到上一个侧栏页面。
                         route == Routes.HISTORY || route == Routes.LIBRARY ||
-                            route == Routes.SEARCH || route == Routes.SEARCH_QUERY || route == Routes.NETDISK -> {
+                            route == Routes.SEARCH || route == Routes.SEARCH_QUERY || route == Routes.NETDISK ||
+                            route == Routes.LOCAL_FILES -> {
                             navController.navigate(Routes.HOME) {
                                 popUpTo(navController.graph.startDestinationId) { inclusive = false }
                                 launchSingleTop = true

@@ -11,6 +11,7 @@ object Routes {
     const val CONFIG = "config"
     const val LINES = "lines"
     const val NETDISK = "netdisk"
+    const val LOCAL_FILES = "local_files"
     const val LIVE = "live"
     const val SETTINGS = "settings"
     const val DETAIL = "detail/{key}/{id}/{title}?poster={poster}"

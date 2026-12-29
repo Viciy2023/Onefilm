@@ -122,7 +122,7 @@ fun TvDrawer(
             DrawerRow(
                 label = stringResource(R.string.nav_local_files),
                 icon = Icons.Outlined.Folder,
-                selected = false,
+                selected = currentRoute == Routes.LOCAL_FILES,
                 palette = p,
                 onClick = { onLocalFiles?.invoke() },
             )

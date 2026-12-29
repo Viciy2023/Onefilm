@@ -59,8 +59,6 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
     protected void onBackInvoked() {
         if (dir != null && browseRoot != null && !dir.equals(browseRoot) && dir.getParentFile() != null) {
             update(dir.getParentFile());
-        } else if (dir != null) {
-            showFolderPicker();
         } else {
             super.onBackInvoked();
         }
@@ -88,6 +86,10 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
         TvFolderPickerHost.show(this, pickerInitialPath(), new TvFolderPickerHost.Callback() {
             @Override
             public void onDismiss() {
+                if (dir == null) {
+                    finish();
+                    return;
+                }
                 applyTheme();
             }
 

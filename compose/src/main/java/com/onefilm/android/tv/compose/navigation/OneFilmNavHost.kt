@@ -67,6 +67,11 @@ fun OneFilmNavHost(
             )
         }
         composable(Routes.NETDISK) { netdiskContent() }
+        composable(Routes.LOCAL_FILES) {
+            com.onefilm.android.tv.compose.feature.local.TvLocalFilesScreen(
+                onOpenPlayer = { navController.navigate(Routes.PLAYER) { launchSingleTop = true } },
+            )
+        }
         composable(Routes.SETTINGS) {
             // 设置整页：顶栏保留（中间显示「设置」），返回键交给 NavHost。
             androidx.activity.compose.BackHandler(enabled = true) { navController.popBackStack() }
