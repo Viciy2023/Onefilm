@@ -153,6 +153,21 @@ object ConfigBundleRules {
         if (bundle.epgUrl.isNotBlank()) out.add("EPG (${domainOf(bundle.epgUrl)})")
         return out
     }
+
+    @JvmStatic
+    fun importResultSummary(requested: Int, succeeded: Int, failedUrls: List<String>): String {
+        val failed = (requested - succeeded).coerceAtLeast(failedUrls.size)
+        if (requested == 0) return "配置包内没有可导入的线路"
+        return if (failed == 0 && failedUrls.isEmpty()) {
+            "${requested} 条线路全部导入成功（已恢复当前使用线路）"
+        } else {
+            val sample = failedUrls.take(2).joinToString("、") { domainOf(it) }
+            buildString {
+                append("线路导入完成：共 ${requested} 条，成功 ${succeeded} 条，失败 ${failed} 条")
+                if (sample.isNotEmpty()) append("（失败：$sample）")
+            }
+        }
+    }
 }
 
 /** 诊断摘要 URL 脱敏：query 中的 token/key/sign 等敏感参数值一律替换为 ***。 */
