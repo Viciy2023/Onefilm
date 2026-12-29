@@ -56,15 +56,8 @@ fun SearchRoute(
         onResultVisibilityChange(state !is SearchUiState.Idle)
     }
     val scope = rememberCoroutineScope()
-    // 搜索结果态按返回先回搜索输入界面（含外部带 q 进入的结果页）；Idle 搜索框态放行给外层回主页。
-    com.onefilm.android.tv.compose.host.RegisterBackIntercept(enabled = true) {
-        if (state !is SearchUiState.Idle) {
-            SearchSession.cancel()
-            true
-        } else {
-            false
-        }
-    }
+    // 搜索结果页按一次返回直接回首页：不在此消费返回键（原拦截只把 state 置回 Idle，而带 initialQuery 时非落地态会把 Idle 画成加载占位，要按两次才回首页）。
+    // 离开搜索路由到 HOME 时由 ComposeMainActivity 的 LaunchedEffect(route) 统一调用 SearchSession.cancel() 清理会话。
     SearchScreen(
         state = state,
         onSearch = { keyword ->

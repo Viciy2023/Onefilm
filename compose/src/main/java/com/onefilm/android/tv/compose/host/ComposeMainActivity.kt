@@ -1329,7 +1329,7 @@ class ComposeMainActivity : ComponentActivity() {
                         }
                         // 侧栏页面返回点播主页，不回到上一个侧栏页面。
                         route == Routes.HISTORY || route == Routes.LIBRARY ||
-                            route == Routes.SEARCH || route == Routes.NETDISK -> {
+                            route == Routes.SEARCH || route == Routes.SEARCH_QUERY || route == Routes.NETDISK -> {
                             navController.navigate(Routes.HOME) {
                                 popUpTo(navController.graph.startDestinationId) { inclusive = false }
                                 launchSingleTop = true
