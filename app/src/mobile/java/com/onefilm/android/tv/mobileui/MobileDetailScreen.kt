@@ -272,37 +272,48 @@ fun MobileDetailScreen(
     var siteSwitchCandidates by remember(key, id) { mutableStateOf<List<MediaCard>>(emptyList()) }
     var siteSwitchSearching by remember { mutableStateOf(false) }
     var siteSwitchManual by remember { mutableStateOf(false) }
+    var siteSwitchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     fun openCrossSiteSwitch(autoPick: Boolean, fromManual: Boolean = !autoPick) {
         val data = info ?: return
         if (data.title.isBlank()) return
-        if (siteSwitchSearching) return
+        siteSwitchJob?.cancel()
         siteSwitchSearching = true
         siteSwitchManual = fromManual
-        scope.launch {
+        if (fromManual || !autoPick) {
+            // 手动点击立即弹出面板展示搜索进度，边搜边填结果，不再让用户干等 8 秒误以为没反应
+            siteSwitchCandidates = emptyList()
+            showSiteSwitchSheet = true
+        }
+        siteSwitchJob = scope.launch {
             if (!fromManual) {
-                // 自动回退才计入自动重试预算
                 SiteFallback.reset(data.title)
                 SiteFallback.mark(data.key)
             }
             val found = mutableListOf<MediaCard>()
+            var lastPush = 0L
             runCatching {
                 kotlinx.coroutines.withTimeoutOrNull(8_000L) {
                     ComposeDependencies.searchDataSource.search(data.title).collect { progress ->
                         if (progress.items.isNotEmpty()) {
                             found.clear()
                             found.addAll(progress.items)
+                            val now = System.currentTimeMillis()
+                            if (showSiteSwitchSheet && now - lastPush >= 250L) {
+                                lastPush = now
+                                siteSwitchCandidates = found.filter { it.key.isNotBlank() && it.id.isNotBlank() && it.key != data.key }.distinctBy { it.key }
+                            }
                         }
                     }
                 }
             }
+            if (siteSwitchJob?.isCancelled == true) return@launch
             val candidates = found
                 .filter { it.key.isNotBlank() && it.id.isNotBlank() && it.key != data.key }
                 .distinctBy { it.key }
             siteSwitchSearching = false
             siteSwitchCandidates = candidates
             if (autoPick && !fromManual) {
-                // 顺序尝试未被试过且预算内的候选，而不是只看首候选就放弃
                 val target = candidates.firstOrNull { cand ->
                     SiteFallback.hasBudget() && !SiteFallback.isTried(cand.key) && SiteFallback.mark(cand.key)
                 }
@@ -332,7 +343,7 @@ fun MobileDetailScreen(
     // 跨站换源底部弹窗（手机竖屏触控样式，不套 TV 画布）
     if (showSiteSwitchSheet) {
         androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showSiteSwitchSheet = false },
+            onDismissRequest = { siteSwitchJob?.cancel(); siteSwitchSearching = false; showSiteSwitchSheet = false },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
@@ -398,7 +409,7 @@ fun MobileDetailScreen(
                             style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
                             modifier = Modifier.fillMaxWidth(),
                             height = 44.dp,
-                            onClick = { showSiteSwitchSheet = false },
+                            onClick = { siteSwitchJob?.cancel(); siteSwitchSearching = false; showSiteSwitchSheet = false },
                         )
                     }
                 }
@@ -637,14 +648,12 @@ fun MobileDetailScreen(
                                     )
                                     Spacer(Modifier.weight(1f))
                                     if (data.title.isNotBlank()) {
-                                        Text(
-                                            text = "跨站换源 ›",
-                                            fontSize = 12.sp,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .clickable { openCrossSiteSwitch(autoPick = false) }
-                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        com.onefilm.android.tv.mobileui.design.MobileButton(
+                                            text = "跨站换源",
+                                            style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                                            height = 44.dp,
+                                            enabled = !siteSwitchSearching,
+                                            onClick = { openCrossSiteSwitch(autoPick = false) },
                                         )
                                     }
                                 }
