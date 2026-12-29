@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -1666,7 +1667,23 @@ private fun MobileLivePortraitDetail(
                         Text(stringResource(R.string.mlive_no_epg), fontSize = 13.sp, color = p.onSurfaceVariant)
                     }
                 } else {
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp)) {
+                    val currentEpgIndex = epgItems.indexOfFirst { it.isInRange }
+                    // 进入当前频道「节目」Tab 时定位到当前节目（上方保留 1 条过去节目作参照），
+                    // EPG 异步返回后补一次定位；用户手动上下滑动后不再自动回拉。
+                    val epgListState = remember(ch?.name, activeTab) {
+                        LazyListState(initialFirstVisibleItemIndex = (currentEpgIndex - 1).coerceAtLeast(0))
+                    }
+                    var epgAutoPositioned by remember(ch?.name, activeTab) { mutableStateOf(false) }
+                    androidx.compose.runtime.LaunchedEffect(ch?.name, activeTab, epgItems.isEmpty(), currentEpgIndex) {
+                        if (!epgAutoPositioned && currentEpgIndex >= 0) {
+                            epgListState.scrollToItem(index = (currentEpgIndex - 1).coerceAtLeast(0))
+                            epgAutoPositioned = true
+                        }
+                    }
+                    LazyColumn(
+                        state = epgListState,
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp),
+                    ) {
                         items(epgItems.size) { index ->
                             val d = epgItems[index]
                             val onAir = d.isInRange
@@ -1677,8 +1694,14 @@ private fun MobileLivePortraitDetail(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
+                                    .padding(vertical = 3.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (onAir) p.primary.copy(alpha = 0.08f) else Color.Transparent)
+                                    .then(
+                                        if (onAir) Modifier.border(1.5.dp, p.primary, RoundedCornerShape(10.dp)) else Modifier,
+                                    )
                                     .clickable { host.playEpgItem(index) }
-                                    .padding(vertical = 10.dp),
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.Top,
                             ) {
                                 Text(
@@ -1706,16 +1729,25 @@ private fun MobileLivePortraitDetail(
                                         )
                                     }
                                 }
-                                Text(
-                                    text = when {
-                                        onAir -> stringResource(R.string.mlive_on_air)
-                                        d.isFuture -> stringResource(R.string.mlive_upcoming)
-                                        else -> stringResource(R.string.mlive_aired)
-                                    },
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (onAir) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (onAir) p.primary else p.onSurfaceVariant,
-                                )
+                                if (onAir) {
+                                    Text(
+                                        text = stringResource(R.string.mlive_on_air),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = p.background,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(p.primary)
+                                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                                    )
+                                } else {
+                                    Text(
+                                        text = if (d.isFuture) stringResource(R.string.mlive_upcoming) else stringResource(R.string.mlive_aired),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = p.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
