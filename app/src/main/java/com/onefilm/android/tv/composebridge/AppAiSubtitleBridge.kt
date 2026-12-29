@@ -103,6 +103,11 @@ class AppAiSubtitleBridge(private val context: Context) : AiSubtitleBridge {
         get() = enabledStateImpl
 
     override fun setEnabled(enabled: Boolean) {
+        // 模型未安装/未就绪时拒绝开启，避免开关显示开而引擎不可用或下载完模型后自动跳开
+        if (enabled && !available) {
+            enabledStateImpl.value = false
+            return
+        }
         // 仅改当前会话运行态，不写持久偏好：确保每次启动 App 及新播放会话默认关闭
         enabledStateImpl.value = enabled
         // 关闭时立刻释放模型与识别线程；抽头保留，下次开启无需重播

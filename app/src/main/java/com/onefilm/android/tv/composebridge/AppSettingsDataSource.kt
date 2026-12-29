@@ -928,7 +928,7 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     // ---- AI 字幕 ----
 
     override fun aiSubtitleEnabled(): Boolean =
-        com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSubtitle?.enabledState?.value ?: false
+        com.onefilm.android.tv.compose.bridge.ComposeDependencies.aiSubtitle?.isEnabled() ?: false
 
     override fun setAiSubtitleEnabled(enabled: Boolean) {
         // 同步驱动 Bridge 内存 enabledState，使设置开关与播放器 AI 字幕 UI 状态一致，不再分裂空转

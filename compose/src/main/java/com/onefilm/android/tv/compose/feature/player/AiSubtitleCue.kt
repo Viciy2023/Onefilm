@@ -183,7 +183,7 @@ fun AiSubtitleOverlay(
             FontFamily(Font(bundledFont))
         } else {
             when (style.font) {
-                1 -> FontFamily.SansSerif
+                1 -> FontFamily(androidx.compose.ui.text.font.Font(com.onefilm.android.tv.compose.R.font.rounded_cjk))
                 2 -> FontFamily.Serif
                 else -> FontFamily.Default
             }

@@ -32,10 +32,15 @@ class AppAiModelBridge(private val context: Context) : AiModelBridge {
     private val downloadingState = mutableStateOf(false)
     private val progressState = mutableStateOf(0)
     private val downloadingCodeState = mutableStateOf<String?>(null)
+    private val modelQueue = com.onefilm.android.tv.compose.bridge.ModelDownloadQueue(
+        startWork = { code, onProgress, onDone -> startDownloadByCode(code, onProgress, onDone) },
+    )
 
     override val downloading: State<Boolean> get() = downloadingState
     override val progressPct: State<Int> get() = progressState
     override val downloadingCode: State<String?> get() = downloadingCodeState
+    override val queuedCodes: State<List<String>> get() = modelQueue.queuedCodes
+    override fun cancelQueued(code: String) { modelQueue.cancelQueued(code) }
 
     override val dataset: String
         get() = AiSubtitleEngine.dataset()
@@ -70,7 +75,19 @@ class AppAiModelBridge(private val context: Context) : AiModelBridge {
         onProgress: (downloaded: Long, total: Long) -> Unit,
         onDone: (ok: Boolean, message: String?) -> Unit,
     ): AutoCloseable {
-        val catalog = com.onefilm.android.tv.aisubtitle.AsrCatalog.fromCode(code) ?: return AutoCloseable {}
+        // 经统一队列调度：已有下载进行中时自动排队，前一下载结束自动接下一个
+        return modelQueue.submit(code, onProgress, onDone)
+    }
+
+    private fun startDownloadByCode(
+        code: String,
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+        onDone: (ok: Boolean, message: String?) -> Unit,
+    ): AutoCloseable {
+        val catalog = com.onefilm.android.tv.aisubtitle.AsrCatalog.fromCode(code) ?: run {
+            mainHandler.post { onDone(false, "未知模型：$code") }
+            return AutoCloseable {}
+        }
         val base = AiSubtitleEngine.modelDir(context).parentFile
         return downloadModel(
             code = code,
@@ -209,6 +226,7 @@ class AppAiModelBridge(private val context: Context) : AiModelBridge {
     }.getOrDefault(0L)
 
     override fun delete(code: String) {
+        modelQueue.cancelQueued(code)
         runCatching {
             val catalog = com.onefilm.android.tv.aisubtitle.AsrCatalog.fromCode(code) ?: return@runCatching
             val base = AiSubtitleEngine.modelDir(context).parentFile
