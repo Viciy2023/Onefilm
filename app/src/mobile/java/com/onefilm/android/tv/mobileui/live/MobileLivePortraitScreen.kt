@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -1670,9 +1669,9 @@ private fun MobileLivePortraitDetail(
                     val currentEpgIndex = epgItems.indexOfFirst { it.isInRange }
                     // 进入当前频道「节目」Tab 时定位到当前节目（上方保留 1 条过去节目作参照），
                     // EPG 异步返回后补一次定位；用户手动上下滑动后不再自动回拉。
-                    val epgListState = remember(ch?.name, activeTab) {
-                        LazyListState(initialFirstVisibleItemIndex = (currentEpgIndex - 1).coerceAtLeast(0))
-                    }
+                    val epgListState = androidx.compose.foundation.lazy.rememberLazyListState(
+                        initialFirstVisibleItemIndex = (currentEpgIndex - 1).coerceAtLeast(0),
+                    )
                     var epgAutoPositioned by remember(ch?.name, activeTab) { mutableStateOf(false) }
                     androidx.compose.runtime.LaunchedEffect(ch?.name, activeTab, epgItems.isEmpty(), currentEpgIndex) {
                         if (!epgAutoPositioned && currentEpgIndex >= 0) {
