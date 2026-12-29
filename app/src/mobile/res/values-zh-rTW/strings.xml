@@ -273,4 +273,7 @@
     <string name="mobile_home_error_title">首頁資料沒有載入出來</string>
     <string name="mobile_home_error_desc">介面位址可能失效，或目前網路不可用。可以先去設定介面，或直接重試。</string>
     <string name="mobile_home_error_footer">已儲存的介面不會因為這次失敗被清除</string>
+    <string name="mobile_library_clear_all">清空</string>
+    <string name="mobile_library_clear_all_desc">確定清空目前清單的全部內容嗎？此操作無法復原。</string>
+    <string name="mobile_update_reopen_apk">重新開啟安裝套件</string>
 </resources>

@@ -8,6 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -112,11 +116,30 @@ fun MobilePlayerGestureOverlay(modifier: Modifier = Modifier, onSingleTap: () ->
                         }
                     }
                     .pointerInput(Unit) {
-                        // 补 onTap：单击关闭面板/唤出或隐藏控制栏，双击仍切播放暂停（由 detectTapGestures 自动区分）
+                        // 左半屏双击快退 10s；单击唤起/隐藏控制栏
                         detectTapGestures(
                             onTap = { onSingleTap() },
-                            onDoubleTap = { PlaybackSession.toggle() },
+                            onDoubleTap = {
+                                PlaybackSession.seekBy(-10_000L)
+                                showHint("-10s")
+                            },
                         )
+                    }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val longPress = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                            val previousSpeed = runCatching { PlaybackSession.player?.playbackParameters?.speed }.getOrNull()
+                                ?.takeIf { it > 0f } ?: PlaybackSession.speed
+                            PlaybackSession.updateSpeed(2f)
+                            showHint("2.0x")
+                            try {
+                                waitForUpOrCancellation()
+                            } finally {
+                                PlaybackSession.updateSpeed(previousSpeed)
+                                showHint("恢复 ${PlaybackSession.speedText(previousSpeed)}")
+                            }
+                        }
                     },
             )
             // 右半屏：音量 + 水平 seek
@@ -162,11 +185,30 @@ fun MobilePlayerGestureOverlay(modifier: Modifier = Modifier, onSingleTap: () ->
                         }
                     }
                     .pointerInput(Unit) {
-                        // 补 onTap：单击关闭面板/唤出或隐藏控制栏，双击仍切播放暂停（由 detectTapGestures 自动区分）
+                        // 右半屏双击快进 10s；单击唤起/隐藏控制栏
                         detectTapGestures(
                             onTap = { onSingleTap() },
-                            onDoubleTap = { PlaybackSession.toggle() },
+                            onDoubleTap = {
+                                PlaybackSession.seekBy(10_000L)
+                                showHint("+10s")
+                            },
                         )
+                    }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val longPress = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                            val previousSpeed = runCatching { PlaybackSession.player?.playbackParameters?.speed }.getOrNull()
+                                ?.takeIf { it > 0f } ?: PlaybackSession.speed
+                            PlaybackSession.updateSpeed(2f)
+                            showHint("2.0x")
+                            try {
+                                waitForUpOrCancellation()
+                            } finally {
+                                PlaybackSession.updateSpeed(previousSpeed)
+                                showHint("恢复 ${PlaybackSession.speedText(previousSpeed)}")
+                            }
+                        }
                     },
             )
         }
@@ -185,10 +227,15 @@ fun MobilePlayerGestureOverlay(modifier: Modifier = Modifier, onSingleTap: () ->
 
 private fun seekDeltaMs(dxPx: Float): Long = (dxPx * 120L).toLong() // 每滑 100px 约 12 秒
 
-private fun formatTime(ms: Long): String {
+internal fun formatMobileGestureTime(ms: Long): String {
     val sec = (ms / 1000L).coerceAtLeast(0L)
-    return "%02d:%02d".format(sec / 60L, sec % 60L)
+    val h = sec / 3600L
+    val m = (sec % 3600L) / 60L
+    val s = sec % 60L
+    return if (h > 0L) "%02d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
 }
+
+private fun formatTime(ms: Long): String = formatMobileGestureTime(ms)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

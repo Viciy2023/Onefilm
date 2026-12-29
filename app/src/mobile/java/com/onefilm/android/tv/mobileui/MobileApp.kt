@@ -221,12 +221,7 @@ fun MobileApp() {
     val appScope = rememberCoroutineScope()
     var subtitleTokenDialog by remember { mutableStateOf(false) }
     var tokenSavedTick by remember { mutableIntStateOf(0) }
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        ComposeDependencies.aiSettingsOpener = {
-            tab = MobileTab.SETTINGS
-        }
-        onDispose { ComposeDependencies.aiSettingsOpener = null }
-    }
+    var pendingAiCategory by remember { mutableStateOf<Int?>(null) }
     if (subtitleTokenDialog) {
         val tokenFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
         var tokenDraft by remember { mutableStateOf(runCatching { ComposeDependencies.settingsDataSource.getSubtitleSearchToken() }.getOrNull().orEmpty()) }
@@ -235,22 +230,18 @@ fun MobileApp() {
             subtitle = "填写在线字幕搜索（Assrt）接口 Token，留空则使用接口默认配置。",
             onDismiss = { subtitleTokenDialog = false },
             actions = {
-                // 复用统一弹窗按钮（不指定深色文字避免在深色底不可读，不抢输入框焦点）
-                com.onefilm.android.tv.compose.design.component.AppDialogAction(
-                    label = "取消",
+                com.onefilm.android.tv.mobileui.design.MobileDialogButton(
+                    text = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
                     modifier = Modifier.weight(1f),
-                    primary = false,
-                    autoFocus = false,
+                    style = com.onefilm.android.tv.mobileui.design.MobileDialogButtonStyle.Secondary,
                     onClick = { subtitleTokenDialog = false },
                 )
-                Spacer(Modifier.width(8.dp))
-                com.onefilm.android.tv.compose.design.component.AppDialogAction(
-                    label = "保存",
+                Spacer(Modifier.width(12.dp))
+                com.onefilm.android.tv.mobileui.design.MobileDialogButton(
+                    text = stringResource(com.onefilm.android.tv.compose.R.string.settings_save),
                     modifier = Modifier.weight(1f),
-                    primary = true,
-                    autoFocus = false,
+                    style = com.onefilm.android.tv.mobileui.design.MobileDialogButtonStyle.Primary,
                     onClick = {
-                        // 先让输入框失焦触发 IME finishComposingText，再读 tokenDraft（防拼音/组合态未上屏时存到旧值）
                         tokenFocusManager.clearFocus()
                         ComposeDependencies.settingsDataSource.setSubtitleSearchToken(tokenDraft)
                         tokenSavedTick++
@@ -356,6 +347,17 @@ fun MobileApp() {
         searchActive = false
     }
 
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        ComposeDependencies.aiSettingsOpener = {
+            pendingAiCategory = 3
+            exitSearch()
+            categoryTarget = null
+            screen = MobileScreen.Root
+            tab = MobileTab.SETTINGS
+        }
+        onDispose { ComposeDependencies.aiSettingsOpener = null }
+    }
+
     fun submitSearch(keywordValue: String = searchQuery) {
         val keyword = keywordValue.trim()
         if (keyword.isEmpty()) return
@@ -366,11 +368,24 @@ fun MobileApp() {
         SearchSession.start(ComposeDependencies.searchDataSource, keyword)
     }
 
+    /** 外部远程/深链推送搜索：必须切回 Root + HOME Tab 展示内嵌搜索页，详情/播放页中收到也不能无反应。 */
+    fun openExternalSearch(keywordValue: String) {
+        val keyword = keywordValue.trim()
+        if (keyword.isEmpty()) return
+        categoryTarget = null
+        screen = MobileScreen.Root
+        tab = MobileTab.HOME
+        runCatching {
+            if (ComposeDependencies.settingsDataSource.backgroundMode() == 0) PlaybackSession.pause()
+        }
+        submitSearch(keyword)
+    }
+
     val pendingExternalSearch = com.onefilm.android.tv.compose.bridge.ExternalSearchRequest.pending
     LaunchedEffect(pendingExternalSearch) {
         if (!pendingExternalSearch.isNullOrBlank()) {
             com.onefilm.android.tv.compose.bridge.ExternalSearchRequest.pending = null
-            submitSearch(pendingExternalSearch)
+            openExternalSearch(pendingExternalSearch)
         }
     }
 
@@ -379,8 +394,29 @@ fun MobileApp() {
     LaunchedEffect(bridgeRemoteSearch) {
         if (!bridgeRemoteSearch.isNullOrBlank()) {
             val kw = com.onefilm.android.tv.compose.bridge.ServerEventBridge.consumePendingSearch()
-            if (!kw.isNullOrBlank()) submitSearch(kw)
+            if (!kw.isNullOrBlank()) openExternalSearch(kw)
         }
+    }
+
+    // 从「安装未知应用」授权页或其它系统页返回时恢复已下载安装包状态，避免诱导用户重下整个 APK
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, updateInfo?.version) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val info = updateInfo
+                if (info != null && updateProgress < 0) {
+                    val savedVer = com.github.catvod.utils.Prefers.getString("mobile_update_apk_version", "")
+                    val apk = com.github.catvod.utils.Path.cache("update.apk")
+                    val canInstall = android.os.Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
+                    if (savedVer == info.version && apk.isFile && apk.length() > 0L && canInstall) {
+                        updateInstallReady = true
+                        updateError = null
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     /**
@@ -715,6 +751,13 @@ useTvCanvas = false)
             force = info.force,
             installReady = updateInstallReady,
             onConfirm = {
+                val cachedApk = com.github.catvod.utils.Path.cache("update.apk")
+                val savedVer = com.github.catvod.utils.Prefers.getString("mobile_update_apk_version", "")
+                val canInstall = android.os.Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
+                if (updateInstallReady && savedVer == info.version && cachedApk.isFile && cachedApk.length() > 0L && canInstall) {
+                    runCatching { com.onefilm.android.tv.utils.FileUtil.openFile(cachedApk) }
+                        .onFailure { updateError = it.message.orEmpty() }
+                } else {
                 updateProgress = 0
                 updateError = null
                 updateInstallReady = false
@@ -722,6 +765,7 @@ useTvCanvas = false)
                     url = info.url,
                     onProgress = { updateProgress = it },
                     onSuccess = {
+                        com.github.catvod.utils.Prefers.put("mobile_update_apk_version", info.version)
                         updateProgress = -1
                         updateInstallReady = true
                     },
@@ -732,6 +776,7 @@ useTvCanvas = false)
                         }
                     },
                 )
+                }
             },
             onDismiss = {
                 if (canDismissUpdate) {
@@ -872,12 +917,13 @@ useTvCanvas = false)
                             MobileNetdiskQueue.playSingleDirect(context, playback, entry)
                             screen = MobileScreen.NetdiskPlayer()
                         },
-                        onPlayNetdiskQueue = { playback, entry, folderEntries ->
+                        onPlayNetdiskQueue = { playback, entry, folderEntries, drive ->
                             appScope.launch {
-                                val ok = MobileNetdiskQueue.playInFolder(context, playback, entry, folderEntries)
+                                val ok = MobileNetdiskQueue.playInFolder(context, playback, entry, folderEntries, drive)
                                 if (ok) screen = MobileScreen.NetdiskPlayer()
                             }
                         },
+                        onPlayLocalStarted = { screen = MobileScreen.NetdiskPlayer() },
                     )
                     MobileTab.LIVE -> com.onefilm.android.tv.mobileui.live.MobileLivePortraitScreen(
                         onFullscreenChange = { fs -> liveFullscreen = fs },
@@ -891,6 +937,10 @@ useTvCanvas = false)
                         dataSource = ComposeDependencies.settingsDataSource,
                         onConfigChanged = {
                             com.onefilm.android.tv.compose.bridge.WebConfigStore.clear()
+                            com.onefilm.android.tv.compose.bridge.HomeFeedCache.feed = null
+                            com.onefilm.android.tv.compose.bridge.DetailCache.clear()
+                            com.onefilm.android.tv.compose.feature.category.CategoryCache.clear()
+                            homeState = HomeUiState.Loading
                             homeRefresh++
                         },
                         panelMode = true,
@@ -913,6 +963,8 @@ useTvCanvas = false)
                         },
                         onEditSubtitleToken = { subtitleTokenDialog = true },
                         subtitleTokenSavedVersion = tokenSavedTick,
+                        initialCategory = pendingAiCategory,
+                        onInitialCategoryConsumed = { pendingAiCategory = null },
                         onSubpageChanged = { settingsSubpage = it },
                     )
                 }
@@ -972,6 +1024,8 @@ private fun MobileSearchBar(
     onQueryChange: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -989,7 +1043,11 @@ private fun MobileSearchBar(
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+            keyboardActions = KeyboardActions(onSearch = {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+                onSubmit()
+            }),
             // 去掉右侧「搜索」按钮后输入框整行铺满；软键盘回车即搜（ImeAction.Search 已就绪）。
             modifier = Modifier.fillMaxWidth().height(40.dp),
             decorationBox = { innerTextField ->
@@ -1331,7 +1389,14 @@ private fun MobileSearchScreen(
             SearchUiState.Idle -> MobileHint(stringResource(R.string.mobile_search_idle))
             SearchUiState.Loading -> MobileLoading()
             is SearchUiState.Empty -> MobileHint(stringResource(R.string.mobile_search_empty, current.keyword))
-            is SearchUiState.Error -> MobileHint(current.message)
+            is SearchUiState.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) {
+                MobileHint(current.message)
+                Spacer(Modifier.height(12.dp))
+                com.onefilm.android.tv.mobileui.design.MobileButton(
+                    text = stringResource(R.string.mobile_retry),
+                    onClick = { SearchSession.retry(ComposeDependencies.searchDataSource) },
+                )
+            }
             is SearchUiState.Content -> {
                 Text(
                     stringResource(R.string.mobile_search_result_count, current.items.size) +
@@ -1375,31 +1440,78 @@ private fun MobileLibraryScreen(
     onGoHome: () -> Unit = {},
     onCardClick: (MediaCard) -> Unit,
     onPlayNetdisk: (com.onefilm.android.tv.compose.bridge.NetdiskPlayback, com.onefilm.android.tv.compose.bridge.NetdiskEntry) -> Unit,
-    onPlayNetdiskQueue: ((com.onefilm.android.tv.compose.bridge.NetdiskPlayback, com.onefilm.android.tv.compose.bridge.NetdiskEntry, List<com.onefilm.android.tv.compose.bridge.NetdiskEntry>) -> Unit)? = null,
+    onPlayNetdiskQueue: ((com.onefilm.android.tv.compose.bridge.NetdiskPlayback, com.onefilm.android.tv.compose.bridge.NetdiskEntry, List<com.onefilm.android.tv.compose.bridge.NetdiskEntry>, com.onefilm.android.tv.compose.bridge.NetdiskDrive?) -> Unit)? = null,
+    onPlayLocalStarted: () -> Unit = {},
 ) {
     var data by remember { mutableStateOf<LibraryData?>(null) }
     var pendingDelete by remember { mutableStateOf<MediaCard?>(null) }
+    var pendingClearAll by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { data = runCatching { dataSource.load() }.getOrNull() }
+    val libRev = ComposeDependencies.libraryRevision.intValue
+    LaunchedEffect(libRev) { data = runCatching { dataSource.load() }.getOrNull() }
     val items = if (initialTab == 1) data?.history.orEmpty() else data?.favorites.orEmpty()
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         // 分段控件（预览 17–19）：容器圆角 14、选中段白底。
-        com.onefilm.android.tv.mobileui.design.MobileSegmented(
-            options = listOf(
-                stringResource(R.string.mobile_tab_library),
-                stringResource(R.string.mobile_library_history),
-                stringResource(R.string.mobile_library_netdisk),
-            ),
-            selectedIndex = initialTab,
-            modifier = Modifier.padding(vertical = 8.dp),
-            onSelect = { onTabChange(it) },
-        )
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                com.onefilm.android.tv.mobileui.design.MobileSegmented(
+                    options = listOf(
+                        stringResource(R.string.mobile_tab_library),
+                        stringResource(R.string.mobile_library_history),
+                        stringResource(R.string.mobile_library_netdisk),
+                        "本地",
+                    ),
+                    selectedIndex = initialTab,
+                    onSelect = { onTabChange(it) },
+                )
+            }
+            if (initialTab == 0 || initialTab == 1) {
+                if (!items.isEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.mobile_library_clear_all),
+                        fontSize = 13.sp,
+                        color = com.onefilm.android.tv.mobileui.design.rememberMobileColors().danger,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { pendingClearAll = true }
+                            .heightIn(min = 44.dp)
+                            .padding(horizontal = 10.dp),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+        pendingClearAll.let { showClear ->
+            if (showClear) {
+                com.onefilm.android.tv.mobileui.design.MobileConfirmDialog(
+                    title = stringResource(R.string.mobile_library_clear_all),
+                    message = stringResource(R.string.mobile_library_clear_all_desc),
+                    confirmText = stringResource(R.string.menu_delete),
+                    cancelText = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
+                    destructive = true,
+                    onConfirm = {
+                        pendingClearAll = false
+                        scope.launch {
+                            if (initialTab == 1) dataSource.clearHistory() else dataSource.clearFavorites()
+                            data = runCatching { dataSource.load() }.getOrNull()
+                        }
+                    },
+                    onDismiss = { pendingClearAll = false },
+                )
+            }
+        }
         if (initialTab == 2) {
             MobileNetdiskScreen(
                 dataSource = ComposeDependencies.netdiskDataSource,
                 onPlay = onPlayNetdisk,
                 onPlayQueue = onPlayNetdiskQueue,
+            )
+        } else if (initialTab == 3) {
+            com.onefilm.android.tv.mobileui.MobileLocalVideoScreen(
+                onPlayStarted = { onPlayLocalStarted() },
             )
         } else if (data == null) {
             MobileLoading()
@@ -1686,7 +1798,9 @@ private fun MobileSearchResultsScreen(
 ) {
     val state by SearchSession.state.collectAsState()
     LaunchedEffect(keyword) {
-        SearchSession.start(ComposeDependencies.searchDataSource, keyword)
+        if (!SearchSession.hasSession(keyword)) {
+            SearchSession.start(ComposeDependencies.searchDataSource, keyword)
+        }
     }
     BackHandler { onBack() }
     Column(
@@ -1703,7 +1817,14 @@ private fun MobileSearchResultsScreen(
             when (val current = state) {
                 SearchUiState.Idle, SearchUiState.Loading -> MobileLoading()
                 is SearchUiState.Empty -> MobileHint(stringResource(R.string.mobile_search_empty, current.keyword))
-                is SearchUiState.Error -> MobileHint(current.message)
+                is SearchUiState.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) {
+                    MobileHint(current.message)
+                    Spacer(Modifier.height(12.dp))
+                    com.onefilm.android.tv.mobileui.design.MobileButton(
+                        text = stringResource(R.string.mobile_retry),
+                        onClick = { SearchSession.retry(ComposeDependencies.searchDataSource) },
+                    )
+                }
                 is SearchUiState.Content -> Column(Modifier.fillMaxSize()) {
                     Text(
                         stringResource(R.string.mobile_search_result_count, current.items.size),

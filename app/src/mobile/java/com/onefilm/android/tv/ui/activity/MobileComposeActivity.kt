@@ -15,6 +15,7 @@ import com.onefilm.android.tv.compose.design.PosterStyleController
 import com.onefilm.android.tv.compose.design.ThemeController
 import com.onefilm.android.tv.compose.feature.player.PlaybackSession
 import com.onefilm.android.tv.mobileui.MobileApp
+import com.onefilm.android.tv.mobileui.live.MobileLivePlaybackRegistry
 import com.onefilm.android.tv.mobileui.player.MobilePlayerState
 
 /** Mobile-only Compose host: portrait, touch-first, isolated from the TV Compose host. */
@@ -35,20 +36,25 @@ class MobileComposeActivity : ComponentActivity() {
         } catch (ignored: Throwable) {
             // 设置读取失败时保持默认（画中画）。
         }
+        val live = MobileLivePlaybackRegistry.active
         if (mode == 0) {
             PlaybackSession.pause()
+            live?.pause()
             return
         }
         if (mode == 1) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         if (isInPictureInPictureMode) return
-        // 允许 PiP 的后台模式下，详情小窗按 Home 也尝试进入画中画（原只认全屏 active 导致既不 PiP 也不暂停）
-        if (!MobilePlayerState.active && !PlaybackSession.isPlaying) return
+        val liveActive = live != null && (live.isPlaying || live.player != null)
+        // 允许 PiP 的后台模式下，详情小窗/竖屏直播按 Home 也尝试进入画中画
+        if (!MobilePlayerState.active && !PlaybackSession.isPlaying && !liveActive) return
         try {
             val params = PictureInPictureParams.Builder()
                 .setAspectRatio(Rational(16, 9))
                 .build()
-            enterPictureInPictureMode(params)
+            if (enterPictureInPictureMode(params) && liveActive) {
+                MobileLivePlaybackRegistry.pipSessionActive = true
+            }
         } catch (ignored: Throwable) {
             // 部分设备/系统版本不支持时忽略。
         }
@@ -62,6 +68,10 @@ class MobileComposeActivity : ComponentActivity() {
             if (inPipBefore) {
                 MobilePlayerState.inPipSession = false
                 PlaybackSession.pause()
+            }
+            if (MobileLivePlaybackRegistry.pipSessionActive) {
+                MobileLivePlaybackRegistry.pipSessionActive = false
+                MobileLivePlaybackRegistry.pauseActive()
             }
         }
     }

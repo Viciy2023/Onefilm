@@ -50,6 +50,8 @@ import com.onefilm.android.tv.compose.bridge.CategoryFilterGroup
 import com.onefilm.android.tv.compose.bridge.HomeCategory
 import com.onefilm.android.tv.compose.bridge.MediaCard
 
+import kotlinx.coroutines.launch
+
 private const val MIN_ROWS = 4
 private val TARGET_ROW_HEIGHT = 190.dp
 
@@ -70,6 +72,7 @@ fun MobileCategoryScreen(
     var pageNum by remember { mutableIntStateOf(1) }
     var hasMore by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
+    var loadMoreError by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var selectedFilters by remember(category.key, category.id) {
         mutableStateOf<Map<String, String>>(emptyMap())
@@ -93,6 +96,7 @@ fun MobileCategoryScreen(
         loading = true
         loadError = false
         loadingMore = false
+        loadMoreError = false
         pageNum = 1
         runCatching {
             dataSource.load(key = currentCat.key, tid = currentCat.id, page = 1, selected = selectedFilters)
@@ -110,9 +114,12 @@ fun MobileCategoryScreen(
         )
     }
 
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
     suspend fun loadMore() {
         if (loading || loadingMore || !hasMore) return
         loadingMore = true
+        loadMoreError = false
         val next = pageNum + 1
         runCatching {
             dataSource.load(key = currentCat.key, tid = currentCat.id, page = next, selected = selectedFilters)
@@ -120,6 +127,9 @@ fun MobileCategoryScreen(
             items = (items + page.items).distinctBy { "${it.key}:${it.id}" }
             pageNum = next
             hasMore = page.hasMore
+            loadMoreError = false
+        }.onFailure {
+            loadMoreError = true
         }
         loadingMore = false
     }
@@ -183,8 +193,15 @@ fun MobileCategoryScreen(
                         Modifier.fillMaxWidth().padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (loadingMore) CircularProgressIndicator(modifier = Modifier.height(24.dp).width(24.dp))
-                        else LaunchedEffect(items.size, pageNum, hasMore) { if (hasMore) loadMore() }
+                        if (loadingMore) {
+                            CircularProgressIndicator(modifier = Modifier.height(24.dp).width(24.dp))
+                        } else if (loadMoreError) {
+                            Button(onClick = { scope.launch { loadMore() } }) {
+                                Text(stringResource(R.string.mobile_category_load_failed) + " · " + stringResource(R.string.mobile_retry))
+                            }
+                        } else {
+                            LaunchedEffect(items.size, pageNum, hasMore) { if (hasMore) loadMore() }
+                        }
                     }
                 }
                 if (com.onefilm.android.tv.compose.design.PosterStyleController.horizontal) {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,24 +89,31 @@ fun MobileTag(
 ) {
     val c = rememberMobileColors()
     val shape = RoundedCornerShape(16.dp)
+    // 外层 44dp 触控热区 + 内层 32dp 视觉胶囊，兼顾 Apple 视觉与 ≥44dp 点击热区
     Box(
         modifier = modifier
-            .height(32.dp)
-            .clip(shape)
-            .background(if (selected) c.sel else c.fill)
-            .then(if (selected) Modifier else Modifier.border(1.dp, c.line, shape))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp),
+            .heightIn(min = 44.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            color = if (selected) c.selFg else c.text,
-            fontSize = 12.5.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Box(
+            modifier = Modifier
+                .height(32.dp)
+                .clip(shape)
+                .background(if (selected) c.sel else c.fill)
+                .then(if (selected) Modifier else Modifier.border(1.dp, c.line, shape))
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                color = if (selected) c.selFg else c.text,
+                fontSize = 12.5.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -118,7 +126,7 @@ fun MobileButton(
     modifier: Modifier = Modifier,
     style: MobileButtonStyle = MobileButtonStyle.Primary,
     enabled: Boolean = true,
-    height: Dp = 40.dp,
+    height: Dp = 44.dp,
     onClick: () -> Unit,
 ) {
     val c = rememberMobileColors()

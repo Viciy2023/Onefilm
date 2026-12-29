@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.onefilm.android.tv.compose.R
+import com.onefilm.android.tv.R as AppR
 import com.onefilm.android.tv.mobileui.design.MobileDialogButton
 import com.onefilm.android.tv.mobileui.design.MobileDialogButtonStyle
 import com.onefilm.android.tv.mobileui.design.MobileDialogCard
@@ -114,7 +115,7 @@ fun MobileUpdateDialog(
                     )
                 }
                 MobileDialogButton(
-                    text = stringResource(R.string.app_update_now),
+                    text = if (installReady) stringResource(AppR.string.mobile_update_reopen_apk) else stringResource(R.string.app_update_now),
                     modifier = Modifier.weight(1f),
                     style = MobileDialogButtonStyle.Primary,
                     enabled = !downloading,

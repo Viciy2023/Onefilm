@@ -38,8 +38,8 @@ fun MobileVideoSurface(modifier: Modifier = Modifier) {
     val mpv = PlaybackSession.engineMpv
     val episode = PlaybackSession.currentEpisode
     val danmakuKey = "${PlaybackSession.siteKey}:${PlaybackSession.vodId}:${episode?.url.orEmpty()}"
-    LaunchedEffect(danmakuKey, player) {
-        if (player != null) {
+    LaunchedEffect(danmakuKey, player, DanmakuController.enabled) {
+        if (player != null && DanmakuController.enabled) {
             DanmakuController.ensureLoaded(context, danmakuKey, ComposeDependencies.danmakuDataSource)
         }
     }

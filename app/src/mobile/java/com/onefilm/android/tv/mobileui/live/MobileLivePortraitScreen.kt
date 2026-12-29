@@ -170,6 +170,25 @@ private class MobilePortraitLiveController(
     private var tipShownForEpisode = false
     private var listenerPlayer: Player? = null
     private var epgParseRunnable: Runnable? = null
+    private var liveRegistryHandle: MobileLivePlaybackRegistry.Handle? = null
+
+    fun registerForBackgroundMedia() {
+        if (released || liveRegistryHandle != null) return
+        val handle = object : MobileLivePlaybackRegistry.Handle {
+            override val player: Player? get() = legacy.player
+            override val isPlaying: Boolean get() = playingState.value || legacy.player?.isPlaying == true
+            override val channelTitle: String get() = channelState.value?.name.orEmpty().ifBlank { "壹影直播" }
+            override fun togglePlayPause() = this@MobilePortraitLiveController.togglePlayPause()
+            override fun pause() {
+                runCatching { legacy.player?.pause() }
+                playingState.value = false
+            }
+            override fun previousChannel() { controller.prevChannel() }
+            override fun nextChannel() { controller.nextChannel() }
+        }
+        liveRegistryHandle = handle
+        MobileLivePlaybackRegistry.register(handle)
+    }
 
     val loadingList = mutableStateOf(true)
     val listError = mutableStateOf<String?>(null)
@@ -289,6 +308,8 @@ private class MobilePortraitLiveController(
     fun release() {
         if (released) return
         released = true
+        runCatching { liveRegistryHandle?.let { MobileLivePlaybackRegistry.unregister(it) } }
+        liveRegistryHandle = null
         handler.removeCallbacksAndMessages(null)
         epgParseRunnable = null
         runCatching { legacy.player?.removeListener(playerListener) }
@@ -775,6 +796,7 @@ fun MobileLivePortraitScreen(
 
     DisposableEffect(host, lifecycleOwner) {
         host.attach(lifecycleOwner)
+        host.registerForBackgroundMedia()
         onDispose {
             val wasFullscreen = host.fullscreenState.value
             if (wasFullscreen) {
@@ -871,6 +893,7 @@ fun MobileLivePortraitScreen(
                 onNextChannel = { host.controller.nextChannel() },
                 isMobile = true,
                 isLocked = host.lockedState.value,
+                canvasHeightDp = 640f,
                 onToggleLock = { host.lockedState.value = !host.lockedState.value },
                 onRotate = {
                     // 真正切换横竖屏方向并保持全屏（原先只是退出全屏）
@@ -905,6 +928,8 @@ fun MobileLivePortraitScreen(
                 onCancelFavoriteRemoval = { host.favoriteRemovalState.value = null },
                 modifier = Modifier.fillMaxSize(),
             )
+            // 锁屏时吞掉系统返回键，避免退回竖屏详情（与点播全屏锁屏 BackHandler 一致）
+            androidx.activity.compose.BackHandler(enabled = host.lockedState.value) {}
         }
 
         detailVisible -> MobileLivePortraitDetail(

@@ -225,26 +225,25 @@ fun MobileDetailScreen(
         }
         PlaybackSession.setMarks(history?.openingMs ?: 0L, history?.endingMs ?: 0L)
         starting = true
-        scope.launch {
-            val resolved = PlaybackSession.resolvePlayable(
-                ComposeDependencies.playbackResolver,
-                playKey,
-                flag.name,
-                episode.url,
-            )
-            starting = false
-            if (resolved != null) {
-                PlaybackSession.play(context, resolved.url, start, resolved.headers, resolved.options)
-                PlaybackSession.preloadNext(ComposeDependencies.playbackResolver)
-                if (openPlayer) onOpenPlayer()
-            } else {
-                android.widget.Toast.makeText(
-                    context,
-                    context.getString(ComposeR.string.player_play_failed),
-                    android.widget.Toast.LENGTH_SHORT,
-                ).show()
-            }
-        }
+        // 统一走 playEpisode：享受代次取消（防连点乱序）与 PlaybackSession.error 写入（触发跨站自动换源）
+        PlaybackSession.playEpisode(
+            context = context,
+            index = index,
+            resolver = ComposeDependencies.playbackResolver,
+            overrideStartMs = start,
+            onResult = { ok ->
+                starting = false
+                if (ok) {
+                    if (openPlayer) onOpenPlayer()
+                } else {
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(ComposeR.string.player_play_failed),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
+        )
     }
 
     // 进入详情自动起播（历史集优先）；从全屏返回时同一部剧还在播则不重播。
@@ -272,15 +271,20 @@ fun MobileDetailScreen(
     var showSiteSwitchSheet by remember { mutableStateOf(false) }
     var siteSwitchCandidates by remember(key, id) { mutableStateOf<List<MediaCard>>(emptyList()) }
     var siteSwitchSearching by remember { mutableStateOf(false) }
+    var siteSwitchManual by remember { mutableStateOf(false) }
 
-    fun openCrossSiteSwitch(autoPick: Boolean) {
+    fun openCrossSiteSwitch(autoPick: Boolean, fromManual: Boolean = !autoPick) {
         val data = info ?: return
         if (data.title.isBlank()) return
         if (siteSwitchSearching) return
         siteSwitchSearching = true
+        siteSwitchManual = fromManual
         scope.launch {
-            val triedKeys = mutableSetOf(data.key)
-            SiteFallback.reset(data.title)
+            if (!fromManual) {
+                // 自动回退才计入自动重试预算
+                SiteFallback.reset(data.title)
+                SiteFallback.mark(data.key)
+            }
             val found = mutableListOf<MediaCard>()
             runCatching {
                 kotlinx.coroutines.withTimeoutOrNull(8_000L) {
@@ -288,21 +292,21 @@ fun MobileDetailScreen(
                         if (progress.items.isNotEmpty()) {
                             found.clear()
                             found.addAll(progress.items)
-                            val allKeys = found.map { it.key }.toSet()
                         }
                     }
                 }
             }
             val candidates = found
-                .filter { it.key.isNotBlank() && it.id.isNotBlank() && it.key !in triedKeys }
+                .filter { it.key.isNotBlank() && it.id.isNotBlank() && it.key != data.key }
                 .distinctBy { it.key }
-            triedKeys.clear()
             siteSwitchSearching = false
             siteSwitchCandidates = candidates
-            SiteFallback.mark(data.key)
-            if (autoPick && candidates.isNotEmpty() && SiteFallback.hasBudget()) {
-                val target = candidates.first()
-                if (SiteFallback.mark(target.key)) {
+            if (autoPick && !fromManual) {
+                // 顺序尝试未被试过且预算内的候选，而不是只看首候选就放弃
+                val target = candidates.firstOrNull { cand ->
+                    SiteFallback.hasBudget() && !SiteFallback.isTried(cand.key) && SiteFallback.mark(cand.key)
+                }
+                if (target != null) {
                     selectSite(target, auto = true)
                     return@launch
                 }
@@ -344,7 +348,8 @@ fun MobileDetailScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             if (siteSwitchSearching) "正在搜索其它站点…"
-                            else "当前线路播放异常，可选择一个可用站点继续播放（已自动优先尝试首个可用源）：",
+                            else if (siteSwitchManual) "选择同片名的其他站点继续播放："
+                            else "当前线路播放异常，可选择一个可用站点继续播放：",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -596,7 +601,12 @@ fun MobileDetailScreen(
                                     modifier = Modifier.weight(1f),
                                     style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Primary,
                                     enabled = !starting && !siteLoading && !siteSearching && episodes.isNotEmpty(),
-                                    onClick = { startPlay(openPlayer = false) },
+                                    onClick = {
+                                        val alreadyPlaying = PlaybackSession.siteKey == playKey &&
+                                            PlaybackSession.vodId == playId &&
+                                            PlaybackSession.player?.let { it.playbackState != androidx.media3.common.Player.STATE_IDLE } == true
+                                        if (alreadyPlaying) onOpenPlayer() else startPlay(openPlayer = true)
+                                    },
                                 )
                                 com.onefilm.android.tv.mobileui.design.MobileButton(
                                     text = if (favorite) stringResource(AppR.string.keep_add)

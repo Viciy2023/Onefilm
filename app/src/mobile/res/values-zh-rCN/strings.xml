@@ -273,4 +273,7 @@
     <string name="mobile_home_error_title">首页数据没有加载出来</string>
     <string name="mobile_home_error_desc">接口地址可能失效，或当前网络不可用。可以先去配置接口，或直接重试。</string>
     <string name="mobile_home_error_footer">已保存的接口不会因为这次失败被清除</string>
+    <string name="mobile_library_clear_all">清空</string>
+    <string name="mobile_library_clear_all_desc">确定清空当前列表的全部内容吗？此操作不可撤销。</string>
+    <string name="mobile_update_reopen_apk">重新打开安装包</string>
 </resources>

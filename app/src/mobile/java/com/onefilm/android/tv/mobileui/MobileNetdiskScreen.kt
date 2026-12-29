@@ -78,11 +78,13 @@ import kotlinx.coroutines.launch
 fun MobileNetdiskScreen(
     dataSource: NetdiskDataSource,
     onPlay: (NetdiskPlayback, NetdiskEntry) -> Unit,
-    onPlayQueue: ((NetdiskPlayback, NetdiskEntry, List<NetdiskEntry>) -> Unit)? = null,
+    onPlayQueue: ((NetdiskPlayback, NetdiskEntry, List<NetdiskEntry>, NetdiskDrive?) -> Unit)? = null,
 ) {
     var drives by remember { mutableStateOf(dataSource.listDrives()) }
     var drive by remember { mutableStateOf<NetdiskDrive?>(null) }
-    var path by remember { mutableStateOf("") }
+    // 显式目录栈防逃逸：栈深 1 即当前所选盘根目录，返回弹栈到根后再退一次才回空间列表（杜绝 file:// 爬出所选根之外）
+    var dirStack by remember(drive?.id) { mutableStateOf(listOf("")) }
+    val path = dirStack.last()
     var entries by remember { mutableStateOf<List<NetdiskEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -118,7 +120,7 @@ fun MobileNetdiskScreen(
         error = null
         when {
             adding || editing != null -> { adding = false; editing = null }
-            path.isNotBlank() -> path = path.substringBeforeLast('/', "")
+            dirStack.size > 1 -> dirStack = dirStack.dropLast(1)
             else -> drive = null
         }
     }
@@ -139,25 +141,27 @@ fun MobileNetdiskScreen(
                 com.onefilm.android.tv.mobileui.design.MobileButton(
                     text = stringResource(com.onefilm.android.tv.compose.R.string.netdisk_add),
                     style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
-                    height = 34.dp,
                     onClick = { adding = true },
                 )
             } else {
-                TextButton(onClick = {
-                    error = null
-                    if (path.isBlank()) drive = null else path = path.substringBeforeLast('/', "")
-                }) {
+                TextButton(
+                    onClick = {
+                        error = null
+                        if (dirStack.size > 1) dirStack = dirStack.dropLast(1) else drive = null
+                    },
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
                     Text(stringResource(com.onefilm.android.tv.compose.R.string.common_back))
                 }
                 Text(
-                    text = path.ifBlank { "/" },
+                    text = dirStack.drop(1).joinToString(" / ") { seg -> seg.trimEnd('/').substringAfterLast('/').ifBlank { "/" } }.ifBlank { "/" },
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { adding = true }) {
+                TextButton(onClick = { adding = true }, modifier = Modifier.heightIn(min = 44.dp)) {
                     Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_add))
                 }
             }
@@ -196,8 +200,8 @@ fun MobileNetdiskScreen(
                         DriveRow(
                             drive = item,
                             onOpen = {
+                                dirStack = listOf("")
                                 drive = item
-                                path = ""
                                 error = null
                             },
                             onEdit = { editing = item },
@@ -218,14 +222,14 @@ fun MobileNetdiskScreen(
                 itemsIndexed(shown, key = { index, it -> "$index:${it.path}:${it.name}" }) { _, entry ->
                     EntryRow(entry) {
                         if (entry.isDirectory) {
-                            path = entry.path
+                            dirStack = dirStack + entry.path
                         } else {
                             loading = true
                             error = null
                             scope.launch {
                                 runCatching { dataSource.resolve(activeDrive, entry) }
                                     .onSuccess { playback ->
-                                        if (onPlayQueue != null) onPlayQueue(playback, entry, shown)
+                                        if (onPlayQueue != null) onPlayQueue(playback, entry, shown, activeDrive)
                                         else onPlay(playback, entry)
                                     }
                                     .onFailure { error = it.message ?: parseFailed }
@@ -377,7 +381,7 @@ private fun DriveRow(
         Row(
             Modifier
                 .weight(1f)
-                .height(34.dp)
+                .heightIn(min = 56.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                 .border(
@@ -386,7 +390,7 @@ private fun DriveRow(
                     RoundedCornerShape(10.dp),
                 )
                 .clickable { onOpen() }
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -434,7 +438,7 @@ private fun PanelButton(
 ) {
     Box(
         Modifier
-            .height(32.dp)
+            .height(44.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
             .border(
@@ -456,11 +460,11 @@ private fun PanelButton(
 
 @Composable
 private fun EntryRow(entry: NetdiskEntry, onClick: () -> Unit) {
-    // 与 TV 列表同一套设计：单行、框高与设置面板一致，图标 + 名称 + 时间 + 类型 + 大小。
-    Row(
+    // 手机双行文件卡（高 ≥60dp）：上行文件名完整 weight 展示 + 类型胶囊，下行大小/日期小字，不挤压文件名
+    Column(
         Modifier
             .fillMaxWidth()
-            .height(34.dp)
+            .heightIn(min = 60.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
             .border(
@@ -469,45 +473,41 @@ private fun EntryRow(entry: NetdiskEntry, onClick: () -> Unit) {
                 RoundedCornerShape(10.dp),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Icon(
-            imageVector = if (entry.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Movie,
-            contentDescription = null,
-            tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(8.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = if (entry.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Movie,
+                contentDescription = null,
+                tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = entry.name,
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = entryTypeLabel(entry),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(3.dp))
         Text(
-            text = entry.name,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = if (entry.modified > 0L) formatShortTime(entry.modified) else "—",
-            fontSize = 11.sp,
+            text = if (entry.isDirectory) "目录" else listOf(
+                NetdiskSort.formatSize(entry.size),
+                if (entry.modified > 0L) formatShortTime(entry.modified) else "",
+            ).filter { it.isNotBlank() }.joinToString(" · "),
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            modifier = Modifier.width(84.dp),
-        )
-        Text(
-            text = entryTypeLabel(entry),
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier.width(46.dp),
-        )
-        Text(
-            text = if (entry.isDirectory) "" else NetdiskSort.formatSize(entry.size),
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            modifier = Modifier.width(62.dp),
         )
     }
 }
@@ -607,6 +607,25 @@ private fun MobileDriveDialog(
     var localUri by remember(drive?.id) { mutableStateOf("") }
     var showPicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val safLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            localUri = uri.toString()
+            if (name.isBlank()) {
+                runCatching {
+                    androidx.documentfile.provider.DocumentFile.fromTreeUri(context, uri)?.name?.let { name = it }
+                }
+            }
+        }
+    }
 
     LaunchedEffect(drive?.id) {
         if (drive != null) {
@@ -687,22 +706,31 @@ private fun MobileDriveDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 when (type) {
-                    0 -> Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = localUri.ifBlank {
-                                stringResource(com.onefilm.android.tv.compose.R.string.netdisk_no_dir)
-                            },
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { showPicker = true }) {
-                            Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_select_dir))
+                    0 -> Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = localUri.ifBlank {
+                                    stringResource(com.onefilm.android.tv.compose.R.string.netdisk_no_dir)
+                                },
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { showPicker = true }, modifier = Modifier.heightIn(min = 44.dp)) {
+                                Text(stringResource(com.onefilm.android.tv.compose.R.string.netdisk_select_dir))
+                            }
+                        }
+                        // SAF 系统目录选择器：返回 content:// tree Uri，可持久化读写权限并复用数据源 DocumentFile 分支
+                        TextButton(
+                            onClick = { safLauncher.launch(null) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                        ) {
+                            Text("通过系统文件管理器选择目录 (SAF)")
                         }
                     }
                     1 -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -820,7 +848,7 @@ private fun MobileDriveDialog(
             initial = localUri,
             onDismiss = { showPicker = false },
             onPick = { picked ->
-                localUri = if (picked.startsWith("file://")) picked else "file://$picked"
+                localUri = if (picked.startsWith("file://") || picked.startsWith("content://")) picked else "file://$picked"
                 if (name.isBlank()) name = java.io.File(picked).name.orEmpty()
                 showPicker = false
             },
@@ -913,13 +941,18 @@ private fun MobileFolderPicker(
 /** 弹窗内的小号文字动作（如「上一级」）。 */
 @Composable
 private fun MobileDialogTextAction(text: String, onClick: () -> Unit) {
-    Text(
-        text = text,
-        fontSize = 13.sp,
-        color = MaterialTheme.colorScheme.primary,
+    Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-    )
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
 }

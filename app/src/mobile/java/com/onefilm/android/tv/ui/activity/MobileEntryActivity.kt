@@ -16,7 +16,7 @@ class MobileEntryActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        handleIntent(intent)
+        handleIntent(intent, isColdLaunch = savedInstanceState == null && !processHostStarted)
         finish()
     }
 
@@ -24,43 +24,56 @@ class MobileEntryActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIntent(intent)
+        handleIntent(intent, isColdLaunch = false)
         finish()
     }
 
-    private fun handleIntent(incoming: Intent?) {
+    private fun handleIntent(incoming: Intent?, isColdLaunch: Boolean) {
         when (incoming) {
-            null -> routeLauncher()
+            null -> routeLauncher(isColdLaunch)
             else -> when (incoming.action) {
-                Intent.ACTION_MAIN -> routeLauncher()
+                Intent.ACTION_MAIN -> routeLauncher(isColdLaunch)
                 Intent.ACTION_SEARCH -> {
                     val kw = incoming.getStringExtra(android.app.SearchManager.QUERY)?.trim().orEmpty()
                         .ifBlank { incoming.data?.getQueryParameter("q").orEmpty().trim() }
                     if (kw.isNotBlank()) {
                         com.onefilm.android.tv.compose.bridge.ExternalSearchRequest.pending = kw
                     }
-                    startCompose()
+                    startCompose(reorderOnly = false)
                 }
                 Intent.ACTION_SEND, Intent.ACTION_VIEW -> {
                     // 不支持的外链只给明确提示，不重启/打断当前播放中的 Compose 宿主
                     if (com.onefilm.android.tv.composebridge.AppExternalIntentHandler.isSupportedIntent(this, incoming)) {
                         ComposeDependencies.externalIntentHandler.handle(this, incoming)
-                        startCompose()
+                        startCompose(reorderOnly = false)
                     } else {
                         com.onefilm.android.tv.composebridge.AppExternalIntentHandler.notifyUnsupported(this)
                     }
                 }
-                else -> startCompose()
+                else -> startCompose(reorderOnly = false)
             }
         }
     }
 
-    /** 只有桌面图标冷启动才按「启动页」分流；搜索/分享/深链保持原行为。 */
-    private fun routeLauncher() {
+    /** 只有冷启动且主界面尚未存在时才按「启动页」分流；热启动点图标只把现有任务原样带回前台。 */
+    private fun routeLauncher(isColdLaunch: Boolean) {
+        if (!isColdLaunch && !isTaskRoot) {
+            // 当前任务栈里已有 WebLogin / FileActivity / 主界面等页面：直接结束透明入口，让系统保留原栈顶页面
+            return
+        }
+        if (!isColdLaunch) {
+            startCompose(reorderOnly = true)
+            return
+        }
         val target = runCatching {
             Prefers.getInt(StartupTarget.KEY, StartupTarget.VOD)
         }.getOrDefault(StartupTarget.VOD)
-        if (StartupTarget.isLive(target)) startLive() else startCompose()
+        if (StartupTarget.isLive(target)) {
+            processHostStarted = true
+            startLive()
+        } else {
+            startCompose(reorderOnly = false)
+        }
     }
 
     private fun startLive() {
@@ -70,11 +83,21 @@ class MobileEntryActivity : Activity() {
         )
     }
 
-    private fun startCompose() {
-        // 复用已存在的宿主：新建实例会出现「旧实例先消费 pending、新实例看到空」的竞态
+    private fun startCompose(reorderOnly: Boolean) {
+        processHostStarted = true
+        // 热启动复用已存在宿主：禁用 CLEAR_TOP，避免销毁正在输入/登录的 WebLoginActivity 或 FileActivity
+        val flags = if (reorderOnly) {
+            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        } else {
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
         startActivity(
-            Intent(this, MobileComposeActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, MobileComposeActivity::class.java).addFlags(flags),
         )
+    }
+
+    private companion object {
+        @Volatile
+        private var processHostStarted: Boolean = false
     }
 }

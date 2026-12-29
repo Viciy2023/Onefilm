@@ -112,6 +112,8 @@ import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.design.tvos.TvosToast
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.imePadding
 
 /**
  * 设置页当前打开的分类：-1 = 总览（列表），其它 = 对应分类的子页。
@@ -129,7 +131,15 @@ fun SettingsScreen(
     onEditSubtitleToken: (() -> Unit)? = null,
     subtitleTokenSavedVersion: Int = 0,
     onSubpageChanged: (Boolean) -> Unit = {},
+    initialCategory: Int? = null,
+    onInitialCategoryConsumed: () -> Unit = {},
 ) {
+    androidx.compose.runtime.LaunchedEffect(initialCategory) {
+        if (initialCategory != null) {
+            settingsOpenCategory.value = initialCategory
+            onInitialCategoryConsumed()
+        }
+    }
     var snapshot by remember { mutableStateOf(dataSource.load()) }
     // 总览「网络接口」行显示已保存的地址总数（点播/直播 + 壁纸 + 弹幕 + MTran + 大模型 + EPG）。
     val savedAddressCount = remember(snapshot) {
@@ -159,6 +169,7 @@ fun SettingsScreen(
     var editDepotLines by remember { mutableStateOf<List<ConfigLine>>(emptyList()) }
     var editDepotTitle by remember { mutableStateOf("") }
     var showClearCacheConfirm by remember { mutableStateOf(false) }
+    val clearingCacheState = remember { mutableStateOf(false) }
     var showStartupDialog by remember { mutableStateOf(false) }
     var showSearchSites by remember { mutableStateOf(false) }
     var showPosterStyleHint by remember { mutableStateOf(false) }
@@ -352,51 +363,50 @@ fun SettingsScreen(
 
     LaunchedEffect(Unit) {
         ServerEventBridge.settings.collect { pushed ->
-            val text = pushed.text.trim()
-            when {
-                pushed.name.equals("danmaku", true) || pushed.name == "弹幕" -> {
+            val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed)
+            val text = decision.text
+            when (decision.action) {
+                com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_DANMAKU_API -> {
                     dataSource.setDanmakuApi(text)
                     snapshot = dataSource.load()
                 }
-                // EPG 地址：旧版网页直接推送（兼容 name=epg_url），同时同步编辑页草稿
-                pushed.name == "epg_url" || pushed.name == "epg" -> {
+                com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_EPG_URL -> {
                     dataSource.setEpgUrl(text)
                     if (panelPage == 8) epgDraft = text
                     snapshot = dataSource.load()
                 }
-                // AI 翻译端点：网页扫码推送（见 assets/index.html 的「AI 翻译」区）
-                pushed.name == "mtran_url" || pushed.name == "mtran_key" ||
-                    pushed.name == "llm_url" || pushed.name == "llm_key" ||
-                    pushed.name == "llm_model" -> {
+                com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_AI_SETTING -> {
                     aiBridge?.let { bridge ->
-                        when (pushed.name) {
-                            "mtran_url" -> bridge.setMTranUrl(text)
-                            "mtran_key" -> bridge.setMTranToken(text)
-                            "llm_url" -> bridge.setApiBaseUrl(text)
-                            "llm_key" -> bridge.setApiKey(text)
-                            "llm_model" -> bridge.setApiModel(text)
+                        when (decision.kind) {
+                            com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_URL -> bridge.setMTranUrl(text)
+                            com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_KEY -> bridge.setMTranToken(text)
+                            com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_URL -> bridge.setApiBaseUrl(text)
+                            com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_KEY -> bridge.setApiKey(text)
+                            com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_MODEL -> bridge.setApiModel(text)
+                            else -> Unit
                         }
                         aiTranslation = bridge.translationConfig()
-                        // 若正在对应的第二屏，同步草稿，避免被旧值覆盖
-                        when (pushed.name) {
-                            "mtran_url" -> if (panelPage == 6) aiEdUrl = text
-                            "mtran_key" -> if (panelPage == 6) aiEdKey = text
-                            "llm_url" -> if (panelPage == 7) aiEdUrl = text
-                            "llm_key" -> if (panelPage == 7) aiEdKey = text
-                            "llm_model" -> if (panelPage == 7) aiEdModel = text
+                        when (decision.kind) {
+                            com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_URL -> if (panelPage == 6) aiEdUrl = text
+                            com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_KEY -> if (panelPage == 6) aiEdKey = text
+                            com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_URL -> if (panelPage == 7) aiEdUrl = text
+                            com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_KEY -> if (panelPage == 7) aiEdKey = text
+                            com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_MODEL -> if (panelPage == 7) aiEdModel = text
+                            else -> Unit
                         }
                     }
                 }
-                else -> {
-                    editName = pushed.name
-                    editUrl = pushed.text
+                com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT -> {
+                    editName = decision.name
+                    editUrl = text
                     configError = null
-                    // 扫「EPG 接口」二屏的二维码时，把推送值写进当前编辑页（与点播/直播一致）
                     if (panelPage == 8) {
-                        epgNameDraft = pushed.name
-                        epgDraft = pushed.text
+                        epgNameDraft = decision.name
+                        epgDraft = text
                     }
                 }
+                // #key / #model 不写入接口 URL 明文框
+                else -> Unit
             }
             // TV 端也给出收到推送的反馈
             TvosToast.show(resContext, resContext.getString(R.string.settings_push_received, pushed.name))
@@ -420,7 +430,11 @@ fun SettingsScreen(
         }
         editDepotTitle = runCatching { dataSource.depotName() }.getOrDefault("")
         configError = null
-        qrBitmap = dataSource.qrBitmap(dataSource.configPushUrl(), 720)
+        qrBitmap = null
+        scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val bmp = runCatching { dataSource.qrBitmap(dataSource.configPushUrl(), 720) }.getOrNull()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { qrBitmap = bmp }
+        }
         panelPage = 1
     }
 
@@ -434,7 +448,11 @@ fun SettingsScreen(
         aiEdKeyCleared = false
         aiEdLines = runCatching { dataSource.configLines(if (page == 6) 4 else 5) }.getOrDefault(emptyList())
         aiEdError = null
-        qrBitmap = dataSource.qrBitmap(dataSource.configPushUrl(), 720)
+        qrBitmap = null
+        scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val bmp = runCatching { dataSource.qrBitmap(dataSource.configPushUrl(), 720) }.getOrNull()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { qrBitmap = bmp }
+        }
         panelPage = page
     }
 
@@ -934,9 +952,14 @@ fun SettingsScreen(
                     title = settingsCategoryTitle(settingsOpenCategory.value),
                     onBack = { settingsOpenCategory.value = -1 },
                 )
+                // 跨端配置迁移/数据同步弹窗状态（手机原生弹窗）
+                var mobileLanInput by remember { mutableStateOf<String?>(null) }
+                var mobileLanAddrDraft by remember { mutableStateOf("") }
+                var mobileBundleConfirm by remember { mutableStateOf<com.onefilm.android.tv.compose.bridge.ConfigBundleV1?>(null) }
+                val mobileLanScope = rememberCoroutineScope()
                 // 与 TV 同一套 2 列设置布局。
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = GridCells.Fixed(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 420) 1 else 2),
                     modifier = Modifier.fillMaxSize(),
                     state = listState,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
@@ -1010,7 +1033,11 @@ fun SettingsScreen(
                 onEdit = {
                     epgNameDraft = snapshot.epgName
                     epgDraft = snapshot.epgUrl
-                    qrBitmap = dataSource.qrBitmap(dataSource.configPushUrl(), 720)
+                    qrBitmap = null
+        scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val bmp = runCatching { dataSource.qrBitmap(dataSource.configPushUrl(), 720) }.getOrNull()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { qrBitmap = bmp }
+        }
                     panelPage = 8
                 },
                 onReload = {
@@ -1139,7 +1166,28 @@ fun SettingsScreen(
             )
             }
 
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                MobileSettingsGroup("跨端协同（局域网同步/迁移）")
             }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                SettingsPanelRow {
+                    ActionRow(
+                        title = "跨端配置迁移",
+                        value = "从对端导入非敏感配置",
+                        onClick = { mobileLanInput = "bundle" },
+                    )
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                SettingsPanelRow {
+                    ActionRow(
+                        title = "跨端数据同步",
+                        value = "同步进度/收藏/历史",
+                        onClick = { mobileLanInput = "sync" },
+                    )
+                }
+            }
+}
             if (settingsOpenCategory.value == 2) {
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
@@ -2102,9 +2150,26 @@ fun SettingsScreen(
             SettingsPanelRow {
                 val context = LocalContext.current
                 ActionRow(stringResource(R.string.settings_export_diag), stringResource(R.string.settings_write_download)) {
-                    val path = dataSource.exportDiagnostics()
-                    val message = if (path.isBlank()) resContext.getString(R.string.settings_export_failed) else resContext.getString(R.string.settings_exported, path)
-                    TvosToast.show(context, message)
+                    scope.launch {
+                        val path = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { dataSource.exportDiagnostics() }.getOrDefault("")
+                        }
+                        val message = if (path.isBlank()) resContext.getString(R.string.settings_export_failed) else resContext.getString(R.string.settings_exported, path)
+                        TvosToast.show(context, message)
+                        if (path.isNotBlank()) {
+                            // 手机端支持通过系统分享面板发送诊断文件（FileProvider content:// URI，含读权限授权）
+                            runCatching {
+                                val uri = androidx.core.content.FileProvider.getUriForFile(
+                                    context, "${context.packageName}.provider", java.io.File(path),
+                                )
+                                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").apply {
+                                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(android.content.Intent.createChooser(send, null))
+                            }
+                        }
+                    }
                 }
             }
             }
@@ -2259,6 +2324,91 @@ fun SettingsScreen(
                 }
                 }
             }
+
+                // 跨端协同输入地址弹窗（AppDialog useTvCanvas=false 自动采用 44dp 触控按钮与 16sp 输入框，色板随主题）
+                val lanCtx = LocalContext.current
+                mobileLanInput?.let { target ->
+                    com.onefilm.android.tv.compose.design.component.AppDialog(
+                        title = if (target == "bundle") "从局域网导入配置" else "跨端数据同步",
+                        subtitle = "输入对方局域网地址（如 192.168.1.10:9978）",
+                        onDismiss = { mobileLanInput = null },
+                        useTvCanvas = false,
+                        actions = {
+                            com.onefilm.android.tv.compose.design.component.AppDialogAction(
+                                label = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
+                                autoFocus = false,
+                                onClick = { mobileLanInput = null },
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            com.onefilm.android.tv.compose.design.component.AppDialogAction(
+                                label = stringResource(com.onefilm.android.tv.compose.R.string.settings_confirm),
+                                primary = true,
+                                autoFocus = false,
+                                onClick = {
+                                    val addr = mobileLanAddrDraft.trim()
+                                    if (addr.isNotEmpty()) {
+                                        mobileLanInput = null
+                                        mobileLanAddrDraft = ""
+                                        mobileLanScope.launch {
+                                            if (target == "bundle") {
+                                                val (bundle, err) = com.onefilm.android.tv.compose.bridge.LanSyncClient.fetchConfigBundle(addr)
+                                                if (bundle != null) mobileBundleConfirm = bundle
+                                                else TvosToast.show(lanCtx, err)
+                                            } else {
+                                                val (ok, msg) = com.onefilm.android.tv.compose.bridge.LanSyncClient.syncWithPeer(addr)
+                                                TvosToast.show(lanCtx, msg)
+                                            }
+                                        }
+                                    }
+                                },
+                            )
+                        },
+                    ) {
+                        var draft by remember { mutableStateOf(mobileLanAddrDraft) }
+                        com.onefilm.android.tv.compose.design.component.PanTextField(
+                            value = draft,
+                            onValueChange = { draft = it; mobileLanAddrDraft = it },
+                            placeholder = "192.168.1.10:9978",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                mobileBundleConfirm?.let { bundle ->
+                    val summary = remember(bundle) { com.onefilm.android.tv.compose.bridge.ConfigBundleRules.summaryLineDomains(bundle) }
+                    com.onefilm.android.tv.compose.design.component.AppDialog(
+                        title = "确认导入配置包？",
+                        subtitle = "将导入 ${bundle.vodLines.size} 条点播、${bundle.liveLines.size} 条直播线路（不含密钥）",
+                        onDismiss = { mobileBundleConfirm = null },
+                        useTvCanvas = false,
+                        actions = {
+                            com.onefilm.android.tv.compose.design.component.AppDialogAction(
+                                label = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
+                                autoFocus = false,
+                                onClick = { mobileBundleConfirm = null },
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            com.onefilm.android.tv.compose.design.component.AppDialogAction(
+                                label = "导入",
+                                primary = true,
+                                autoFocus = false,
+                                onClick = {
+                                    mobileBundleConfirm = null
+                                    mobileLanScope.launch {
+                                        val msg = com.onefilm.android.tv.compose.bridge.LanSyncClient.applyConfigBundle(dataSource, bundle)
+                                        snapshot = dataSource.load()
+                                        TvosToast.show(lanCtx, msg)
+                                    }
+                                },
+                            )
+                        },
+                    ) {
+                        summary.take(10).forEach { s ->
+                            Text("• $s", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+
         }
         }
         }
@@ -2364,12 +2514,17 @@ fun SettingsScreen(
                     dangerSolid = true,
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        dataSource.clearCache()
-                        snapshot = dataSource.load().copy(cacheSizeLabel = resContext.getString(R.string.settings_calculating))
+                        if (clearingCacheState.value) return@SettingsButton
+                        clearingCacheState.value = true
                         showClearCacheConfirm = false
                         scope.launch {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { dataSource.clearCache() }
+                            }
+                            snapshot = dataSource.load().copy(cacheSizeLabel = resContext.getString(R.string.settings_calculating))
                             val label = runCatching { dataSource.refreshCacheSize() }.getOrNull().orEmpty()
                             if (label.isNotBlank()) snapshot = snapshot.copy(cacheSizeLabel = label)
+                            clearingCacheState.value = false
                         }
                     },
                 )
@@ -2783,21 +2938,42 @@ private fun ConfigTextField(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
         )
+    var passwordVisible by remember { mutableStateOf(false) }
     MobileInputRow(Modifier.fillMaxWidth()) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            visualTransformation = if (password) {
-                PasswordVisualTransformation()
-            } else {
-                VisualTransformation.None
-            },
-            modifier = fieldModifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-            decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { inner() } },
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    visualTransformation = if (password && !passwordVisible) {
+                        PasswordVisualTransformation()
+                    } else {
+                        VisualTransformation.None
+                    },
+                    modifier = fieldModifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                    decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { inner() } },
+                )
+            }
+            if (password) {
+                Box(
+                    Modifier
+                        .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { passwordVisible = !passwordVisible }
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (passwordVisible) "隐藏" else "显示",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
     }
     }
 }
@@ -3392,6 +3568,7 @@ private fun MobileSettingsHeader(
                     indication = null,
                     onClick = onBack,
                 )
+                .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
                 .padding(horizontal = 10.dp, vertical = 2.dp),
         )
         Text(
@@ -4067,10 +4244,10 @@ private fun SettingsDialog(
                     1.dp,
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                 ),
-                modifier = Modifier.fillMaxWidth().widthIn(max = width.coerceAtMost(maxWidth)),
+                modifier = Modifier.fillMaxWidth().widthIn(max = width.coerceAtMost(maxWidth)).imePadding(),
             ) {
                 Column(
-                    Modifier.padding(padding),
+                    Modifier.padding(padding).verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     content = content,
                 )
@@ -4122,15 +4299,24 @@ private fun SwitchRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    // The switch is edited in the same option dialog as ChoiceRow.
-    ExpandableChoiceRow(
-        title = title,
-        subtitle = subtitle,
-        options = listOf(
-            stringResource(R.string.settings_off) to !checked,
-            stringResource(R.string.settings_on) to checked,
-        ),
-    ) { index -> onChange(index == 1) }
+    // 手机开关直切：整行点击立即切换，不弹三步选择窗；行高热区 ≥48dp
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable { onChange(!checked) }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = null)
+    }
 }
 
 @Composable

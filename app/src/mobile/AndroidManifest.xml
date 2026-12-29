@@ -8,6 +8,8 @@
 
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
     <supports-screens
         android:anyDensity="true"
@@ -27,6 +29,7 @@
         <activity
             android:name=".ui.activity.MobileEntryActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Splash">
             <intent-filter>
@@ -131,6 +134,11 @@
         <service
             android:name=".service.DLNACastService"
             android:exported="false" />
+
+        <service
+            android:name=".service.MobileLiveMediaService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
     </application>
 </manifest>

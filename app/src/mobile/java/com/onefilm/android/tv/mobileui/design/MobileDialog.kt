@@ -68,7 +68,7 @@ fun MobileDialogButton(
     }
     Box(
         modifier = modifier
-            .height(40.dp)
+            .height(44.dp)
             .clip(shape)
             .background(bg)
             .then(
