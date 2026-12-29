@@ -3605,6 +3605,7 @@ private fun MobileSettingsHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text = "‹", fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
+            Spacer(Modifier.width(4.dp))
             Text(text = "设置", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
         }
         Text(
