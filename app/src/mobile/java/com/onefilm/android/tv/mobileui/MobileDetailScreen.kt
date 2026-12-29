@@ -637,6 +637,15 @@ fun MobileDetailScreen(
                                         }
                                     },
                                 )
+                                if (data.title.isNotBlank()) {
+                                    com.onefilm.android.tv.mobileui.design.MobileButton(
+                                        text = "跨站换源",
+                                        modifier = Modifier.weight(1f),
+                                        style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
+                                        enabled = !siteSwitchSearching,
+                                        onClick = { openCrossSiteSwitch(autoPick = false) },
+                                    )
+                                }
                             }
                             if (data.flags.size > 1 || data.title.isNotBlank()) {
                                 Spacer(Modifier.height(12.dp))
@@ -646,16 +655,6 @@ fun MobileDetailScreen(
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                     )
-                                    Spacer(Modifier.weight(1f))
-                                    if (data.title.isNotBlank()) {
-                                        com.onefilm.android.tv.mobileui.design.MobileButton(
-                                            text = "跨站换源",
-                                            style = com.onefilm.android.tv.mobileui.design.MobileButtonStyle.Secondary,
-                                            height = 44.dp,
-                                            enabled = !siteSwitchSearching,
-                                            onClick = { openCrossSiteSwitch(autoPick = false) },
-                                        )
-                                    }
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
