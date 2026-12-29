@@ -34,6 +34,29 @@ object PlaybackLogicRules {
         return raw.split(BLOCK_WORD_SPLIT).map { it.trim() }.filter { it.isNotEmpty() }
     }
 
+    /** 弹幕主开关「显示弹幕」联动：开主→三开；关主→三关。返回 (show, load, auto)。 */
+    @JvmStatic
+    fun danmakuMasterTransition(next: Boolean): Triple<Boolean, Boolean, Boolean> =
+        Triple(next, next, next)
+
+    /** 弹幕子开关「弹幕加载 / 自动搜索」独立切换：保持主开关 S 不变，只更新对应子项。返回 (show, load, auto)。 */
+    @JvmStatic
+    fun danmakuSubTransition(show: Boolean, load: Boolean, auto: Boolean, isLoad: Boolean, next: Boolean): Triple<Boolean, Boolean, Boolean> =
+        if (isLoad) Triple(show, next, auto) else Triple(show, load, next)
+
+    /** 自动搜索与下载弹幕仅在 显示弹幕(S) && 弹幕加载(L) && 自动搜索(A) 且配置了弹幕接口时成立。 */
+    @JvmStatic
+    fun canAutoLoadDanmaku(show: Boolean, load: Boolean, auto: Boolean, apiConfigured: Boolean): Boolean =
+        show && load && auto && apiConfigured
+
+    /** 规则 1：冷启动会话弹幕默认关闭。 */
+    @JvmStatic
+    fun initialSessionDanmakuShow(): Boolean = false
+
+    /** 规则 1 运行期保持：用户在本次运行内手动开启后，切集/换片/换台保持原会话状态不被自动复位。 */
+    @JvmStatic
+    fun shouldKeepSessionDanmakuOnSwitch(previousSessionShow: Boolean): Boolean = previousSessionShow
+
     /** 片头仅在不超过全片 20% 的合理片头区间内自动跳过。 */
     @JvmStatic
     fun shouldSkipOpening(openingMs: Long, durationMs: Long): Boolean =

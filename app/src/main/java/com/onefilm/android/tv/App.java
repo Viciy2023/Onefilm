@@ -119,6 +119,8 @@ public class App extends Application implements Application.ActivityLifecycleCal
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setExternalIntentHandler(new com.onefilm.android.tv.composebridge.AppExternalIntentHandler());
         com.onefilm.android.tv.compose.bridge.ComposeDependencies.INSTANCE.setNetdiskDataSource(new com.onefilm.android.tv.composebridge.AppNetdiskDataSource(this));
         com.onefilm.android.tv.compose.bridge.NetdiskPlaybackSupport.init(this);
+        // 规则 1：冷启动 App 后所有版本点播/直播弹幕默认关闭（显示/加载/自动搜索三开关复位为关）
+        com.onefilm.android.tv.setting.DanmakuSetting.resetForColdStart();
         String savedSmooth = getSharedPreferences("onefilm_smooth_mode", MODE_PRIVATE).getString("enabled", null);
         com.onefilm.android.tv.compose.design.component.SmoothModeState.enabledState.setValue(Boolean.valueOf(
                 com.onefilm.android.tv.compose.design.component.SmoothModeState.computeInitialEnabled(

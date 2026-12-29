@@ -84,7 +84,8 @@ object DanmakuController {
         val dataSource = ComposeDependencies.danmakuDataSource
         val config = dataSource.displayConfig()
         // 同步外观配置但绝不覆盖运行开关 enabled：保证冷启动和切配置不会自动开启弹幕
-        canSearch = config.load && config.apiConfigured
+        // 三开关联动：显示弹幕(S) + 弹幕加载(L) + 自动搜索(A) 全开且配置了接口才自动搜载
+        canSearch = PlaybackLogicRules.canAutoLoadDanmaku(enabled, config.load, config.auto, config.apiConfigured)
         textScale = config.scale
         transparency = config.transparency
         densityLines = config.lines
@@ -155,18 +156,18 @@ object DanmakuController {
             // 新视频/新集：立即丢弃上一部的缓存与弹幕（含已解析列表和远程弹幕），避免 attach 先于 ensureLoaded 导致串片
             cancelLoad()
             // 换不同影片/频道时弹幕开关重置为默认关闭（同部剧切集前缀不变则保留本次手动开启）
-            val contentPrefix = key.substringBeforeLast(':', key)
-            if (contentPrefix != currentContentPrefix) {
-                currentContentPrefix = contentPrefix
+            currentKey = key
+            // 规则 1 运行期保持：冷启动已默认关；手动开启后切不同影片/换台不再强制改关
+            if (!PlaybackLogicRules.shouldKeepSessionDanmakuOnSwitch(enabled)) {
                 enabled = false
             }
-            currentKey = key
             loadedKey = ""
             xml = null
             loadedItems = emptyList()
             userItems.clear()
         }
         view = target
+        // 会话显示开关即本对象内存态 enabled（冷启动默认 false，运行期切集/换片保持）
         syncSettings()
         Log.d(TAG, "attach view=${target.hashCode()} enabled=$enabled canSearch=$canSearch xmlLen=${xml?.length ?: -1}")
         target.setHost(host)
@@ -252,13 +253,36 @@ object DanmakuController {
         return out
     }
 
+    private var reloadTrigger: (() -> Unit)? = null
+
     fun updateEnabled(value: Boolean) {
-        // 会话运行开关：仅手动开启后当前会话生效，不写持久化以免下次启动自动开启
+        // 会话运行开关：仅手动开启后当前运行期生效，不写持久化以免下次冷启动自动开启
         enabled = value
         view?.setEnabled(value)
         statusRes = if (value) R.string.common_on else R.string.common_off
         if (!value) {
             cancelLoad()
+        } else {
+            reloadTrigger?.invoke()
+        }
+    }
+
+    /** 设置页或弹幕面板修改 显示/加载/自动搜索 任一开关联动后调用：刷新配置并立即按三开关规则加载或清理。 */
+    fun applySwitchChange(showValue: Boolean) {
+        enabled = showValue
+        syncSettings()
+        view?.setEnabled(showValue && canSearch)
+        if (!canSearch) {
+            cancelLoad()
+            loadedKey = ""
+            xml = null
+            loadedItems = emptyList()
+            userItems.clear()
+            view?.setItems(emptyList())
+            statusRes = if (!showValue) R.string.common_off else R.string.player_no_source
+        } else {
+            loadedKey = ""
+            reloadTrigger?.invoke()
         }
     }
 
@@ -272,7 +296,10 @@ object DanmakuController {
     }
 
     fun ensureLoaded(context: Context, key: String, dataSource: DanmakuDataSource) {
+        val appCtx = context.applicationContext
+        reloadTrigger = { ensureLoaded(appCtx, key, dataSource) }
         syncSettings()
+        view?.setEnabled(enabled && canSearch)
         if (!enabled) {
             // 红线保护：未手动开启弹幕时绝不搜索/下载/解析弹幕
             cancelLoad()
@@ -304,6 +331,7 @@ object DanmakuController {
             return
         }
         Log.d(TAG, "ensureLoaded enabled=$enabled canSearch=$canSearch key=$key")
+        view?.setEnabled(enabled)
         if (loadedKey == key && xml != null) {
             statusRes = R.string.common_on
             return

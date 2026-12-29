@@ -46,7 +46,7 @@ public class DanmakuSetting {
 
     public static void putLoad(boolean danmakuLoad) {
         Prefers.put("danmaku_load", danmakuLoad);
-        if (danmakuLoad) putShow(true);
+        // 不再暗写 putShow(true)：显示开关由会话状态统一管理，避免冷启动弹幕自启
     }
 
     public static boolean isAuto() {
@@ -73,12 +73,25 @@ public class DanmakuSetting {
         Prefers.put("danmaku_api_url", url);
     }
 
+    /** 会话级弹幕显示状态：冷启动恒 false（规则1），运行期手动开启后切集/换片保持，不写持久偏好。 */
+    private static volatile boolean sessionShow = false;
+
     public static boolean isShow() {
-        return Prefers.getBoolean("danmaku_show", true);
+        return sessionShow;
     }
 
     public static void putShow(boolean danmakuShow) {
-        Prefers.put("danmaku_show", danmakuShow);
+        sessionShow = danmakuShow;
+        // 清除历史持久残留，防止任何读 Prefers("danmaku_show") 的代码在重启后自启弹幕
+        Prefers.put("danmaku_show", false);
+    }
+
+    /** App 冷启动统一清零弹幕三开关（规则 1）：显示、加载、自动搜索全部为关。 */
+    public static void resetForColdStart() {
+        sessionShow = false;
+        Prefers.put("danmaku_show", false);
+        Prefers.put("danmaku_load", false);
+        Prefers.put("danmaku_auto", false);
     }
 
     public static float getTextScale() {

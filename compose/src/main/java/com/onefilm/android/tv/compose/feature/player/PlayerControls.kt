@@ -487,6 +487,8 @@ fun PlayerControls(
     }
 
     fun toggleDanmaku(next: Boolean) {
+        // 主开关三开关联动：经统一 DataSource 写入（开主三开、关主三关并自动补载/清理）
+        runCatching { ComposeDependencies.settingsDataSource.setDanmakuShow(next) }
         DanmakuController.updateEnabled(next)
         session.legacyPlayer?.setDanmakuEnabled(next)
         if (next) {

@@ -440,16 +440,35 @@ class AppSettingsDataSource(private val context: Context) : SettingsDataSource {
     }
 
     override fun setDanmakuShow(show: Boolean) {
-        // 设置页开关同步到当前会话运行开关（不写持久，下次启动默认关闭）
-        com.onefilm.android.tv.compose.feature.player.DanmakuController.updateEnabled(show)
+        // 主开关「显示弹幕」联动：开主→显示/加载/自动搜索三开；关主→三关（冷启动由 App 清零，运行期不写持久开启态）
+        val (s, l, a) = com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.danmakuMasterTransition(show)
+        DanmakuSetting.putShow(s)
+        DanmakuSetting.putLoad(l)
+        DanmakuSetting.putAuto(a)
+        com.onefilm.android.tv.compose.feature.player.DanmakuController.applySwitchChange(s)
     }
 
     override fun setDanmakuLoad(enabled: Boolean) {
-        DanmakuSetting.putLoad(enabled)
+        // 子开关独立切换：保持主开关状态不变（主开关状态以会话真源读取）
+        val curShow = com.onefilm.android.tv.compose.feature.player.DanmakuController.enabled
+        val (s, l, a) = com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.danmakuSubTransition(
+            curShow, DanmakuSetting.isLoad(), DanmakuSetting.isAuto(), isLoad = true, next = enabled,
+        )
+        DanmakuSetting.putShow(s)
+        DanmakuSetting.putLoad(l)
+        DanmakuSetting.putAuto(a)
+        com.onefilm.android.tv.compose.feature.player.DanmakuController.applySwitchChange(s)
     }
 
     override fun setDanmakuAuto(enabled: Boolean) {
-        DanmakuSetting.putAuto(enabled)
+        val curShow = com.onefilm.android.tv.compose.feature.player.DanmakuController.enabled
+        val (s, l, a) = com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.danmakuSubTransition(
+            curShow, DanmakuSetting.isLoad(), DanmakuSetting.isAuto(), isLoad = false, next = enabled,
+        )
+        DanmakuSetting.putShow(s)
+        DanmakuSetting.putLoad(l)
+        DanmakuSetting.putAuto(a)
+        com.onefilm.android.tv.compose.feature.player.DanmakuController.applySwitchChange(s)
     }
 
     override fun setDanmakuApi(url: String) {

@@ -101,6 +101,7 @@ internal fun buildDanmakuItems(
             label = "${s(R.string.settings_danmaku_auto)} ${if (snapshot.danmakuAuto) on else off}",
             onClick = { ds.setDanmakuAuto(!snapshot.danmakuAuto); onChanged() },
         ),
+        // 子开关说明：点击后由统一 DataSource 规则处理联动并刷新，标签读控制器实时状态避免面板快照滞后
         DanmakuItem(
             label = "${s(R.string.settings_danmaku_size)} ${"%.1fx".format(snapshot.danmakuScale)}",
             onClick = cycle(scaleValues, snapshot.danmakuScale) { ds.setDanmakuScale(it); onChanged() },

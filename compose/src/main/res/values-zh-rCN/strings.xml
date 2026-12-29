@@ -153,7 +153,7 @@
     <string name="settings_danmaku_load">弹幕加载</string>
     <string name="settings_danmaku_load_desc">从弹幕服务器加载弹幕</string>
     <string name="settings_danmaku_auto">自动搜索</string>
-    <string name="settings_danmaku_auto_desc">播放时按片名和集数自动匹配</string>
+    <string name="settings_danmaku_auto_desc">开启后按片名和集数自动匹配；关闭后不自动搜源</string>
     <string name="settings_danmaku_api">弹幕 API</string>
     <string name="settings_danmaku_api_default">跟随接口配置</string>
     <string name="settings_danmaku_api_hint">留空则使用接口配置中的地址</string>

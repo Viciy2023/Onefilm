@@ -153,7 +153,7 @@
     <string name="settings_danmaku_load">Load danmaku</string>
     <string name="settings_danmaku_load_desc">Fetch danmaku from the configured server</string>
     <string name="settings_danmaku_auto">Auto search</string>
-    <string name="settings_danmaku_auto_desc">Match by title and episode on playback</string>
+    <string name="settings_danmaku_auto_desc">Auto-match by title and episode; when off, pick sources manually</string>
     <string name="settings_danmaku_api">Danmaku API</string>
     <string name="settings_danmaku_api_default">Follow config</string>
     <string name="settings_danmaku_api_hint">Leave empty to use the address in the interface config</string>
