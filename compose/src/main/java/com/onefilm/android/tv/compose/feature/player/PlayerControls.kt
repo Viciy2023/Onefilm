@@ -361,7 +361,7 @@ fun PlayerControls(
     val internalOverlayOpen = showEpisodes || showMore || showDlna || showParse || showQuality ||
         showTracks || showAudio || showDanmakuPanel || showSubtitleSearch || showSubtitleSettings || showEngine ||
         showChapters || showEditions || showDescription || showSpeed || showAiPanel ||
-        showAiLanguage || showAiProvider || showSleepTimer || subtitleChoices.isNotEmpty()
+        showAiLanguage || showAiProvider || showSleepTimer || showPlaybackInfo || subtitleChoices.isNotEmpty()
     val overlayOpen = internalOverlayOpen || extraOverlayOpen
 
     val resContext = LocalContext.current
@@ -423,7 +423,7 @@ fun PlayerControls(
             showEditions -> { showEditions = false; restoreMore(); true }
             showDescription -> { showDescription = false; restoreMore(); true }
             showSleepTimer -> { showSleepTimer = false; restoreMore(); true }
-            showPlaybackInfo -> { showPlaybackInfo = false; true }
+            showPlaybackInfo -> { showPlaybackInfo = false; restoreMore(); true }
             showSpeed -> { showSpeed = false; restoreMore(); true }
             showEpisodes -> { showEpisodes = false; restoreMore(); true }
             showMore -> { showMore = false; moreParent = false; true }
@@ -803,11 +803,7 @@ fun PlayerControls(
             ) {
                 Text(message, color = Ink, fontSize = 12.sp)
                 Spacer(Modifier.width(8.dp))
-                com.onefilm.android.tv.compose.design.tvos.TvosActionButton(
-                    text = stringResource(R.string.detail_retry),
-                    onClick = { session.retry() },
-                    style = com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle.Primary,
-                )
+                TextAction(text = stringResource(R.string.detail_retry), onClick = { session.retry() })
             }
         }
 
@@ -1356,33 +1352,28 @@ fun PlayerControls(
                 "30 分钟" to 30,
                 "45 分钟" to 45,
                 "60 分钟" to 60,
+                "播完当前集停" to -1,
             )
-            PanelScrim(onDismiss = { showSleepTimer = false }, width = panelWidth(1)) {
+            PanelScrim(onDismiss = { showSleepTimer = false }, width = panelWidth(3)) {
                 PlayerPanelTitle(stringResource(R.string.player_sleep_timer))
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(1),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp),
+                    columns = GridCells.Fixed(3),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     itemsIndexed(sleepOptions) { index, opt ->
+                        val isEpisodeStop = opt.second < 0
                         FlatTile(
                             text = opt.first,
-                            emphasis = opt.second > 0 && PlaybackSession.sleepTimerLabel.isNotBlank() && opt.second.toString() == PlaybackSession.sleepTimerLabel.removeSuffix("m"),
+                            emphasis = if (isEpisodeStop) PlaybackSession.sleepStopAfterEpisodeEnabled
+                            else opt.second > 0 && PlaybackSession.sleepTimerLabel.isNotBlank() && opt.second.toString() == PlaybackSession.sleepTimerLabel.removeSuffix("m"),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(if (index == 0) Modifier.focusRequester(sleepTimerFirstFocus) else Modifier),
                         ) {
-                            PlaybackSession.setSleepTimerMinutes(opt.second)
-                            showSleepTimer = false
-                        }
-                    }
-                    item {
-                        FlatTile(
-                            text = "播完当前集停",
-                            emphasis = PlaybackSession.sleepStopAfterEpisodeEnabled,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            PlaybackSession.setSleepStopAfterEpisode(true)
+                            if (isEpisodeStop) PlaybackSession.setSleepStopAfterEpisode(true)
+                            else PlaybackSession.setSleepTimerMinutes(opt.second)
                             showSleepTimer = false
                         }
                     }
@@ -1394,43 +1385,36 @@ fun PlayerControls(
             }
         }
 
-        // 非模态无遮罩播放信息 OSD 卡：右上角展示，不抢底层控制栏交互，10s 自动隐藏（R2D-107）
+        // 播放信息面板：与底栏控制栏弹出的面板同款 PanelScrim + PlayerPanelTitle + FlatTile，屏幕居中显示
         if (showPlaybackInfo) {
-            val infoPalette = com.onefilm.android.tv.compose.design.tvos.LocalTvosPalette.current
             var infoLines by remember { mutableStateOf<List<String>>(emptyList()) }
             LaunchedEffect(Unit) {
-                val startAt = SystemClock.uptimeMillis()
-                while (SystemClock.uptimeMillis() - startAt < 10_000L) {
-                    infoLines = PlaybackSession.playbackInfoLines()
+                while (true) {
+                    infoLines = PlaybackSession.playbackInfoLines().ifEmpty { listOf("暂无播放参数") }
                     kotlinx.coroutines.delay(1_000L)
                 }
-                showPlaybackInfo = false
             }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 56.dp, end = 40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(infoPalette.panel)
-                    .border(1.dp, infoPalette.ring, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-            ) {
-                Column {
-                    Text(
-                        stringResource(R.string.player_playback_info),
-                        color = infoPalette.label,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    infoLines.forEach { line ->
-                        Text(
-                            line,
-                            color = infoPalette.label2,
-                            style = MaterialTheme.typography.bodyMedium,
+            PanelScrim(onDismiss = { showPlaybackInfo = false }, width = panelWidth(2)) {
+                PlayerPanelTitle(stringResource(R.string.player_playback_info))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    infoLines.forEachIndexed { index, line ->
+                        FlatTile(
+                            text = line,
+                            emphasis = false,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (index == 0) Modifier.focusRequester(playbackInfoFirstFocus) else Modifier),
+                            onClick = { },
                         )
                     }
                 }
+            }
+            LaunchedEffect(Unit) {
+                delay(80)
+                runCatching { playbackInfoFirstFocus.requestFocus() }
             }
         }
 

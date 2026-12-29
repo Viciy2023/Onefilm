@@ -70,7 +70,7 @@ class PlayerMenuActions(
     val onOpenAudio: (() -> Unit)? = null,
     /** 打开「定时关闭」面板（默认 null 兼容不实现端）。 */
     val onOpenSleepTimer: (() -> Unit)? = null,
-    /** 打开非模态「播放信息」OSD 卡（默认 null 兼容不实现端）。 */
+    /** 打开屏幕居中的「播放信息」面板（样式与底栏其它弹出面板一致；默认 null 兼容不实现端）。 */
     val onOpenPlaybackInfo: (() -> Unit)? = null,
 )
 
