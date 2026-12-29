@@ -719,7 +719,13 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     when (categoryIndex) {
                         4 -> when (label) {
                             "字幕位置" -> ds.setSubtitlePosition(listOf(-5f, 0f, 5f, 10f, 20f)[optionIndex])
-                            "字幕颜色" -> ds.setSubtitleColor(optionIndex)
+                            "字幕颜色" -> {
+                                ds.setSubtitleColor(optionIndex)
+                                // 颜色只在自定义样式下覆盖片源内嵌样式：选颜色自动切到自定义（常量 2）并刷新快照
+                                val currentStyle = runCatching { ds.load().subtitleStyle }.getOrDefault(2)
+                                val targetStyle = com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.subtitleStyleAfterColorPick(currentStyle)
+                                if (currentStyle != targetStyle) ds.setSubtitleStyle(targetStyle)
+                            }
                             "字幕描边" -> ds.setSubtitleEdgeWidth(listOf(0f, 1f, 2f, 4f)[optionIndex])
                             "字幕大小" -> ds.setSubtitleScale(listOf(0.8f, 1.0f, 1.2f, 1.5f)[optionIndex])
                             "字幕样式" -> ds.setSubtitleStyle(optionIndex)
@@ -744,7 +750,11 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                             "播放引擎" -> ds.setEngine(optionIndex == 1)
                             "后台播放" -> ds.setBackground(optionIndex)
                             "缓冲区" -> ds.setBufferSeconds(listOf(1, 2, 5, 10)[optionIndex])
-                            "渲染方式" -> ds.setRenderTexture(optionIndex == 1)
+                            "渲染方式" -> {
+                                val targetTexture = optionIndex == 1
+                                ds.setRenderTexture(targetTexture)
+                                com.onefilm.android.tv.compose.feature.player.PlaybackSession.applyRenderMode(targetTexture, persist = false)
+                            }
                             "Dolby Vision 输出" -> ds.setDolbyVisionPolicy(optionIndex)
                             "播放超时" -> ds.setPlayTimeout(
                                 SettingValueRules.playTimeoutAtIndex(optionIndex, snapshot?.playTimeoutSeconds ?: 15),
