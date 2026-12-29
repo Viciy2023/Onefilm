@@ -2348,16 +2348,15 @@ fun SettingsScreen(
                         onDismiss = { mobileLanInput = null },
                         useTvCanvas = false,
                         actions = {
-                            com.onefilm.android.tv.compose.design.component.AppDialogAction(
-                                label = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
-                                autoFocus = false,
+                            SettingsButton(
+                                text = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
                                 onClick = { mobileLanInput = null },
+                                modifier = Modifier.weight(1f),
                             )
-                            Spacer(Modifier.width(10.dp))
-                            com.onefilm.android.tv.compose.design.component.AppDialogAction(
-                                label = stringResource(com.onefilm.android.tv.compose.R.string.settings_confirm),
+                            SettingsButton(
+                                text = stringResource(com.onefilm.android.tv.compose.R.string.settings_confirm),
                                 primary = true,
-                                autoFocus = false,
+                                modifier = Modifier.weight(1f),
                                 onClick = {
                                     val addr = mobileLanAddrDraft.trim()
                                     if (addr.isNotEmpty()) {
@@ -2396,16 +2395,15 @@ fun SettingsScreen(
                         onDismiss = { mobileBundleConfirm = null },
                         useTvCanvas = false,
                         actions = {
-                            com.onefilm.android.tv.compose.design.component.AppDialogAction(
-                                label = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
-                                autoFocus = false,
+                            SettingsButton(
+                                text = stringResource(com.onefilm.android.tv.compose.R.string.settings_cancel),
                                 onClick = { mobileBundleConfirm = null },
+                                modifier = Modifier.weight(1f),
                             )
-                            Spacer(Modifier.width(10.dp))
-                            com.onefilm.android.tv.compose.design.component.AppDialogAction(
-                                label = "导入",
+                            SettingsButton(
+                                text = "导入",
                                 primary = true,
-                                autoFocus = false,
+                                modifier = Modifier.weight(1f),
                                 onClick = {
                                     mobileBundleConfirm = null
                                     mobileLanScope.launch {
