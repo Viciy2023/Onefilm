@@ -1,5 +1,7 @@
 package com.onefilm.android.tv.compose.design.tvos
 
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -147,8 +149,17 @@ fun TvosConfirmDialog(
     onDismiss: () -> Unit,
     cancelLabel: String = stringResource(R.string.settings_cancel),
     confirmStyle: TvosButtonStyle = TvosButtonStyle.Secondary,
+    settingsStyle: Boolean = false,
 ) {
     val cancelFocus = remember { FocusRequester() }
+    if (settingsStyle) {
+        TvosSettingsNeutralConfirm(title = title, message = message, confirmLabel = confirmLabel, cancelLabel = cancelLabel, confirmStyle = confirmStyle, onConfirm = onConfirm, onDismiss = onDismiss, cancelFocus = cancelFocus)
+        LaunchedEffect(Unit) {
+            delay(60)
+            runCatching { cancelFocus.requestFocus() }
+        }
+        return
+    }
     TvosDialogWindow(onDismiss = onDismiss) {
         TvosDialogCard(title = title, message = message) {
             TvosActionButton(
@@ -625,4 +636,76 @@ object TvosToast {
     private fun dp(value: Int, metrics: DisplayMetrics): Int = TypedValue
         .applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), metrics)
         .toInt()
+}
+
+/** 设置面板专属黑白灰分组白卡确认弹窗（settingsStyle=true 时调用；其它页面走原分支不变）。 */
+@Composable
+private fun TvosSettingsNeutralConfirm(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    cancelLabel: String,
+    confirmStyle: TvosButtonStyle,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    cancelFocus: FocusRequester,
+) {
+    val dark = when (ThemeController.mode) {
+        0 -> false
+        1 -> true
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        TvosTheme(darkTheme = dark) {
+            val p = LocalTvosPalette.current
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                modifier = Modifier
+                    .width(720.dp)
+                    .clip(shape)
+                    .background(p.card, shape)
+                    .border(1.dp, p.ring, shape)
+                    .padding(horizontal = 32.dp, vertical = 26.dp),
+            ) {
+                Text(text = tvosText(title), style = TvosType.heading.copy(fontSize = 28.sp), color = p.label)
+                Spacer(Modifier.height(12.dp))
+                Text(text = tvosText(message), style = TvosType.value.copy(fontSize = 22.sp, lineHeight = 30.sp), color = p.label2)
+                Spacer(Modifier.height(26.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    TvosActionButton(
+                        text = cancelLabel,
+                        onClick = onDismiss,
+                        style = TvosButtonStyle.Secondary,
+                        modifier = Modifier.weight(1f).focusRequester(cancelFocus),
+                    )
+                    if (confirmStyle == TvosButtonStyle.Danger) {
+                        TvosFocusable(
+                            shape = RoundedCornerShape(12.dp),
+                            baseColor = p.card,
+                            baseForeground = p.red,
+                            focusBackground = p.focus,
+                            focusForeground = p.focusFg,
+                            showOutline = true,
+                            modifier = Modifier.weight(1f),
+                            onClick = onConfirm,
+                        ) {
+                            Box(Modifier.fillMaxWidth().height(TvosDimens.buttonHeight), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                Text(text = tvosText(confirmLabel), style = TvosType.body.copy(fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = androidx.compose.material3.LocalContentColor.current)
+                            }
+                        }
+                    } else {
+                        TvosActionButton(
+                            text = confirmLabel,
+                            onClick = onConfirm,
+                            style = TvosButtonStyle.Primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

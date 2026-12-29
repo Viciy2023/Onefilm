@@ -62,6 +62,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1306,160 +1307,228 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 80.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(p.panel.copy(alpha = com.onefilm.android.tv.compose.design.tvos.TvosOpacity.alpha)),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = 80.dp, vertical = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                // 左：分类
+                // 左：分类（独立白卡）
                 Column(
                     modifier = Modifier
-                        .width(300.dp)
-                        .fillMaxHeight(),
+                        .width(292.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(p.card)
+                        .border(1.dp, p.ring, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
+                    Text(
+                        text = "设置分类",
+                        style = TvosType.hint.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                        color = p.label2,
+                        modifier = Modifier.padding(start = 10.dp, bottom = 6.dp),
+                    )
                     navCategories.forEach { (index, cat) ->
                         val selected = index == categoryIndex
                         TvosFocusable(
                             modifier = Modifier.focusRequester(navFocus[index]),
                             selected = selected,
-                            shape = RoundedCornerShape(13.dp),
-                            selectedColor = p.sel,
+                            shape = RoundedCornerShape(10.dp),
+                            baseColor = if (selected) p.icoBg else Color.Transparent,
+                            selectedColor = p.icoBg,
+                            baseForeground = p.label,
+                            focusBackground = p.focus,
+                            focusForeground = p.focusFg,
+                            focusScale = 1.0f,
                             onClick = { categoryIndex = index; itemIndex = 0; zone = "items" },
-                        ) {
+                        ) { focused ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 12.dp),
+                                modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(if (selected) p.label.copy(alpha = 0.16f) else p.icoBg),
+                                        .size(30.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (focused) p.focusFg.copy(alpha = 0.15f) else p.icoBg),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(cat.icon, null, tint = p.icoFg, modifier = Modifier.size(19.dp))
+                                    Icon(cat.icon, null, tint = if (focused) p.focusFg else p.icoFg, modifier = Modifier.size(18.dp))
                                 }
-                                Text(tvosText(cat.title), style = TvosType.value.copy(fontSize = 26.sp), color = Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    tvosText(cat.title),
+                                    style = TvosType.value.copy(fontSize = 22.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+                                    color = if (focused) p.focusFg else p.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
                 }
 
-                // 中 + 右：一整块面板
-                TvosPanel(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    Row(Modifier.fillMaxSize()) {
-                        // 中：设置项
-                        Column(
-                            modifier = Modifier
-                                .width(560.dp)
-                                .fillMaxHeight()
-                                .background(p.sidebar)
-                                .verticalScroll(rememberScrollState())
-                                .padding(vertical = 8.dp),
-                        ) {
-                            items.forEachIndexed { index, item ->
-                                val selected = index == itemIndex
-                                TvosFocusable(
-                                    modifier = Modifier.focusRequester(itemFocus[index]),
-                                    selected = selected,
-                                    shape = RoundedCornerShape(12.dp),
-                                    selectedColor = p.sel,
-                                    focusScale = 1.015f,
-                                    onClick = {
-                                        itemIndex = index
-                                        // 信息类默认没有可聚焦控件；「最新版本」有更新说明卡时可进入右栏滚动。
-                                        if (
-                                            item.type != TvosSettingType.Info ||
-                                            (categoryIndex == 10 && item.label == "最新版本" && aboutLatestHasUpdate)
-                                        ) {
-                                            zone = "detail"
-                                        }
-                                    },
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                // 中：设置项（独立白卡 + 顶部面板头 + 行间分隔线）
+                Column(
+                    modifier = Modifier
+                        .width(500.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(p.card)
+                        .border(1.dp, p.ring, RoundedCornerShape(16.dp)),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = tvosText(category.title),
+                            style = TvosType.value.copy(fontSize = 23.sp, fontWeight = FontWeight.Bold),
+                            color = p.label,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "共 ${items.size} 项",
+                            style = TvosType.hint.copy(fontSize = 16.sp),
+                            color = p.label2,
+                        )
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(p.sep))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 4.dp),
+                    ) {
+                        items.forEachIndexed { index, item ->
+                            val selected = index == itemIndex
+                            if (index > 0) {
+                                Box(Modifier.padding(start = 20.dp).fillMaxWidth().height(1.dp).background(p.sep.copy(alpha = 0.6f)))
+                            }
+                            TvosFocusable(
+                                modifier = Modifier.focusRequester(itemFocus[index]),
+                                selected = selected,
+                                shape = RoundedCornerShape(0.dp),
+                                baseColor = if (selected) p.icoBg else Color.Transparent,
+                                selectedColor = p.icoBg,
+                                baseForeground = p.label,
+                                focusBackground = p.focus,
+                                focusForeground = p.focusFg,
+                                focusScale = 1.0f,
+                                onClick = {
+                                    itemIndex = index
+                                    if (
+                                        item.type != TvosSettingType.Info ||
+                                        (categoryIndex == 10 && item.label == "最新版本" && aboutLatestHasUpdate)
                                     ) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(tvosText(item.label), style = TvosType.row, color = Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                        Text(
-                                            text = tvosText(
-                                                when (item.type) {
-                                                    TvosSettingType.Switch ->
-                                                        if (toggles["$categoryIndex/$index"] ?: item.on) "开启" else "关闭"
-                                                    else -> rowOverrides[categoryIndex * 100 + index] ?: item.value
-                                                },
-                                            ),
-                                            modifier = Modifier.widthIn(max = 240.dp),
-                                            style = TvosType.value,
-                                            color = p.label2,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (
-                                            item.type == TvosSettingType.Choice ||
-                                            item.type == TvosSettingType.Url ||
-                                            item.type == TvosSettingType.Action ||
-                                            (categoryIndex == 10 && item.label == "最新版本" && aboutLatestHasUpdate)
-                                        ) {
-                                            Text("›", style = TvosType.value, color = p.label3)
-                                        }
+                                        zone = "detail"
+                                    }
+                                },
+                            ) { focused ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    Text(
+                                        tvosText(item.label),
+                                        style = TvosType.value.copy(fontSize = 22.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+                                        color = if (focused) p.focusFg else p.label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = tvosText(
+                                            when (item.type) {
+                                                TvosSettingType.Switch ->
+                                                    if (toggles["$categoryIndex/$index"] ?: item.on) "开启" else "关闭"
+                                                else -> rowOverrides[categoryIndex * 100 + index] ?: item.value
+                                            },
+                                        ),
+                                        modifier = Modifier.widthIn(max = 200.dp),
+                                        style = TvosType.hint.copy(fontSize = 18.sp),
+                                        color = if (focused) p.focusFg.copy(alpha = 0.8f) else p.label2,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (
+                                        item.type == TvosSettingType.Choice ||
+                                        item.type == TvosSettingType.Url ||
+                                        item.type == TvosSettingType.Action ||
+                                        (categoryIndex == 10 && item.label == "最新版本" && aboutLatestHasUpdate)
+                                    ) {
+                                        Text("›", style = TvosType.value.copy(fontSize = 20.sp), color = if (focused) p.focusFg else p.label3)
                                     }
                                 }
                             }
                         }
+                    }
+                }
 
-                        // 右：设置区
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .then(
-                                    if (inlineSearchSites || categoryIndex == 0 || inlineModelBox || inlineLanguageBox) {
-                                        Modifier
-                                    } else {
-                                        Modifier.verticalScroll(rememberScrollState())
-                                    },
-                                )
-                                .padding(horizontal = 36.dp, vertical = 24.dp),
+                // 右：详情白卡（ColumnScope 保留给 weight(1f) 子面板）
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(p.card)
+                        .border(1.dp, p.ring, RoundedCornerShape(16.dp))
+                        .then(
+                            if (inlineSearchSites || categoryIndex == 0 || inlineModelBox || inlineLanguageBox) {
+                                Modifier
+                            } else {
+                                Modifier.verticalScroll(rememberScrollState())
+                            },
+                        )
+                        .padding(horizontal = 26.dp, vertical = 20.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).background(p.icoBg),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Box(
-                                    modifier = Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)).background(p.sel),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(category.icon, null, tint = p.icoFg, modifier = Modifier.size(28.dp))
-                                }
-                                Text(tvosText(current.label), style = TvosType.page.copy(fontSize = 26.sp), color = p.label)
-                                // 网络接口页：把「已保存的线路」当作标题后的说明行（比标题小）。
-                                if (categoryIndex == 0) {
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(
-                                        text = "已保存的线路",
-                                        style = TvosType.hint.copy(fontSize = 20.sp),
-                                        color = p.label2,
-                                        maxLines = 1,
-                                    )
-                                }
-                                // 站点数量与标题同一行右对齐（用户 2026-12-07 指定）。
-                                if (inlineSearchSites) {
-                                    Spacer(Modifier.weight(1f))
-                                    Text(
-                                        text = if (searchSitesNow.isEmpty()) {
-                                            if (sitesLoading) "加载中…" else "未加载"
-                                        } else {
-                                            "全部 ${searchSitesNow.size} 个"
-                                        },
-                                        style = TvosType.value,
-                                        color = p.label2,
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(6.dp))
+                            Icon(category.icon, null, tint = p.icoFg, modifier = Modifier.size(20.dp))
+                        }
+                        Text(tvosText(current.label), style = TvosType.value.copy(fontSize = 26.sp, fontWeight = FontWeight.Bold), color = p.label)
+                        Box(
+                            modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(p.icoBg).padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = when (current.type) {
+                                    TvosSettingType.Switch -> "开关"
+                                    TvosSettingType.Choice -> "选项选择"
+                                    TvosSettingType.Url -> "线路地址配置"
+                                    TvosSettingType.Model -> "模型库"
+                                    TvosSettingType.Action -> "操作面板"
+                                    else -> "信息展示"
+                                },
+                                style = TvosType.hint.copy(fontSize = 14.sp),
+                                color = p.label2,
+                            )
+                        }
+                        if (categoryIndex == 0) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "已保存的线路",
+                                style = TvosType.hint.copy(fontSize = 18.sp),
+                                color = p.label2,
+                                maxLines = 1,
+                            )
+                        }
+                        if (inlineSearchSites) {
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = if (searchSitesNow.isEmpty()) {
+                                    if (sitesLoading) "加载中…" else "未加载"
+                                } else {
+                                    "全部 ${searchSitesNow.size} 个"
+                                },
+                                style = TvosType.hint.copy(fontSize = 18.sp),
+                                color = p.label2,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
 
                             when (current.type) {
                                 TvosSettingType.Switch -> {
@@ -1601,7 +1670,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                     .height(48.dp)
                                                     .clip(RoundedCornerShape(24.dp))
                                                     // 关闭态不能直接用 p.track（12% 白）：焦点卡是白底，轨道会消失。
-                                                    .background(if (on) p.green else Color(0xFF8E8E93).copy(alpha = if (focused) 0.55f else 0.4f)),
+                                                    .background(if (on) p.label else Color(0xFF8E8E93).copy(alpha = if (focused) 0.55f else 0.35f)),
                                             ) {
                                                 Box(
                                                     modifier = Modifier
@@ -1609,7 +1678,7 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                         .offset(x = if (on) 36.dp else 0.dp)
                                                         .size(42.dp)
                                                         .clip(CircleShape)
-                                                        .background(Color.White),
+                                                        .background(if (on) p.focusFg else p.card),
                                                 )
                                             }
                                         }
@@ -2572,10 +2641,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                 }
                             }
                         }
-                    }
                 }
             }
-        }
 
         if (addressErrorDialog) {
             com.onefilm.android.tv.compose.design.tvos.TvosLineLoadErrorDialog(
@@ -2606,7 +2673,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     deleteAddressLine(line)
                 },
                 onDismiss = { pendingDelete = null },
-            )
+                    settingsStyle = true,
+                )
         }
         pendingNetdiskDelete?.let { drive ->
             com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
@@ -2620,7 +2688,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     netdiskRevision++
                 },
                 onDismiss = { pendingNetdiskDelete = null },
-            )
+                    settingsStyle = true,
+                )
         }
         pendingModelDelete?.let { code ->
             val label = aiModelOptions.firstOrNull { it.code == code }?.label ?: code
@@ -2635,7 +2704,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     aiInstalled = aiModelBridge?.isInstalled(aiLanguage) == true
                 },
                 onDismiss = { pendingModelDelete = null },
-            )
+                    settingsStyle = true,
+                )
         }
         if (pendingClearKey) {
             com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
@@ -2654,7 +2724,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     addressMessage = "密钥已清除"
                 },
                 onDismiss = { pendingClearKey = false },
-            )
+                    settingsStyle = true,
+                )
         }
         if (pendingCacheClear) {
             com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
@@ -2670,7 +2741,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     tipMessage = "缓存已清除"
                 },
                 onDismiss = { pendingCacheClear = false },
-            )
+                    settingsStyle = true,
+                )
         }
         if (pendingResetUa) {
             com.onefilm.android.tv.compose.design.tvos.TvosConfirmDialog(
@@ -2686,7 +2758,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     tipMessage = "已恢复默认 UA"
                 },
                 onDismiss = { pendingResetUa = false },
-            )
+                    settingsStyle = true,
+                )
         }
         textEditLabel?.let { label ->
             val isUa = label == "自定义 UA"
@@ -2720,7 +2793,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     tipMessage = if (isToken) "字幕 Token 已保存" else "已保存"
                 },
                 onDismiss = { textEditLabel = null },
-            )
+                    settingsStyle = true,
+                )
         }
 
         // 跨端配置迁移 / 数据同步地址输入弹窗（TV D-pad）
@@ -2754,7 +2828,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                     }
                 },
                 onDismiss = { lanInputTarget = null },
-            )
+                    settingsStyle = true,
+                )
         }
 
         // 导入前原生确认弹窗：列出将导入的线路名称与域名，确认后才批量导入（R2D-111）
@@ -2765,10 +2840,10 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                 subtitle = "将导入/更新 ${bundle.vodLines.size} 条点播线路、${bundle.liveLines.size} 条直播线路（不含密钥）",
                 onDismiss = { pendingBundleImport = null },
                 actions = {
-                    com.onefilm.android.tv.compose.design.component.AppDialogAction(
-                        label = "确认导入",
-                        primary = true,
-                        autoFocus = true,
+                    TvosActionButton(
+                        text = "确认导入",
+                        style = com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle.Primary,
+                        modifier = Modifier.weight(1f),
                         onClick = {
                             pendingBundleImport = null
                             tipMessage = "正在导入配置…"
@@ -2781,9 +2856,10 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                             }
                         },
                     )
-                    com.onefilm.android.tv.compose.design.component.AppDialogAction(
-                        label = "取消",
-                        autoFocus = false,
+                    TvosActionButton(
+                        text = "取消",
+                        style = com.onefilm.android.tv.compose.design.tvos.TvosButtonStyle.Secondary,
+                        modifier = Modifier.weight(1f),
                         onClick = { pendingBundleImport = null },
                     )
                 },

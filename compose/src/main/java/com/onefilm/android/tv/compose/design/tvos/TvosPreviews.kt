@@ -465,17 +465,17 @@ fun TvosInfoCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .widthIn(max = 720.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(p.sel)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .background(p.icoBg)
+            .border(1.dp, p.ring, RoundedCornerShape(12.dp))
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Text(tvosText(title), style = TvosType.hint.copy(fontSize = 25.sp), color = accent ?: p.label2)
+        Text(tvosText(title), style = TvosType.hint.copy(fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = accent ?: p.label2)
         lines.forEach { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("·", style = TvosType.value.copy(fontSize = 25.sp), color = p.label3)
-                Text(tvosText(line), style = TvosType.value.copy(fontSize = 25.sp), color = p.label)
+                Text("·", style = TvosType.value.copy(fontSize = 23.sp), color = p.label3)
+                Text(tvosText(line), style = TvosType.value.copy(fontSize = 23.sp), color = p.label)
             }
         }
     }
@@ -491,7 +491,8 @@ fun TvosLanguageSample(tag: String, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .widthIn(max = 720.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(p.sel)
+            .background(p.icoBg)
+            .border(1.dp, p.ring, RoundedCornerShape(12.dp))
             .padding(horizontal = 22.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -872,38 +873,38 @@ fun TvosStoragePreview(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .widthIn(max = 720.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(p.sel)
-            .padding(horizontal = 22.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .background(p.icoBg)
+            .border(1.dp, p.ring, RoundedCornerShape(12.dp))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("缓存占用", style = TvosType.value.copy(fontSize = 28.sp), color = p.label2)
-            Text(usedLabel, style = TvosType.heading.copy(fontSize = 30.sp), color = p.label)
+            Text("缓存占用", style = TvosType.value.copy(fontSize = 23.sp), color = p.label2)
+            Text(usedLabel, style = TvosType.heading.copy(fontSize = 26.sp), color = p.label)
         }
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(14.dp)
-                .clip(RoundedCornerShape(7.dp))
+                .height(10.dp)
+                .clip(RoundedCornerShape(5.dp))
                 .background(p.track),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth(fraction)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(p.green),
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(p.label),
             )
         }
         Text(
             text = "上限 $limitMb MB · 历史保留 $days 天 · 清理后回到 0 B",
-            style = TvosType.hint.copy(fontSize = 25.sp),
+            style = TvosType.hint.copy(fontSize = 20.sp),
             color = p.label3,
         )
     }
@@ -916,46 +917,35 @@ fun TvosAboutPreview(
     latest: String,
     modifier: Modifier = Modifier,
 ) {
-    val p = LocalTvosPalette.current
-    // 测试包版本名带 -next 后缀；按数字段比较，0.1.57 不应被当成「比 0.1.58 新」。
     val currentNumber = version.substringBefore("-")
     val hasUpdate = latest.isNotBlank() && latest != "—" && tvosVersionNewer(latest, currentNumber)
-    Row(
+    val p = LocalTvosPalette.current
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .widthIn(max = 720.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(p.sel)
-            .padding(horizontal = 22.dp, vertical = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .background(p.icoBg)
+            .border(1.dp, p.ring, RoundedCornerShape(12.dp))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(15.dp))
-                .background(p.focus),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "壹",
-                style = TvosType.heading.copy(fontSize = 30.sp),
-                color = p.focusFg,
-            )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("当前版本", style = TvosType.value.copy(fontSize = 23.sp), color = p.label2)
+            Text(version, style = TvosType.value.copy(fontSize = 24.sp), color = p.label)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("壹家影院 OneFilm", style = TvosType.value.copy(fontSize = 30.sp), color = p.label)
-            Text("当前版本 $version", style = TvosType.hint.copy(fontSize = 25.sp), color = p.label2)
-            Text(
-                text = when {
-                    latest.isBlank() -> "最新版本获取中…"
-                    hasUpdate -> "发现新版本 $latest"
-                    else -> "已是最新版本"
-                },
-                style = TvosType.hint.copy(fontSize = 25.sp),
-                color = if (hasUpdate) p.green else p.label3,
-            )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("最新版本", style = TvosType.value.copy(fontSize = 23.sp), color = p.label2)
+            Text(latest.ifBlank { "—" }, style = TvosType.value.copy(fontSize = 24.sp), color = p.label)
         }
+        Text(
+            text = when {
+                latest.isBlank() -> "最新版本获取中…"
+                hasUpdate -> "发现新版本 $latest"
+                else -> "已是最新版本"
+            },
+            style = TvosType.hint.copy(fontSize = 20.sp),
+            color = if (hasUpdate) p.label else p.label3,
+        )
     }
 }
 

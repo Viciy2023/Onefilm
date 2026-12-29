@@ -45,6 +45,7 @@ fun TvosTextEditDialog(
     password: Boolean = false,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
+    settingsStyle: Boolean = false,
 ) {
     val isDark = LocalTvosIsDark.current
     var draft by remember { mutableStateOf(initial) }
@@ -55,18 +56,18 @@ fun TvosTextEditDialog(
     ) {
         TvosTheme(darkTheme = isDark) {
             val p = LocalTvosPalette.current
-            val shape = RoundedCornerShape(16.dp)
+            val shape = RoundedCornerShape(if (settingsStyle) 18.dp else 16.dp)
             Column(
                 modifier = Modifier
-                    .width(820.dp)
+                    .width(if (settingsStyle) 760.dp else 820.dp)
                     .clip(shape)
                     .background(p.card, shape)
                     .border(1.dp, p.ring, shape)
-                    .padding(horizontal = 26.dp, vertical = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = if (settingsStyle) 32.dp else 26.dp, vertical = if (settingsStyle) 26.dp else 22.dp),
+                verticalArrangement = Arrangement.spacedBy(if (settingsStyle) 14.dp else 12.dp),
             ) {
-                Text(tvosText(title), style = TvosType.heading.copy(fontSize = 30.sp), color = p.label)
-                Text(hint, style = TvosType.hint.copy(fontSize = 25.sp), color = p.label2)
+                Text(tvosText(title), style = TvosType.heading.copy(fontSize = if (settingsStyle) 28.sp else 30.sp), color = p.label)
+                Text(hint, style = TvosType.hint.copy(fontSize = if (settingsStyle) 22.sp else 25.sp), color = p.label2)
                 TvosField(
                     label = "内容",
                     value = draft,

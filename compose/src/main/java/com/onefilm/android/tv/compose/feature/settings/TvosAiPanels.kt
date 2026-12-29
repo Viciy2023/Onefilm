@@ -95,7 +95,8 @@ fun TvosAiModelLibrary(
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(12.dp))
-                .background(p.sel),
+                .background(p.card)
+                .border(1.dp, p.ring, RoundedCornerShape(12.dp)),
         ) {
             Column(
                 modifier = Modifier
@@ -115,7 +116,7 @@ fun TvosAiModelLibrary(
                     ) {
                         Text(
                             text = model.label,
-                            style = TvosType.value.copy(fontSize = 28.sp),
+                            style = TvosType.value.copy(fontSize = 24.sp),
                             // 暗色主题下这里没有 TvosFocusable 提供 LocalContentColor，必须显式给白色。
                             color = p.label,
                             modifier = Modifier.weight(1f),

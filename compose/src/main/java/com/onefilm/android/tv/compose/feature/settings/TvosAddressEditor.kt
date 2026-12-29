@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -273,7 +274,7 @@ private fun TvosLineRow(
     val p = LocalTvosPalette.current
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TvosFocusable(
@@ -281,29 +282,43 @@ private fun TvosLineRow(
             enabled = enabled,
             selected = line.current,
             shape = RoundedCornerShape(12.dp),
-            baseColor = p.sel,
-            selectedColor = p.sel,
+            baseColor = p.card,
+            selectedColor = p.icoBg,
+            focusBackground = p.focus,
+            focusForeground = p.focusFg,
+            focusScale = 1.01f,
             onClick = onLoad,
-        ) {
+        ) { focused ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 76.dp)
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .heightIn(min = 72.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(if (line.current) p.label else Color.Transparent)
+                        .border(2.dp, if (line.current) p.label else p.label3, CircleShape),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) {
+                    if (line.current) Text("✓", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = p.card)
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = line.name.ifBlank { line.url },
-                        style = TvosType.value.copy(fontSize = 30.sp),
+                        style = TvosType.value.copy(fontSize = 24.sp),
+                        color = if (focused) p.focusFg else p.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = line.url,
-                        style = TvosType.hint.copy(fontSize = 25.sp),
-                        color = p.label2,
+                        style = TvosType.hint.copy(fontSize = 19.sp),
+                        color = if (focused) p.focusFg.copy(alpha = 0.75f) else p.label2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -311,37 +326,41 @@ private fun TvosLineRow(
                 if (line.hasKey) {
                     Text(
                         text = "已存密钥",
-                        style = TvosType.hint.copy(fontSize = 25.sp),
-                        color = p.label2,
+                        style = TvosType.hint.copy(fontSize = 18.sp),
+                        color = if (focused) p.focusFg else p.label2,
                         modifier = Modifier
-                            .border(1.dp, p.label3, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(p.icoBg)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
                 if (line.current) {
                     Text(
                         text = "当前",
-                        style = TvosType.hint.copy(fontSize = 25.sp),
-                        color = p.label2,
+                        style = TvosType.hint.copy(fontSize = 18.sp),
+                        color = if (focused) p.focusFg else p.label,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                         modifier = Modifier
-                            .border(1.dp, p.label3, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(p.icoBg)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
-                Text("载入", style = TvosType.hint.copy(fontSize = 25.sp), color = p.label2)
             }
         }
         if (showDelete) {
             TvosFocusable(
                 enabled = enabled,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
+                baseColor = p.icoBg,
+                baseForeground = p.red,
                 onClick = onDelete,
-            ) {
+            ) { focused ->
                 Text(
                     text = "删除",
-                    style = TvosType.hint.copy(fontSize = 25.sp),
-                    color = Color(0xFFFF453A),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 26.dp),
+                    style = TvosType.hint.copy(fontSize = 20.sp),
+                    color = if (focused) p.focusFg else p.red,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
                 )
             }
         }
