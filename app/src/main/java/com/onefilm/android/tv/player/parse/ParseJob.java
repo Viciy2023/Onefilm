@@ -99,11 +99,35 @@ public class ParseJob implements ParseCallback {
     private Runnable getTask(Result result) {
         return () -> {
             try {
-                doInBackground(result.getKey(), result.getUrl().v(), result.getFlag());
+                String webUrl = result.getUrl().v();
+                if (tryMgtvDirect(result, webUrl)) return;
+                doInBackground(result.getKey(), webUrl, result.getFlag());
             } catch (Throwable e) {
                 onParseError();
             }
         };
+    }
+
+    /**
+     * 芒果 TV 网页地址优先走官方签名接口直连（约 1.3s 出官方 CDN 流），避免第三方 jx 池轮询十几秒；
+     * VIP 专享无免费流或失败时返回 false，继续走原配置的解析流程兜底。
+     */
+    private boolean tryMgtvDirect(Result result, String webUrl) {
+        try {
+            String candidate = MgtvDirectParser.isMgtvPageUrl(webUrl) ? webUrl : result.getPlayUrl();
+            if (!MgtvDirectParser.isMgtvPageUrl(candidate)) return false;
+            long t0 = System.currentTimeMillis();
+            MgtvDirectParser.Outcome direct = MgtvDirectParser.tryParse(candidate, 5000L);
+            if (direct != null && !TextUtils.isEmpty(direct.url) && !done.get()) {
+                android.util.Log.i("ParseJob", "mgtv direct ok in " + (System.currentTimeMillis() - t0) + "ms");
+                onParseSuccess(direct.headers, direct.url, "芒果直连");
+                return true;
+            }
+            android.util.Log.i("ParseJob", "mgtv direct fallback after " + (System.currentTimeMillis() - t0) + "ms");
+        } catch (Throwable t) {
+            android.util.Log.w("ParseJob", "mgtv direct error: " + t);
+        }
+        return false;
     }
 
     private void doInBackground(String key, String webUrl, String flag) throws Throwable {
