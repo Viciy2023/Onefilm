@@ -22,7 +22,7 @@ def localPropsFile = rootProject.file('local.properties')
 if (localPropsFile.exists()) {
     localPropsFile.withInputStream { localProps.load(it) }
 }
-def buglyAppIdLite = localProps['bugly.appId.lite'] ?: ''
+def buglyAppIdLite = localProps['bugly.appId.lite'] ?: (localProps['bugly.appId.tv-lite'] ?: '')
 
 def appVersionName = project.findProperty('onefilm.versionName') ?: '0.1.7'
 def appVersionCode = (project.findProperty('onefilm.versionCode') ?: '8').toString().toInteger()
