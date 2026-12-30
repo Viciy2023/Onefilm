@@ -903,7 +903,8 @@ fun MobileLivePortraitScreen(
                 onNextChannel = { host.controller.nextChannel() },
                 isMobile = true,
                 isLocked = host.lockedState.value,
-                canvasHeightDp = 640f,
+                // 与 TV 端 LivePlayerRoute 默认画布一致（1080f）：与点播底栏尺寸统一，不再放大 1.69 倍
+                canvasHeightDp = 1080f,
                 onToggleLock = { host.lockedState.value = !host.lockedState.value },
                 onRotate = {
                     // 真正切换横竖屏方向并保持全屏（原先只是退出全屏）

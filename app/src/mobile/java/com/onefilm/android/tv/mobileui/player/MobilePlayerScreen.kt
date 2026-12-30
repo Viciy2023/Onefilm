@@ -139,7 +139,8 @@ fun MobilePlayerScreen(onBack: () -> Unit) {
             },
             host = chromeHost,
             modifier = Modifier.fillMaxSize(),
-            canvasHeightDp = 640f,
+            // 与 TV 端 PlayerControls 默认画布一致（1080f）：原先 640f 会让手机底栏整体放大约 1.69 倍
+            canvasHeightDp = 1080f,
         )
         // 未锁屏且没有选集/倍速等面板打开时叠加手势层：面板打开时必须让出点击与滑动给面板本身
         if (!listenMode && !locked && !chromeHost.overlayOpen) {
