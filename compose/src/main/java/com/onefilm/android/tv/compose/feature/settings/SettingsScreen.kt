@@ -396,9 +396,13 @@ fun SettingsScreen(
                     snapshot = dataSource.load()
                 }
                 com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_EPG_URL -> {
-                    dataSource.setEpgUrl(text)
-                    if (panelPage == 8) epgDraft = text
-                    snapshot = dataSource.load()
+                    if (panelPage == 8) {
+                        // 当前正在 EPG 编辑页：只填草稿不跳页
+                        epgDraft = text
+                    } else {
+                        dataSource.setEpgUrl(text)
+                        snapshot = dataSource.load()
+                    }
                 }
                 com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_AI_SETTING -> {
                     aiBridge?.let { bridge ->
@@ -422,28 +426,24 @@ fun SettingsScreen(
                     }
                 }
                 com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT -> {
-                    // 只有 target 匹配当前编辑页时才写入，防止推给其它接口的地址串写进当前草稿
-                    val matches = when (panelPage) {
-                        8 -> decision.target == "epg"
-                        6 -> decision.target == "mtran"
-                        7 -> decision.target == "llm"
-                        1 -> when (editType) {
-                            1 -> decision.target == "live"
-                            2 -> decision.target == "wall"
-                            3 -> decision.target == "danmaku"
-                            else -> decision.target == "vod"
-                        }
-                        else -> false
+                    // 回归审计前正确行为：当前打开的是哪个接口编辑页就填进哪个草稿（不按 target 过滤丢弃、不跳页）
+                    when (panelPage) {
+                    8 -> {
+                        epgNameDraft = decision.name
+                        epgDraft = text
+                        configError = null
                     }
-                    if (matches) {
-                        if (panelPage == 8) {
-                            epgNameDraft = decision.name
-                            epgDraft = text
-                        } else {
+                        6, 7 -> {
+                            aiEdName = decision.name
+                            aiEdUrl = text
+                            configError = null
+                        }
+                        1 -> {
                             editName = decision.name
                             editUrl = text
+                            configError = null
                         }
-                        configError = null
+                        else -> Unit
                     }
                 }
                 // #key / #model 不写入接口 URL 明文框
@@ -473,7 +473,14 @@ fun SettingsScreen(
         configError = null
         qrBitmap = null
         scope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            val bmp = runCatching { dataSource.qrBitmap(dataSource.configPushUrl(), 720) }.getOrNull()
+            val targetParam = when (type) {
+            1 -> "live"
+            2 -> "wall"
+            3 -> "danmaku"
+            else -> "vod"
+        }
+        val pushUrlStr = dataSource.configPushUrl().replace("target=vod", "target=$targetParam")
+        val bmp = runCatching { dataSource.qrBitmap(pushUrlStr, 720) }.getOrNull()
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { qrBitmap = bmp }
         }
         panelPage = 1
@@ -491,7 +498,7 @@ fun SettingsScreen(
         aiEdError = null
         qrBitmap = null
         scope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            val bmp = runCatching { dataSource.qrBitmap(dataSource.configPushUrl(), 720) }.getOrNull()
+            val bmp = runCatching { dataSource.qrBitmap(dataSource.configPushUrl().replace("target=vod", if (page == 6) "target=mtran" else "target=llm"), 720) }.getOrNull()
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { qrBitmap = bmp }
         }
         panelPage = page
@@ -1075,7 +1082,7 @@ fun SettingsScreen(
                     epgDraft = snapshot.epgUrl
                     qrBitmap = null
         scope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            val bmp = runCatching { dataSource.qrBitmap(dataSource.configPushUrl().replace("target=vod", "target=epg"), 720) }.getOrNull()
+            val bmp = runCatching { dataSource.qrBitmap(dataSource.configPushUrl(), 720) }.getOrNull()
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { qrBitmap = bmp }
         }
                     panelPage = 8
