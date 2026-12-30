@@ -60,7 +60,7 @@ public final class MpvPlayerConfig {
             MpvCore.opt("gpu-api", "opengl");
             MpvCore.opt("opengl-es", "yes");
         }
-        MpvCore.opt("gpu-context", "android");
+        MpvCore.opt("gpu-context", vulkan ? "androidvk" : "android");
         if (androidOptions != null && androidOptions.getShaderCacheDirectory() != null) {
             File cacheDir = androidOptions.getShaderCacheDirectory();
             cacheDir.mkdirs();
@@ -90,10 +90,17 @@ public final class MpvPlayerConfig {
 
     /** 必须在 MPVLib.init 之后调用。 */
     public void applyPostInitOptions(int decode) {
-        MpvCore.prop("hwdec", decode == 0 ? "no" : "mediacodec-copy,mediacodec");
-        MpvCore.prop("audio-spdif", audioPassthroughEnabled() ? "ac3,eac3,dts,dts-hd,truehd" : "");
+        applyAudioSpdifOption();
         applyDolbyVisionOptions(true);
         if (subtitleOptions != null) subtitleOptions.apply(null);
+    }
+
+    public void applyAudioSpdifOption() {
+        MpvCore.propIfChanged("audio-spdif", audioPassthroughEnabled() ? "ac3,eac3,dts,dts-hd,truehd" : "");
+    }
+
+    public void applyDolbyOptionsRuntime() {
+        applyDolbyVisionOptions(true);
     }
 
     /** 每次 loadfile 之前调用，使运行期修改的杜比输出策略对下一次起播真正生效（不依赖单例重启）。 */
@@ -126,8 +133,8 @@ public final class MpvPlayerConfig {
             doviProfile7 = "auto";
         }
         if (runtime) {
-            MpvCore.prop("android-dolby-vision-output", dvOutput);
-            MpvCore.prop("demuxer-dovi-profile7", doviProfile7);
+            MpvCore.propIfChanged("android-dolby-vision-output", dvOutput);
+            MpvCore.propIfChanged("demuxer-dovi-profile7", doviProfile7);
         } else {
             MpvCore.opt("android-dolby-vision-output", dvOutput);
             MpvCore.opt("demuxer-dovi-profile7", doviProfile7);

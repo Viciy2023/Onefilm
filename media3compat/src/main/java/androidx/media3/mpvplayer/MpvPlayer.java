@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.widget.Toast;
 import android.util.Log;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -651,8 +652,9 @@ public class MpvPlayer extends SimpleBasePlayer {
         applyHttpHeaders(item);
         if (config != null) {
             config.applyPlaybackSessionOptions();
-            config.applyPostInitOptions(decode);
         }
+        core.setDecodeProperty(decode);
+        core.setAudioSpdif(audioPassthrough);
         applyResizeMode();
         applyRepeatMode();
         applyAudioDelay();
@@ -673,7 +675,7 @@ public class MpvPlayer extends SimpleBasePlayer {
             if (item.localConfiguration == null) return;
             Bundle extras = item.requestMetadata != null ? item.requestMetadata.extras : null;
             MPVLib.INSTANCE.setPropertyString("referrer", "");
-            MPVLib.INSTANCE.command(new String[]{"change-list", "http-header-fields", "clear"});
+            MPVLib.INSTANCE.command(new String[]{"change-list", "http-header-fields", "clear", ""});
             if (extras != null) {
                 for (String key : extras.keySet()) {
                     Object val = extras.get(key);
@@ -1140,12 +1142,12 @@ public class MpvPlayer extends SimpleBasePlayer {
         if (!isActiveOwner()) return;
         switch (resizeMode) {
             case 3: // FILL 拉伸铺满
-                MPVLib.INSTANCE.setPropertyString("video-aspect-override", "0");
+                MPVLib.INSTANCE.setPropertyString("video-aspect-override", "no");
                 MPVLib.INSTANCE.setPropertyBoolean("keepaspect", false);
                 MPVLib.INSTANCE.setPropertyDouble("panscan", 0.0);
                 break;
             case 4: // ZOOM 保持比例裁剪铺满
-                MPVLib.INSTANCE.setPropertyString("video-aspect-override", "0");
+                MPVLib.INSTANCE.setPropertyString("video-aspect-override", "no");
                 MPVLib.INSTANCE.setPropertyBoolean("keepaspect", true);
                 MPVLib.INSTANCE.setPropertyDouble("panscan", 1.0);
                 break;
@@ -1160,7 +1162,7 @@ public class MpvPlayer extends SimpleBasePlayer {
                 MPVLib.INSTANCE.setPropertyDouble("video-aspect-override", 4.0 / 3.0);
                 break;
             default: // 0 FIT 原始比例自适应
-                MPVLib.INSTANCE.setPropertyString("video-aspect-override", "0");
+                MPVLib.INSTANCE.setPropertyString("video-aspect-override", "no");
                 MPVLib.INSTANCE.setPropertyBoolean("keepaspect", true);
                 MPVLib.INSTANCE.setPropertyDouble("panscan", 0.0);
                 break;
@@ -1175,6 +1177,29 @@ public class MpvPlayer extends SimpleBasePlayer {
                 MPVLib.INSTANCE.setPropertyString("af", "");
             }
         }
+    }
+
+    /** 立即把当前杜比等播放策略下发给正在运行的 libmpv（供菜单直接切换时即时生效）。 */
+    public void refreshPlaybackOptions() {
+        if (!isActiveOwner() || config == null) return;
+        config.applyPlaybackSessionOptions();
+        config.applyAudioSpdifOption();
+    }
+
+    void recoverVideoAfterVoFailure() {
+        handler.post(() -> {
+            if (!isActiveOwner()) return;
+            Toast.makeText(appContext, "MPV 渲染器初始化失败，已自动回退 OpenGL 显示", Toast.LENGTH_SHORT).show();
+            // mpv 在 VO 失败时会 deselect 视频轨（Video: no video），恢复 VO 后按当前位置重新加载以恢复视频轨
+            long pos = getContentPositionInternal();
+            pendingStartPositionMs = pos;
+            hasPendingSeek = pos > 0;
+            fileLoaded = false;
+            playbackState = Player.STATE_BUFFERING;
+            MPVLib.INSTANCE.setPropertyString("vid", "auto");
+            loadCurrentMediaItem();
+            invalidateState();
+        });
     }
 
     public void setAudioOffsetMs(long delayMs) {

@@ -27,7 +27,10 @@ public final class MpvCore implements MPVLib.EventObserver {
     private static final MpvCore INSTANCE = new MpvCore();
 
     private final Object lock = new Object();
+    private final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean initialized;
+    private boolean voFailureFallback;
+    private long lastVoRecoverAt;
     private boolean loadAttempted;
     private boolean librariesLoadable;
     @Nullable
@@ -93,7 +96,7 @@ public final class MpvCore implements MPVLib.EventObserver {
         MpvCore core = INSTANCE;
         synchronized (core.lock) {
             if (core.initialized) {
-                core.applyPlayerConfigLocked(config, decode);
+                // 仅探测可用性时绝不重设正在运行的内核参数，避免反复触发 hwdec/vo 重配
                 return true;
             }
             if (!isLibraryLoadable() || context == null) return false;
@@ -135,6 +138,7 @@ public final class MpvCore implements MPVLib.EventObserver {
                 MPVLib.INSTANCE.init();
 
                 MPVLib.INSTANCE.addObserver(core);
+                MPVLib.INSTANCE.addLogObserver(core.logObserver);
                 core.observeProperties();
                 core.initialized = true;
                 core.initError = null;
@@ -182,6 +186,7 @@ public final class MpvCore implements MPVLib.EventObserver {
                 cleanupNativeLocked();
                 previous.onDetachedFromCore();
             }
+            voFailureFallback = false;
             activePlayer = player;
             resetSessionPropertiesLocked();
             if (initialized) {
@@ -212,7 +217,7 @@ public final class MpvCore implements MPVLib.EventObserver {
             MPVLib.INSTANCE.setPropertyString("sid", "auto");
             MPVLib.INSTANCE.setPropertyString("secondary-sid", "no");
             MPVLib.INSTANCE.setPropertyString("referrer", "");
-            MPVLib.INSTANCE.command(new String[]{"change-list", "http-header-fields", "clear"});
+            MPVLib.INSTANCE.command(new String[]{"change-list", "http-header-fields", "clear", ""});
             MPVLib.INSTANCE.setPropertyDouble("speed", 1.0);
             MPVLib.INSTANCE.setPropertyDouble("volume", 100.0);
             MPVLib.INSTANCE.setPropertyDouble("audio-delay", 0.0);
@@ -226,17 +231,22 @@ public final class MpvCore implements MPVLib.EventObserver {
 
     private void applyPlayerConfigLocked(@Nullable MpvPlayerConfig config, int decode) {
         try {
-            boolean wantGpuNext = config != null && config.getAndroidOptions() != null
-                    && config.getAndroidOptions().isGpuNextEnabled();
+            boolean vulkan = !voFailureFallback && config != null && config.getAndroidOptions() != null
+                    && config.getAndroidOptions().isVulkanEnabled();
+            boolean wantGpuNext = !voFailureFallback && (vulkan || (config != null
+                    && config.getAndroidOptions() != null && config.getAndroidOptions().isGpuNextEnabled()));
             String nextVo = wantGpuNext ? "gpu-next" : "gpu";
-            // 渲染器 gpu-api 只能在 VO 切换/初始化时生效；尝试运行时同步并在下次起播前兜底
-            if (config != null && config.getAndroidOptions() != null) {
-                String gpuApi = config.getAndroidOptions().isVulkanEnabled() ? "vulkan" : "opengl";
-                prop("gpu-api", gpuApi);
-            }
             desiredVo = nextVo;
-            MPVLib.INSTANCE.setPropertyString("hwdec", decode == 0 ? "no" : "mediacodec-copy,mediacodec");
-            if (config != null) config.applyPostInitOptions(decode);
+            if (initialized && config != null && !voFailureFallback) {
+                // 起播前同步渲染器参数（仅在值变化时写入）；gpu-context Vulkan 对应 androidvk，OpenGL 对应 android
+                propIfChanged("gpu-context", vulkan ? "androidvk" : "android");
+                propIfChanged("gpu-api", vulkan ? "vulkan" : "opengl");
+            }
+            setDecodeProperty(decode);
+            if (config != null) {
+                config.applyAudioSpdifOption();
+                config.applyDolbyOptionsRuntime();
+            }
         } catch (Throwable t) {
             Log.w(TAG, "applyPlayerConfig 异常: " + t);
         }
@@ -253,26 +263,40 @@ public final class MpvCore implements MPVLib.EventObserver {
     void setDecodeProperty(int decode) {
         synchronized (lock) {
             if (!initialized) return;
-            MPVLib.INSTANCE.setPropertyString("hwdec", decode == 0 ? "no" : "mediacodec-copy,mediacodec");
+            propIfChanged("hwdec", decode == 0 ? "no" : "mediacodec-copy,mediacodec");
         }
     }
 
     void setAudioSpdif(boolean enabled) {
         synchronized (lock) {
             if (!initialized) return;
-            prop("audio-spdif", enabled ? "ac3,eac3,dts,dts-hd,truehd" : "");
+            propIfChanged("audio-spdif", enabled ? "ac3,eac3,dts,dts-hd,truehd" : "");
         }
     }
 
     void setRendererOptions(boolean gpuNext, boolean vulkan) {
         synchronized (lock) {
             if (!initialized) return;
-            desiredVo = gpuNext ? "gpu-next" : "gpu";
-            // 切换渲染器前同步 gpu-api（部分版本只在 VO 重配时读取），再切 vo 触发重配
-            prop("gpu-api", vulkan ? "vulkan" : "opengl");
+            // 用户显式切换渲染器时允许重试（清除此前的自动降级标记）
+            voFailureFallback = false;
+            String targetVo = (gpuNext || vulkan) ? "gpu-next" : "gpu";
+            String targetApi = vulkan ? "vulkan" : "opengl";
+            String targetCtx = vulkan ? "androidvk" : "android";
+            desiredVo = targetVo;
             Surface target = attachedSurface;
             if (target != null && target.isValid()) {
-                prop("vo", desiredVo);
+                try {
+                    // 运行时更换 gpu-api / gpu-context 必须先关闭当前 VO，否则 mpv 会报 error running command
+                    String curVo = MPVLib.INSTANCE.getPropertyString("vo");
+                    if (curVo != null && !"null".equals(curVo)) {
+                        MPVLib.INSTANCE.setPropertyString("vo", "null");
+                    }
+                    MPVLib.INSTANCE.setPropertyString("gpu-context", targetCtx);
+                    MPVLib.INSTANCE.setPropertyString("gpu-api", targetApi);
+                    MPVLib.INSTANCE.setPropertyString("vo", targetVo);
+                } catch (Throwable t) {
+                    Log.w(TAG, "setRendererOptions 切换异常: " + t);
+                }
             }
         }
     }
@@ -280,6 +304,12 @@ public final class MpvCore implements MPVLib.EventObserver {
     /** 设置页切换 MPV 渲染器时即时应用到已初始化的内核。 */
     public static void applyRendererPreferences(boolean gpuNext, boolean vulkan) {
         INSTANCE.setRendererOptions(gpuNext, vulkan);
+    }
+
+    private static volatile Runnable voFallbackListener;
+
+    public static void setVoFallbackListener(@Nullable Runnable listener) {
+        voFallbackListener = listener;
     }
 
     /** UI 显式传入的 MPV 专用 Surface（如播放页 MPV 覆盖层 SurfaceView），优先级高于 PlayerView 内部 Surface。 */
@@ -311,22 +341,89 @@ public final class MpvCore implements MPVLib.EventObserver {
     private void setSurfaceInternal(@Nullable Surface surface) {
         try {
             if (surface != null && surface.isValid()) {
-                if (attachedSurface != null && attachedSurface.isValid()) {
-                    MPVLib.INSTANCE.replaceSurface(surface);
-                } else {
-                    MPVLib.INSTANCE.attachSurface(surface);
-                }
+                // replaceSurface 是 JNI 同步等待 wid 属性写入完成后才返回（attachSurface 是异步 wid），
+                // 必须先确保 wid 绑定再设置 vo，否则 vo 在无窗口时初始化 fatal 导致黑屏有声
+                MPVLib.INSTANCE.replaceSurface(surface);
                 attachedSurface = surface;
-                MPVLib.INSTANCE.setPropertyString("force-window", "yes");
-                MPVLib.INSTANCE.setPropertyString("vo", desiredVo);
+                propIfChanged("force-window", "yes");
+                applyVoIfNeededLocked(false);
             } else if (attachedSurface != null) {
-                MPVLib.INSTANCE.setPropertyString("vo", "null");
-                MPVLib.INSTANCE.setPropertyString("force-window", "no");
+                propIfChanged("vo", "null");
+                propIfChanged("force-window", "no");
                 MPVLib.INSTANCE.detachSurface();
                 attachedSurface = null;
             }
         } catch (Throwable t) {
             Log.w(TAG, "setSurface 异常: " + t);
+        }
+    }
+
+    private void applyVoIfNeededLocked(boolean forceApplyIfSame) {
+        if (attachedSurface == null || !attachedSurface.isValid()) return;
+        String targetVo = voFailureFallback ? "gpu" : desiredVo;
+        try {
+            String currentVo = MPVLib.INSTANCE.getPropertyString("vo");
+            if (!targetVo.equals(currentVo) || forceApplyIfSame) {
+                MPVLib.INSTANCE.setPropertyString("vo", targetVo);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "applyVo 异常: " + t);
+        }
+    }
+
+    /** 相同值跳过写入，避免触发 mpv UPDATE_VO / UPDATE_CODEC 重配风暴。 */
+    static void propIfChanged(String name, String value) {
+        try {
+            String cur = MPVLib.INSTANCE.getPropertyString(name);
+            if (cur == null || !value.equals(cur)) {
+                MPVLib.INSTANCE.setPropertyString(name, value);
+            }
+        } catch (Throwable t) {
+            prop(name, value);
+        }
+    }
+
+    /** 捕获渲染器初始化 fatal 错误（VO 失败后 mpv 会静默只播声音），自动回退 OpenGL 并通知播放器恢复视频。 */
+    private final MPVLib.LogObserver logObserver = new MPVLib.LogObserver() {
+        @Override
+        public void logMessage(String prefix, int level, String text) {
+            if (level <= 30) {
+                Log.w("MpvNative", "[" + prefix + "] " + text);
+            }
+            boolean voFatal = (level <= 20) && text != null && (
+                    text.contains("Error opening/initializing") ||
+                    (prefix != null && prefix.startsWith("vo/") && text.contains("Failed initializing")));
+            if (voFatal) {
+                mainHandler.post(() -> recoverVideoOutput());
+            }
+        }
+    };
+
+    private void recoverVideoOutput() {
+        MpvPlayer target;
+        synchronized (lock) {
+            if (!initialized) return;
+            long now = System.currentTimeMillis();
+            if (now - lastVoRecoverAt < 4000L) return;
+            lastVoRecoverAt = now;
+            Log.w(TAG, "检测到 VO 渲染器初始化失败，自动回退 OpenGL (gpu) 恢复画面");
+            voFailureFallback = true;
+            desiredVo = "gpu";
+            MPVLib.INSTANCE.setPropertyString("gpu-context", "android");
+            MPVLib.INSTANCE.setPropertyString("gpu-api", "opengl");
+            if (attachedSurface != null && attachedSurface.isValid()) {
+                MPVLib.INSTANCE.setPropertyString("vo", "gpu");
+            }
+            target = activePlayer;
+        }
+        // 同步把持久化的 Vulkan/gpu-next 偏好复位，保证设置页与直播菜单标签跟真实渲染器一致
+        try {
+            Runnable cb = voFallbackListener;
+            if (cb != null) cb.run();
+        } catch (Throwable ignored) {
+        }
+        if (target != null) {
+            target.recoverVideoAfterVoFailure();
         }
     }
 

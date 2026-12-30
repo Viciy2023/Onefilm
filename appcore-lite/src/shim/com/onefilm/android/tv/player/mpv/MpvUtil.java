@@ -39,6 +39,13 @@ public final class MpvUtil {
     private static final double MIN_SUB_POS = 0.0;
     private static final double MAX_SUB_POS = 150.0;
 
+    static {
+        androidx.media3.mpvplayer.MpvCore.setVoFallbackListener(() -> {
+            com.github.catvod.utils.Prefers.put("mpv_vulkan", false);
+            com.github.catvod.utils.Prefers.put("mpv_gpu_next", false);
+        });
+    }
+
     public static boolean isAvailable() {
         try {
             // 内置 MPV：只有原生库成功 create/init 才认为可用（Android 5.x 或加载失败自动回退 Exo）

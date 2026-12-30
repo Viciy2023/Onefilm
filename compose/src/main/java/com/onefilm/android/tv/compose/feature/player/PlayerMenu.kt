@@ -4,6 +4,11 @@ import android.content.Context
 import androidx.media3.common.Player
 import com.onefilm.android.tv.compose.R
 import com.onefilm.android.tv.compose.bridge.ComposeDependencies
+import androidx.compose.runtime.mutableIntStateOf
+
+private object LiveMenuTick {
+    val revision = mutableIntStateOf(0)
+}
 
 /**
  * 播放器菜单项：纯数据 + 动作，不依赖 Compose，便于单独维护和后续补测试。
@@ -89,6 +94,7 @@ fun buildPlayerMenu(
         runCatching { ComposeDependencies.settingsDataSource.isSoftDecodeAvailable() }.getOrDefault(false)
 
     if (isLive) {
+        LiveMenuTick.revision.intValue // 建立快照依赖：下面开关/循环项点击后底栏文字立即刷新
         // 直播与点播共用方案 A 底栏：上/下一频道由左侧 transport 承载，这里只放菜单项。
         // 顺序按用户指定：AI字幕 → 线路 → 画面 → 引擎 → 收藏 → 其它。
         // 直播不支持的项（音画偏移 / 音轨 / 视频轨 / 视频输出 / 重播）不放入菜单。
@@ -108,6 +114,57 @@ fun buildPlayerMenu(
         if (mpvEngineAvailable) {
             add(PlayerMenuEntry(s(R.string.player_engine, if (session.engineMpv) "MPV" else "Exo"), actions.onOpenEngine != null, MenuGlyph.Engine) {
                 actions.onOpenEngine?.invoke()
+            })
+        }
+        // 音频直通：开关即时生效于 MPV（Exo 在下次解码链建立时生效），标签即时反映状态
+        val passthroughOn = com.github.catvod.utils.Prefers.getBoolean(
+            "decode_audio_pass_through",
+            com.github.catvod.utils.Prefers.getBoolean("audio_pass_through", true),
+        )
+        add(PlayerMenuEntry("直通 " + if (passthroughOn) "开" else "关", glyph = MenuGlyph.Audio) {
+            val next = !passthroughOn
+            runCatching { ComposeDependencies.settingsDataSource.setAudioPassThrough(next) }
+            (session.player as? androidx.media3.mpvplayer.MpvPlayer)?.setAudioPassthrough(next)
+            LiveMenuTick.revision.intValue++
+        })
+        // 杜比视界输出策略三档循环（自动 → 强制支持 → 强制不支持）
+        val dvRaw = com.github.catvod.utils.Prefers.getInt("decode_dolby_vision_output_policy", 0)
+        val dvUiIndex = when (dvRaw) {
+            3 -> 1
+            4 -> 2
+            else -> 0
+        }
+        val dvShort = when (dvUiIndex) {
+            1 -> "强开"
+            2 -> "关"
+            else -> "自动"
+        }
+        add(PlayerMenuEntry("杜比 $dvShort", glyph = MenuGlyph.Video) {
+            val nextUi = (dvUiIndex + 1) % 3
+            runCatching { ComposeDependencies.settingsDataSource.setDolbyVisionPolicy(nextUi) }
+            (session.player as? androidx.media3.mpvplayer.MpvPlayer)?.refreshPlaybackOptions()
+            LiveMenuTick.revision.intValue++
+        })
+        // MPV 渲染模式循环（OpenGL 默认 → gpu-next OpenGL → Vulkan gpu-next）：只在 MPV 引擎下显示
+        if (session.engineMpv) {
+            val gpuNextOn = com.github.catvod.utils.Prefers.getBoolean("mpv_gpu_next", false)
+            val vulkanOn = com.github.catvod.utils.Prefers.getBoolean("mpv_vulkan", false)
+            val renderModeIdx = when {
+                vulkanOn -> 2
+                gpuNextOn -> 1
+                else -> 0
+            }
+            val renderShort = when (renderModeIdx) {
+                1 -> "gpu-next"
+                2 -> "Vulkan"
+                else -> "OpenGL"
+            }
+            add(PlayerMenuEntry("MPV $renderShort", glyph = MenuGlyph.Render) {
+                val nextMode = (renderModeIdx + 1) % 3
+                com.github.catvod.utils.Prefers.put("mpv_gpu_next", nextMode >= 1)
+                com.github.catvod.utils.Prefers.put("mpv_vulkan", nextMode == 2)
+                androidx.media3.mpvplayer.MpvCore.applyRendererPreferences(nextMode >= 1, nextMode == 2)
+                LiveMenuTick.revision.intValue++
             })
         }
         if (ComposeDependencies.settingsDataSource.liveFavoriteEnabled()) {

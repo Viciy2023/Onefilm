@@ -1394,7 +1394,7 @@ fun PlayerControls(
             var infoLines by remember { mutableStateOf<List<String>>(emptyList()) }
             LaunchedEffect(Unit) {
                 while (true) {
-                    infoLines = PlaybackSession.playbackInfoLines().ifEmpty { listOf("暂无播放参数") }
+                    infoLines = session.playbackInfoLines().ifEmpty { listOf("暂无播放参数") }
                     kotlinx.coroutines.delay(1_000L)
                 }
             }

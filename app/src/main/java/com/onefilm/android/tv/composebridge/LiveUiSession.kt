@@ -88,7 +88,12 @@ class LiveUiSession(
     override val error: String? get() = null
     override val parsing: Boolean get() = false
 
-    override val engineMpv: Boolean get() = legacy.isMpv()
+    private val engineRevision = mutableIntStateOf(0)
+    override val engineMpv: Boolean
+        get() {
+            engineRevision.intValue
+            return legacy.isMpv()
+        }
     override val textureRender: Boolean get() = false
     override val resizeMode: Int get() = resizeModeState.intValue
 
@@ -195,7 +200,10 @@ class LiveUiSession(
     override val qualityLabel: String get() = "默认"
     override val flagName: String get() = channelProvider()?.line.orEmpty()
 
-    override fun setEngine(mpv: Boolean) = legacy.setEngine(mpv)
+    override fun setEngine(mpv: Boolean) {
+        legacy.setEngine(mpv)
+        engineRevision.intValue++
+    }
     override fun toggleDecode() = legacy.toggleDecode()
     override fun cycleResizeMode() {
         resizeModeState.intValue = (resizeModeState.intValue + 1) % 5

@@ -87,6 +87,44 @@ interface PlayerUiSession {
 
     // ---- 播放器控制（直播与点播共用菜单）----
     val decodeLabel: String
+
+    /** 播放信息面板内容：基于当前实际会话（点播或直播各自实例）计算，不再共用点播单例数据。 */
+    fun playbackInfoLines(): List<String> {
+        val out = ArrayList<String>()
+        val p = player
+        val tracks = p?.currentTracks
+        var videoFormat: androidx.media3.common.Format? = null
+        var audioFormat: androidx.media3.common.Format? = null
+        if (tracks != null) {
+            for (g in tracks.groups) {
+                for (i in 0 until g.length) {
+                    if (g.isTrackSelected(i)) {
+                        val f = g.getTrackFormat(i)
+                        if (f.width > 0 && videoFormat == null) videoFormat = f
+                        if (f.channelCount > 0 && audioFormat == null) audioFormat = f
+                    }
+                }
+            }
+        }
+        val w = if (videoFormat != null && videoFormat!!.width > 0) videoFormat!!.width else (p?.videoSize?.width ?: 0)
+        val h = if (videoFormat != null && videoFormat!!.height > 0) videoFormat!!.height else (p?.videoSize?.height ?: 0)
+        if (w > 0 && h > 0) {
+            val vf = videoFormat
+            val fps = if (vf != null && vf.frameRate > 0f) String.format(java.util.Locale.US, " · %.1f fps", vf.frameRate) else ""
+            val codec = vf?.codecs?.substringAfterLast('.')?.uppercase(java.util.Locale.US).orEmpty()
+            out.add("视频  ${w}×${h}$fps${if (codec.isNotBlank()) " · $codec" else ""}")
+        }
+        if (audioFormat != null) {
+            val af = audioFormat!!
+            val ac = af.codecs?.substringAfterLast('.')?.uppercase(java.util.Locale.US).orEmpty()
+            val ch = if (af.channelCount > 0) "${af.channelCount}ch" else ""
+            val sr = if (af.sampleRate > 0) "${af.sampleRate / 1000}kHz" else ""
+            out.add(listOf("音频", ac, ch, sr).filter { it.isNotBlank() }.joinToString(" · "))
+        }
+        out.add("内核  " + (if (engineMpv) "MPV (内置 libmpv)" else "ExoPlayer") + " · " + decodeLabel)
+        return out
+    }
+
     val renderLabel: String
     val resizeLabel: String
     val subtitleLabel: String
@@ -187,6 +225,7 @@ object VodUiSession : PlayerUiSession {
         PlaybackSession.addSubtitle(name, url, lang)
 
     override val decodeLabel: String get() = PlaybackSession.decodeLabel
+    override fun playbackInfoLines(): List<String> = PlaybackSession.playbackInfoLines()
     override val renderLabel: String get() = PlaybackSession.renderLabel
     override val resizeLabel: String get() = PlaybackSession.resizeLabel
     override val subtitleLabel: String get() = PlaybackSession.subtitleLabel

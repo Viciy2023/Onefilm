@@ -261,10 +261,22 @@ class AppLegacyPlayer(
         tracks.groups.forEachIndexed { groupIdx, group: Tracks.Group ->
             for (i in 0 until group.length) {
                 val format = group.getTrackFormat(i)
+                val fallbackTypeName = when (group.type) {
+                    C.TRACK_TYPE_AUDIO -> "音轨"
+                    C.TRACK_TYPE_TEXT -> "字幕"
+                    else -> "轨道"
+                }
+                val codecSuffix = if (!format.codecs.isNullOrBlank()) " · " + format.codecs!!.substringAfterLast('.').uppercase() else ""
+                val friendlyName: String = when {
+                    !format.label.isNullOrBlank() -> format.label.orEmpty()
+                    !format.language.isNullOrBlank() -> format.language.orEmpty()
+                    format.id != null && format.id!!.startsWith("mpv-") -> "$fallbackTypeName${i + 1}$codecSuffix"
+                    else -> format.id ?: context.getString(R.string.player_track_name, i + 1)
+                }
                 result.add(
                     LegacyTrack(
                         type = group.type,
-                        name = format.label ?: format.language ?: format.id ?: context.getString(R.string.player_track_name, i + 1),
+                        name = friendlyName,
                         format = TrackUtil.describeFormat(format),
                         selected = group.isTrackSelected(i),
                         language = format.language.orEmpty(),
