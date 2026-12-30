@@ -869,8 +869,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         var pendingClearKey by remember { androidx.compose.runtime.mutableStateOf(false) }
         val dummyFocus = remember { FocusRequester() }
         val addressUrlFocus = remember { FocusRequester() }
-        var pendingPushedTarget by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-        var pushedDraftCache by remember { androidx.compose.runtime.mutableStateOf<Pair<String, Pair<String, String>>?>(null) }
         var pushQr by remember {
             androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null)
         }
@@ -1119,17 +1117,6 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             pushQr = null
             if (addressTypeOf(currentLabel) != Int.MIN_VALUE) {
                 refreshAddress(addressTypeOf(currentLabel))
-                pushedDraftCache?.let { (lbl, pair) ->
-                    if (lbl == currentLabel) {
-                        addressUrl = pair.first
-                        if (pair.second.isNotBlank()) addressName = pair.second
-                        pushedDraftCache = null
-                    }
-                }
-                if (pendingPushedTarget != null && current.label == pendingPushedTarget) {
-                    pendingPushedTarget = null
-                    tipMessage = "已跳转到对应接口页，请将网页推送的地址填入地址框"
-                }
                 pushQr = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     runCatching {
                         val ds = ComposeDependencies.settingsDataSource
@@ -1153,108 +1140,64 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
             if (categoryIndex == 0) refreshAddressRowValues()
         }
 
-        // 网页端推送：统一 RemotePushRules 决策，只消费匹配草稿，#key 与专用键绝不串写地址
-        val latestAddressLabel = androidx.compose.runtime.rememberUpdatedState(current.label)
+        // 网页端推送（恢复审计前正确行为）：当前停在哪个接口编辑页，普通地址就填入当前页草稿，绝不跳页、绝不丢弃；
+        // 专用 name（#key/#model/danmaku/epg/mtran_url/llm_url 等）按网页约定分发到对应字段。
         LaunchedEffect(Unit) {
             com.onefilm.android.tv.compose.bridge.ServerEventBridge.settings.collect { pushed ->
-                val labelNow = latestAddressLabel.value
-                val currentTargetNow = when (labelNow) {
-                    "点播接口" -> "vod"
-                    "直播接口" -> "live"
-                    "壁纸接口" -> "wall"
-                    "EPG 接口" -> "epg"
-                    "弹幕 API" -> "danmaku"
-                    "MTranServer字幕接口" -> "mtran"
-                    "AI字幕模型接口" -> "llm"
-                    else -> "vod"
-                }
-                val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed, currentTargetNow)
-                val text = decision.text
+                val text = pushed.text.trim()
                 if (text.isBlank()) return@collect
-                when (decision.action) {
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_KEY_DRAFT -> addressKey = text
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_MODEL_DRAFT -> addressModel = text
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_DANMAKU_API -> {
+                when (pushed.name) {
+                    "#key" -> addressKey = text
+                    "#model" -> addressModel = text
+                    "danmaku", "弹幕" -> {
                         runCatching {
                             ComposeDependencies.settingsDataSource.setDanmakuApi(text)
                             com.onefilm.android.tv.compose.feature.player.DanmakuController.invalidate()
                             reloadSnapshot()
-                            if (current.label == "弹幕 API") refreshAddress(3)
+                            if (currentLabel == "弹幕 API") {
+                                addressUrl = text
+                                refreshAddress(3)
+                            }
                             tipMessage = "已接收并保存弹幕接口"
                         }
                     }
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_EPG_URL -> {
-                        runCatching {
-                            ComposeDependencies.settingsDataSource.saveEpg("", text)
-                            reloadSnapshot()
-                            if (current.label == "EPG 接口") refreshAddress(-1)
-                            tipMessage = "已接收并保存 EPG 地址"
+                    "epg", "epg_url" -> {
+                        // 当前就在 EPG 页且推送来源为 EPG（二维码 target=epg 或 name=epg）：原地填入草稿，不跳页
+                        if (currentLabel == "EPG 接口" && (pushed.target == "epg" || pushed.name.isNotBlank())) {
+                            addressUrl = text
+                            if (pushed.name.isNotBlank()) addressName = pushed.name
+                            tipMessage = "已填入「EPG 接口」地址草稿，确认后点保存"
+                        } else {
+                            runCatching {
+                                ComposeDependencies.settingsDataSource.saveEpg("", text)
+                                reloadSnapshot()
+                                if (currentLabel == "EPG 接口") addressUrl = text
+                                tipMessage = "已接收并保存 EPG 地址"
+                            }
                         }
                     }
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_AI_SETTING -> {
+                    "mtran_url", "llm_url", "mtran_key", "llm_key", "llm_model" -> {
                         val bridge = ComposeDependencies.aiSubtitle
                         if (bridge != null) {
                             runCatching {
-                                when (decision.kind) {
-                                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_URL -> bridge.setMTranUrl(text)
-                                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.MTRAN_KEY -> bridge.setMTranToken(text)
-                                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_URL -> bridge.setApiBaseUrl(text)
-                                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_KEY -> bridge.setApiKey(text)
-                                    com.onefilm.android.tv.compose.bridge.RemotePushRules.SettingKind.LLM_MODEL -> bridge.setApiModel(text)
-                                    else -> Unit
+                                when (pushed.name) {
+                                    "mtran_url" -> bridge.setMTranUrl(text)
+                                    "mtran_key" -> bridge.setMTranToken(text)
+                                    "llm_url" -> bridge.setApiBaseUrl(text)
+                                    "llm_key" -> bridge.setApiKey(text)
+                                    "llm_model" -> bridge.setApiModel(text)
                                 }
                                 aiConfig = bridge.translationConfig()
                                 tipMessage = "已接收并保存 AI 翻译配置"
                             }
                         }
                     }
-                    com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT -> {
-                        val receivingTarget = com.onefilm.android.tv.compose.bridge.RemotePushRules.resolveReceivingTarget(decision.target, currentTargetNow)
-                        val isOnTargetPage = labelNow.let { lbl ->
-                            current.type == TvosSettingType.Url && when (lbl) {
-                                "点播接口" -> receivingTarget == "vod"
-                                "直播接口" -> receivingTarget == "live"
-                                "壁纸接口" -> receivingTarget == "wall"
-                                "EPG 接口" -> receivingTarget == "epg"
-                                "弹幕 API" -> receivingTarget == "danmaku"
-                                else -> false
-                            }
-                        }
-                        if (isOnTargetPage) {
-                            if (receivingTarget == "epg") {
-                                ComposeDependencies.settingsDataSource.saveEpg(decision.name, text)
-                                reloadSnapshot()
-                                refreshAddress(-1)
-                            }
-                            addressUrl = text
-                            if (decision.name.isNotBlank()) addressName = decision.name
-                            tipMessage = "已接收接口地址到当前页「$labelNow」，确认无误后点保存"
-                        } else {
-                            // 只有在确实推给了另一个明确接口时才跳转（未知 target 绝不默认踢去点播接口）
-                            val targetLabel = when (receivingTarget) {
-                                "live" -> "直播接口"
-                                "epg" -> "EPG 接口"
-                                "wall" -> "壁纸接口"
-                                "danmaku" -> "弹幕 API"
-                                "mtran" -> "MTranServer字幕接口"
-                                "llm" -> "AI字幕模型接口"
-                                else -> "点播接口"
-                            }
-                            categoryIndex = 0
-                            val idxInItems = items.indexOfFirst { it.label == targetLabel }
-                            if (idxInItems >= 0) {
-                                pendingPushedTarget = targetLabel
-                                itemIndex = idxInItems
-                                pushedDraftCache = (targetLabel to (text to decision.name))
-                                addressUrl = text
-                                if (decision.name.isNotBlank()) addressName = decision.name
-                                tipMessage = "已收到「$targetLabel」地址推送，已切到对应行，请确认后保存"
-                            } else {
-                                tipMessage = "已收到接口推送（${decision.target}），请先进入对应接口编辑页"
-                            }
-                        }
+                    else -> {
+                        // 普通地址/名称推送（包含二维码 target 的所有接口扫码）：原地填入当前打开页草稿，永不跳页！
+                        addressUrl = text
+                        if (pushed.name.isNotBlank()) addressName = pushed.name
+                        tipMessage = "已填入当前页「$currentLabel」地址草稿，确认后点保存"
                     }
-                    else -> Unit
                 }
             }
         }
@@ -2753,6 +2696,10 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                             hasStoredKey = addressLines.any { it.current && it.hasKey } || addressLines.any { it.hasKey && it.url == addressUrl },
                                             urlFieldFocus = addressUrlFocus,
                                             onClearKey = { pendingClearKey = true },
+                                            onExitRightToItems = {
+                                                zone = "items"
+                                            },
+                                            entryFocus = detailFocus,
                                             firstFieldFocus = if (addressLines.isEmpty() && depotLines.isEmpty()) {
                                                 detailFocus
                                             } else {

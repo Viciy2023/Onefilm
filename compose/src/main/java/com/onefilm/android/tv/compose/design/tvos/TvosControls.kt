@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -223,6 +224,10 @@ fun TvosActionButton(
     enabled: Boolean = true,
     minWidth: Dp = 190.dp,
     height: Dp = TvosDimens.buttonHeight,
+    upTarget: androidx.compose.ui.focus.FocusRequester? = null,
+    downTarget: androidx.compose.ui.focus.FocusRequester? = null,
+    leftTarget: androidx.compose.ui.focus.FocusRequester? = null,
+    rightTarget: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     val p = LocalTvosPalette.current
     val shape = RoundedCornerShape(12.dp)
@@ -237,7 +242,16 @@ fun TvosActionButton(
         TvosButtonStyle.Danger -> p.red
     }
     TvosFocusable(
-        modifier = modifier.widthIn(min = minWidth),
+        modifier = modifier
+            .widthIn(min = minWidth)
+            .then(
+                Modifier.focusProperties {
+                    if (upTarget != null) up = upTarget
+                    if (downTarget != null) down = downTarget
+                    if (leftTarget != null) left = leftTarget
+                    if (rightTarget != null) right = rightTarget
+                },
+            ),
         enabled = enabled,
         shape = shape,
         focusStyle = TvosFocusStyle.Ring,

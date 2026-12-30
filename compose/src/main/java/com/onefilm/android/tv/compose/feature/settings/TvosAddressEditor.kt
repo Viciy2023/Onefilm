@@ -107,18 +107,44 @@ fun TvosAddressEditor(
     readOnlyFields: Boolean = false,
     hasStoredKey: Boolean = false,
     urlFieldFocus: androidx.compose.ui.focus.FocusRequester? = null,
+    entryFocus: FocusRequester? = null,
+    onExitRightToItems: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val p = LocalTvosPalette.current
-    // 固定三段布局：
-    // 1. 线路列表（仓库 + 已保存合并进同一个限高滚动区，最多占 210dp 画布高，超出在框内滚动，绝不无限挤压下方）；
-    // 2. 地址表单（weight(1f) + verticalScroll，剩余空间内自适应滚动）；
-    // 3. 底部「返回 / 保存 / 取消」固定按钮栏（不参与滚动，永远停在右栏底部可见位置）。
+    // 显式焦点图：右栏内部节点显式互连，绝不使用几何搜索漂移，绝不逃逸到左/中栏
+    val lineCount = depotLines.size + savedLines.size
+    val lineFocus = remember(lineCount) { List(lineCount.coerceAtLeast(1)) { FocusRequester() } }
+    val nameFocus = remember { FocusRequester() }
+    val urlFocus = remember { FocusRequester() }
+    val keyFocus = remember { FocusRequester() }
+    val clearKeyFocus = remember { FocusRequester() }
+    val modelFocus = remember { FocusRequester() }
+    val backBtnFocus = remember { FocusRequester() }
+    val saveBtnFocus = remember { FocusRequester() }
+    val cancelBtnFocus = remember { FocusRequester() }
+
+    val hasKeyRow = showKey
+    val hasClearRow = showKey && hasStoredKey && !readOnlyFields
+    val hasModelRow = showModel
+
+    // 表单垂直链：name -> url -> [key] -> [clearKey] -> [model] -> save
+    val fieldUpChain: List<FocusRequester> = buildList {
+        add(nameFocus)
+        add(urlFocus)
+        if (hasKeyRow) add(keyFocus)
+        if (hasClearRow) add(clearKeyFocus)
+        if (hasModelRow) add(modelFocus)
+        add(saveBtnFocus)
+    }
+    val lastInputFocus = fieldUpChain[fieldUpChain.size - 2]
+    val allLines = depotLines.map { it to false } + savedLines.map { it to true }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (depotLines.isNotEmpty() || savedLines.isNotEmpty()) {
+        if (allLines.isNotEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -126,31 +152,39 @@ fun TvosAddressEditor(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (depotLines.isNotEmpty()) {
-                    TvosSectionTitle(depotTitle.ifBlank { "仓库线路" })
-                    depotLines.forEachIndexed { index, line ->
-                        TvosLineRow(
-                            line = line,
-                            enabled = !loading,
-                            showDelete = false,
-                            modifier = if (index == 0) Modifier.focusRequester(firstDepotFocus) else Modifier,
-                            onLoad = { onLoadDepot(line) },
-                            onDelete = {},
-                        )
+                var shownDepotHeader = false
+                var shownSavedHeader = false
+                allLines.forEachIndexed { index, (line, isSaved) ->
+                    if (isSaved && !shownSavedHeader) {
+                        shownSavedHeader = true
+                        TvosSectionTitle("已保存线路（共 ${savedLines.size} 条）")
+                    } else if (!isSaved && !shownDepotHeader) {
+                        shownDepotHeader = true
+                        TvosSectionTitle(depotTitle.ifBlank { "仓库线路" })
                     }
-                }
-                if (savedLines.isNotEmpty()) {
-                    TvosSectionTitle("已保存线路（共 ${savedLines.size} 条）")
-                    savedLines.forEachIndexed { index, line ->
-                        TvosLineRow(
-                            line = line,
-                            enabled = !loading,
-                            showDelete = true,
-                            modifier = if (index == 0) Modifier.focusRequester(firstSavedFocus) else Modifier,
-                            onLoad = { onLoadSaved(line) },
-                            onDelete = { onDeleteSaved(line) },
+                    val selfF = lineFocus[index]
+                    val nextDownF = if (index < lineCount - 1) lineFocus[index + 1] else nameFocus
+                    val prevUpF = if (index > 0) lineFocus[index - 1] else selfF
+                    val entryMods = Modifier
+                        .then(if (index == 0 && entryFocus != null) Modifier.focusRequester(entryFocus) else Modifier)
+                        .then(
+                            when {
+                                index == 0 && savedLines.isEmpty() && depotLines.isNotEmpty() -> Modifier.focusRequester(firstDepotFocus)
+                                isSaved && !allLines.subList(0, index).any { it.second } && depotLines.isEmpty() -> Modifier.focusRequester(firstSavedFocus)
+                                else -> Modifier
+                            },
                         )
-                    }
+                    TvosLineRow(
+                        line = line,
+                        enabled = !loading,
+                        showDelete = isSaved,
+                        modifier = entryMods.then(Modifier.focusRequester(selfF)),
+                        upTarget = prevUpF,
+                        downTarget = nextDownF,
+                        onMoveLeft = onExitRightToItems,
+                        onLoad = if (isSaved) ({ onLoadSaved(line) }) else ({ onLoadDepot(line) }),
+                        onDelete = if (isSaved) ({ onDeleteSaved(line) }) else ({}),
+                    )
                 }
             }
         }
@@ -171,7 +205,12 @@ fun TvosAddressEditor(
                         value = name,
                         onValueChange = onNameChange,
                         placeholder = "可留空，默认用接口名称",
-                        modifier = Modifier.focusRequester(firstFieldFocus),
+                        modifier = Modifier
+                            .then(if (lineCount == 0 && entryFocus != null) Modifier.focusRequester(entryFocus) else Modifier),
+                        focusRequester = if (lineCount == 0) firstFieldFocus else nameFocus,
+                        upFocus = if (lineCount > 0) lineFocus[lineCount - 1] else nameFocus,
+                        downFocus = urlFocus,
+                        onMoveLeft = onExitRightToItems,
                     )
                     TvosField(
                         focusable = !readOnlyFields,
@@ -180,8 +219,12 @@ fun TvosAddressEditor(
                         onValueChange = onUrlChange,
                         placeholder = "http://…/config.json",
                         modifier = if (urlFieldFocus != null) Modifier.focusRequester(urlFieldFocus) else Modifier,
+                        focusRequester = urlFocus,
+                        upFocus = nameFocus,
+                        downFocus = fieldUpChain[2],
+                        onMoveLeft = onExitRightToItems,
                     )
-                    if (showKey) {
+                    if (hasKeyRow) {
                         TvosField(
                             focusable = !readOnlyFields,
                             label = "密钥",
@@ -189,18 +232,33 @@ fun TvosAddressEditor(
                             onValueChange = onKeyChange,
                             placeholder = "留空表示沿用已保存的密钥",
                             password = true,
+                            focusRequester = keyFocus,
+                            upFocus = urlFocus,
+                            downFocus = fieldUpChain[3],
+                            onMoveLeft = onExitRightToItems,
                         )
-                        if (hasStoredKey && !readOnlyFields) {
-                            TvosInlineAction("清除已保存的密钥", enabled = !loading, onClick = onClearKey)
+                        if (hasClearRow) {
+                            TvosInlineAction(
+                                "清除已保存的密钥",
+                                enabled = !loading,
+                                modifier = Modifier.focusRequester(clearKeyFocus),
+                                upTarget = keyFocus,
+                                downTarget = fieldUpChain[4],
+                                onClick = onClearKey,
+                            )
                         }
                     }
-                    if (showModel) {
+                    if (hasModelRow) {
                         TvosField(
                             focusable = !readOnlyFields,
                             label = "模型",
                             value = model,
                             onValueChange = onModelChange,
                             placeholder = "例如 deepseek-chat",
+                            focusRequester = modelFocus,
+                            upFocus = fieldUpChain[fieldUpChain.size - 3],
+                            downFocus = saveBtnFocus,
+                            onMoveLeft = onExitRightToItems,
                         )
                     }
                     if (url.isBlank() && !loading) {
@@ -221,26 +279,13 @@ fun TvosAddressEditor(
                 }
 
                 if (qrBitmap != null) {
-                    // 二维码放在可滚动中栏右侧，线路多或键盘弹出时随表单滚动、不挤占底部按钮。
-                    Box(
-                        modifier = Modifier.width(168.dp),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
+                    Box(modifier = Modifier.width(168.dp), contentAlignment = Alignment.TopCenter) {
                         Image(
                             bitmap = qrBitmap.asImageBitmap(),
                             contentDescription = "配置二维码",
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .size(160.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color.White)
-                                .padding(4.dp),
+                            modifier = Modifier.size(160.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).padding(4.dp),
                         )
-                    }
-                } else {
-                    Column(Modifier.width(168.dp)) {
-                        Text("二维码不可用", style = TvosType.hint.copy(fontSize = 20.sp), color = p.label3)
-                        Text("服务未启动时无法扫码推送", style = TvosType.hint.copy(fontSize = 20.sp), color = p.label3)
                     }
                 }
             }
@@ -255,7 +300,13 @@ fun TvosAddressEditor(
                 text = "返回",
                 onClick = onBack,
                 enabled = !loading && !saving,
-                modifier = if (readOnlyFields) Modifier.focusRequester(firstFieldFocus) else Modifier,
+                modifier = Modifier
+                    .focusRequester(backBtnFocus)
+                    .then(if (readOnlyFields) Modifier.focusRequester(firstFieldFocus) else Modifier),
+                upTarget = lastInputFocus,
+                downTarget = backBtnFocus,
+                leftTarget = backBtnFocus,
+                rightTarget = saveBtnFocus,
             )
             Spacer(Modifier.weight(1f))
             TvosActionButton(
@@ -263,8 +314,22 @@ fun TvosAddressEditor(
                 onClick = onSave,
                 enabled = !loading && !saving && url.isNotBlank(),
                 style = TvosButtonStyle.Primary,
+                modifier = Modifier.focusRequester(saveBtnFocus),
+                upTarget = lastInputFocus,
+                downTarget = saveBtnFocus,
+                leftTarget = backBtnFocus,
+                rightTarget = cancelBtnFocus,
             )
-            TvosActionButton(text = "取消", onClick = onCancel, enabled = !loading && !saving)
+            TvosActionButton(
+                text = "取消",
+                onClick = onCancel,
+                enabled = !loading && !saving,
+                modifier = Modifier.focusRequester(cancelBtnFocus),
+                upTarget = lastInputFocus,
+                downTarget = cancelBtnFocus,
+                leftTarget = saveBtnFocus,
+                rightTarget = cancelBtnFocus,
+            )
         }
     }
 }
@@ -282,6 +347,9 @@ private fun TvosLineRow(
     enabled: Boolean,
     showDelete: Boolean,
     modifier: Modifier = Modifier,
+    upTarget: FocusRequester? = null,
+    downTarget: FocusRequester? = null,
+    onMoveLeft: (() -> Unit)? = null,
     onLoad: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -292,7 +360,19 @@ private fun TvosLineRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TvosFocusable(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    Modifier.focusProperties {
+                        if (upTarget != null) up = upTarget
+                        if (downTarget != null) down = downTarget
+                    },
+                )
+                .onPreviewKeyEvent { ev ->
+                    if (ev.type == KeyEventType.KeyDown && onMoveLeft != null && ev.key == Key.DirectionLeft) {
+                        onMoveLeft(); true
+                    } else false
+                },
             enabled = enabled,
             selected = line.current,
             shape = RoundedCornerShape(12.dp),
@@ -364,6 +444,10 @@ private fun TvosLineRow(
         }
         if (showDelete) {
             TvosFocusable(
+                modifier = Modifier.focusProperties {
+                    if (upTarget != null) up = upTarget
+                    if (downTarget != null) down = downTarget
+                },
                 enabled = enabled,
                 shape = RoundedCornerShape(10.dp),
                 baseColor = p.icoBg,
@@ -384,8 +468,21 @@ private fun TvosLineRow(
 
 /** 行内动作（如「清除已保存的密钥」），不占按钮行。 */
 @Composable
-private fun TvosInlineAction(text: String, enabled: Boolean, onClick: () -> Unit) {
+private fun TvosInlineAction(
+    text: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    upTarget: FocusRequester? = null,
+    downTarget: FocusRequester? = null,
+    onClick: () -> Unit,
+) {
     TvosFocusable(
+        modifier = modifier.focusProperties {
+            if (upTarget != null) up = upTarget
+            down = downTarget ?: FocusRequester.Cancel
+            left = FocusRequester.Cancel
+            right = FocusRequester.Cancel
+        },
         enabled = enabled,
         shape = RoundedCornerShape(10.dp),
         onClick = onClick,

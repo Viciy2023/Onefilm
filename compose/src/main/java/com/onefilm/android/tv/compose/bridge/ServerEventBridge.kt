@@ -133,6 +133,22 @@ object RemotePushRules {
         return if (fallbackToVod) "vod" else candidate.ifBlank { "vod" }
     }
 
+    /**
+     * 推送 target → 对应接口行中文标题（与 CATALOG 网络接口分类的 label 一一对应）。
+     * 仅认明确的 7 个 target（含兼容别名），未知 target 返回 null（调用方只提示、绝不兜底跳点播接口）。
+     */
+    @JvmStatic
+    fun labelForPushTarget(target: String?): String? = when (target?.trim()?.lowercase()) {
+        "vod" -> "点播接口"
+        "live" -> "直播接口"
+        "epg", "epg_url" -> "EPG 接口"
+        "wall", "wallpaper" -> "壁纸接口"
+        "danmaku" -> "弹幕 API"
+        "mtran" -> "MTranServer字幕接口"
+        "llm" -> "AI字幕模型接口"
+        else -> null
+    }
+
     /** 解析网页弹幕格式 [timeOffsetSec,mode,size,color]text，或纯文本弹幕；时间相对当前播放进度偏移。 */
     @JvmStatic
     fun parseDanmaku(raw: String?, currentPositionMs: Long): ParsedDanmaku? {

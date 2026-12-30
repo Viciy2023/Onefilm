@@ -66,6 +66,32 @@ class RemotePushRulesTest {
     }
 
     @Test
+    fun labelForPushTargetMapsAllSevenInterfacesAndNeverFallsBackUnknownToVod() {
+        assertEquals("点播接口", RemotePushRules.labelForPushTarget("vod"))
+        assertEquals("直播接口", RemotePushRules.labelForPushTarget("live"))
+        assertEquals("EPG 接口", RemotePushRules.labelForPushTarget("epg"))
+        assertEquals("壁纸接口", RemotePushRules.labelForPushTarget("wall"))
+        assertEquals("弹幕 API", RemotePushRules.labelForPushTarget("danmaku"))
+        assertEquals("MTranServer字幕接口", RemotePushRules.labelForPushTarget("mtran"))
+        assertEquals("AI字幕模型接口", RemotePushRules.labelForPushTarget("llm"))
+        // 未知 target 必须返回 null，调用方绝不回退点播接口（防止回弹回归）
+        assertNull(RemotePushRules.labelForPushTarget("unknown"))
+        assertNull(RemotePushRules.labelForPushTarget(""))
+        assertNull(RemotePushRules.labelForPushTarget(null))
+    }
+
+    @Test
+    fun classifyWallDanmakuMtranLlmKeepTheirOwnTargetsNotVod() {
+        for (t in listOf("wall", "danmaku", "mtran", "llm")) {
+            val d = RemotePushRules.classifyPushedSetting(
+                com.onefilm.android.tv.compose.bridge.PushedSetting("http://example.com/cfg", "", t)
+            )
+            assertEquals(t, d.target)
+            assertEquals(SettingKind.ADDRESS_DRAFT, d.kind)
+        }
+    }
+
+    @Test
     fun parseDanmakuReadsOptionalHeaderAndCurrentTime() {
         val d = RemotePushRules.parseDanmaku("[5.5,1,25,16711680] hello ", 60_000L)!!
         assertEquals(65_500L, d.timeMs)
