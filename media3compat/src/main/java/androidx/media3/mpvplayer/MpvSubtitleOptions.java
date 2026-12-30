@@ -1,5 +1,8 @@
 package androidx.media3.mpvplayer;
 
+import android.content.Context;
+import android.view.accessibility.CaptioningManager;
+
 import androidx.annotation.Nullable;
 
 import is.xyz.mpv.MPVLib;
@@ -47,12 +50,16 @@ public final class MpvSubtitleOptions {
     }
 
     public void apply() {
+        apply(null);
+    }
+
+    public void apply(@Nullable Context context) {
         try {
             MPVLib.INSTANCE.setPropertyDouble("sub-pos", position);
             MPVLib.INSTANCE.setPropertyDouble("secondary-sub-pos", secondarySubtitlePosition);
             float safeScale = scale > 0f ? scale : 1f;
             MPVLib.INSTANCE.setPropertyDouble("sub-scale", safeScale);
-            MPVLib.INSTANCE.setPropertyDouble("sub-scale-signs", safeScale);
+            MPVLib.INSTANCE.setPropertyDouble("secondary-sub-scale", safeScale);
 
             if (fontFamily != null && !fontFamily.isEmpty()) {
                 MPVLib.INSTANCE.setPropertyString("sub-font", fontFamily);
@@ -61,30 +68,76 @@ public final class MpvSubtitleOptions {
                 MPVLib.INSTANCE.setPropertyString("sub-fonts-dir", fontsDirectory);
             }
 
-            if (hasCustomStyle) {
-                // CaptionStyleCompat edgeType: 0 无 / 1 描边 / 2 投影 / 3 凸起 / 4 凹陷
-                String borderStyle = edgeType == 2 ? "border" : "outline-and-shadow";
-                MPVLib.INSTANCE.setPropertyString("sub-border-style", borderStyle);
-                MPVLib.INSTANCE.setPropertyString("sub-color", toMpvColor(textColor, 255));
-                MPVLib.INSTANCE.setPropertyString("sub-outline-color", toMpvColor(edgeColor, 255));
-                MPVLib.INSTANCE.setPropertyString("sub-back-color", toMpvColor(backgroundColor, edgeType == 2 || backgroundColor != 0 ? 255 : 0));
-                double outlineSize = edgeType == 1 || edgeType == 4 ? Math.max(0.5, edgeWidth * 2.0) : 0.0;
-                MPVLib.INSTANCE.setPropertyDouble("sub-outline-size", outlineSize);
-                MPVLib.INSTANCE.setPropertyDouble("sub-shadow-offset", edgeType == 2 || shadow > 0f ? Math.max(0.5, shadow * 2.0) : 0.0);
-                MPVLib.INSTANCE.setPropertyString("sub-ass-override", "force");
-            } else {
-                MPVLib.INSTANCE.setPropertyString("sub-ass-override", "scale");
+            boolean appliedSystem = false;
+            if (systemCaptionStyle && context != null) {
+                appliedSystem = applySystemStyle(context);
             }
+            if (!appliedSystem) {
+                if (hasCustomStyle || systemCaptionStyle) {
+                    applyEdgeStyle(textColor, backgroundColor, edgeType, edgeColor, edgeWidth, shadow);
+                } else if (backgroundColor != 0 && (backgroundColor >>> 24) > 0) {
+                    MPVLib.INSTANCE.setPropertyString("sub-border-style", "background-box");
+                    MPVLib.INSTANCE.setPropertyString("sub-back-color", toMpvColor(backgroundColor));
+                    MPVLib.INSTANCE.setPropertyDouble("sub-outline-size", 0.0);
+                    MPVLib.INSTANCE.setPropertyDouble("sub-shadow-offset", 0.0);
+                }
+            }
+
+            // 用户显式指定字体/颜色覆盖时覆盖 ASS 内嵌样式（force），否则保持片源原始排版（scale）
+            boolean force = hasCustomStyle || systemCaptionStyle || (fontFamily != null && !fontFamily.isEmpty());
+            MPVLib.INSTANCE.setPropertyString("sub-ass-override", force ? "force" : "scale");
             MPVLib.INSTANCE.setPropertyString("secondary-sub-ass-override", secondaryAssStyleOverride ? "yes" : "no");
         } catch (Throwable ignored) {
-            // 属性暂不可用（如播放器尚未初始化完成）时静默跳过，不影响播放主链路
+            // 属性暂不可用时静默跳过，不影响播放主链路
         }
     }
 
-    private static String toMpvColor(int color, int alphaOverride) {
-        int alpha = alphaOverride >= 0 ? alphaOverride : (color >>> 24);
-        // mpv 颜色格式为 #RRGGBBAA（alpha 在最后）
-        return String.format(Locale.ROOT, "#%06X%02X", color & 0xFFFFFF, alpha & 0xFF);
+    private boolean applySystemStyle(Context context) {
+        try {
+            CaptioningManager manager = (CaptioningManager) context.getSystemService(Context.CAPTIONING_SERVICE);
+            if (manager == null) return false;
+            CaptioningManager.CaptionStyle style = manager.getUserStyle();
+            applyEdgeStyle(style.foregroundColor, style.backgroundColor, style.edgeType,
+                    style.edgeColor, style.edgeType == 0 ? 0f : 1.2f, style.edgeType == 2 ? 0.8f : 0f);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void applyEdgeStyle(int fg, int bg, int type, int edge, float width, float shadowVal) {
+        // mpv 合法 border-style 仅 outline-and-shadow / opaque-box / background-box 三种
+        if (type == 2) {
+            // 投影：outline-and-shadow 模式下 back-color 兼作阴影颜色
+            MPVLib.INSTANCE.setPropertyString("sub-border-style", "outline-and-shadow");
+            MPVLib.INSTANCE.setPropertyString("sub-color", toMpvColor(fg));
+            MPVLib.INSTANCE.setPropertyString("sub-outline-color", toMpvColor(edge));
+            MPVLib.INSTANCE.setPropertyString("sub-back-color", toMpvColor(edge));
+            double outline = Math.max(0.5, width * 1.5);
+            MPVLib.INSTANCE.setPropertyDouble("sub-outline-size", outline);
+            MPVLib.INSTANCE.setPropertyDouble("sub-shadow-offset", Math.max(1.0, Math.abs(shadowVal) * 2.0));
+        } else if (type == 0 && (bg >>> 24) > 0) {
+            // 纯色无描边但设了背景色：走背景盒样式以呈现背景
+            MPVLib.INSTANCE.setPropertyString("sub-border-style", "background-box");
+            MPVLib.INSTANCE.setPropertyString("sub-color", toMpvColor(fg));
+            MPVLib.INSTANCE.setPropertyString("sub-back-color", toMpvColor(bg));
+            MPVLib.INSTANCE.setPropertyDouble("sub-outline-size", 0.0);
+            MPVLib.INSTANCE.setPropertyDouble("sub-shadow-offset", 0.0);
+        } else {
+            MPVLib.INSTANCE.setPropertyString("sub-border-style", "outline-and-shadow");
+            MPVLib.INSTANCE.setPropertyString("sub-color", toMpvColor(fg));
+            MPVLib.INSTANCE.setPropertyString("sub-outline-color", toMpvColor(edge));
+            MPVLib.INSTANCE.setPropertyString("sub-back-color", toMpvColor(0x00000000));
+            double outline = type == 0 ? 0.0 : Math.max(0.5, width * 2.0);
+            MPVLib.INSTANCE.setPropertyDouble("sub-outline-size", outline);
+            MPVLib.INSTANCE.setPropertyDouble("sub-shadow-offset", 0.0);
+        }
+    }
+
+    private static String toMpvColor(int color) {
+        // 保留颜色自带透明度；mpv OPT_COLOR 格式为 #RRGGBBAA（alpha 在最后）
+        int alpha = (color >>> 24) & 0xFF;
+        return String.format(Locale.ROOT, "#%06X%02X", color & 0xFFFFFF, alpha);
     }
 
     public static final class Builder {

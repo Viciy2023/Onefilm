@@ -90,6 +90,16 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
                 playerReady = true
                 markPlaybackEstablished()
                 splashHandler.removeCallbacks(playWatchdog)
+            } else if (playbackState == Player.STATE_BUFFERING) {
+                // 起播后中途卡缓冲重新武装 8s 线路看门狗，避免弱网无限转圈
+                playerReady = false
+                if (replayTitle.value == null && this@LivePlayerActivity::controller.isInitialized) {
+                    splashHandler.removeCallbacks(playWatchdog)
+                    splashHandler.postDelayed(playWatchdog, 8_000L)
+                }
+            } else if (playbackState == Player.STATE_ENDED) {
+                splashHandler.removeCallbacks(playWatchdog)
+                if (this@LivePlayerActivity::controller.isInitialized) controller.playbackEnded()
             }
         }
     }
@@ -838,6 +848,7 @@ class LivePlayerActivity : AppCompatActivity(), LivePlaybackHost {
             return
         }
         playbackKey = url
+        legacy.setLiveHint(replayTitle.value == null)
         // 新流已起播：清掉上一轮启动失败弹窗，避免自动换线成功后弹窗还挂着
         startupErrorState.value = null
         val startedAt = System.currentTimeMillis()

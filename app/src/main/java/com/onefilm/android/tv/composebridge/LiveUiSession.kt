@@ -199,6 +199,7 @@ class LiveUiSession(
     override fun toggleDecode() = legacy.toggleDecode()
     override fun cycleResizeMode() {
         resizeModeState.intValue = (resizeModeState.intValue + 1) % 5
+        (player as? androidx.media3.mpvplayer.MpvPlayer)?.setResizeMode(resizeModeState.intValue)
     }
     override fun cycleSubtitle() = Unit
     override fun cycleSubtitleScale() = Unit
@@ -209,8 +210,8 @@ class LiveUiSession(
     override fun toggleRepeat() = Unit
     override fun replay() = Unit
     override fun toggleRenderMode() = Unit
-    override fun shiftTextOffset(deltaMs: Long) = legacy.setTextOffset(deltaMs)
-    override fun shiftAudioOffset(deltaMs: Long) = legacy.setAudioOffset(deltaMs)
+    override fun shiftTextOffset(deltaMs: Long) = legacy.setTextOffset(legacy.textOffset() + deltaMs)
+    override fun shiftAudioOffset(deltaMs: Long) = legacy.setAudioOffset(legacy.audioOffset() + deltaMs)
 
     private fun res(id: Int): String = com.onefilm.android.tv.App.get().getString(id)
 

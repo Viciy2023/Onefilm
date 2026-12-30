@@ -83,17 +83,18 @@ fun buildPlayerMenu(
 ): List<PlayerMenuEntry> = buildList {
     fun s(id: Int, vararg args: Any): String = context.getString(id, *args)
     val defaultLabel = s(R.string.common_default)
-    // 外部 MPV runtime 未安装时不露出 MPV/引擎切换入口，避免点了被静默归回 Exo 的假按钮
+    // 内置 MPV 原生库可用时才露出引擎切换入口；Exo 引擎软解能力仍按 Exo 扩展库检测
     val mpvEngineAvailable = runCatching { session.legacyPlayer?.isMpvEngineAvailable() == true }.getOrDefault(false)
-    val softDecodeAvailable = runCatching { ComposeDependencies.settingsDataSource.isSoftDecodeAvailable() }.getOrDefault(false)
+    val softDecodeAvailable = (session.engineMpv && mpvEngineAvailable) ||
+        runCatching { ComposeDependencies.settingsDataSource.isSoftDecodeAvailable() }.getOrDefault(false)
 
     if (isLive) {
         // 直播与点播共用方案 A 底栏：上/下一频道由左侧 transport 承载，这里只放菜单项。
         // 顺序按用户指定：AI字幕 → 线路 → 画面 → 引擎 → 收藏 → 其它。
         // 直播不支持的项（音画偏移 / 音轨 / 视频轨 / 视频输出 / 重播）不放入菜单。
         val aiBridge = ComposeDependencies.aiSubtitle
-        // MPV 内核无 PCM 抽头音源，不展示点了也无法识别的 AI 字幕入口
-        if (aiBridge != null && !session.engineMpv) {
+        // 内置 MPV 已通过原生 PCM 旁路支持 AI 字幕音频源，直播与点播一致开放入口（LITE 无 aiBridge 自动隐藏）
+        if (aiBridge != null) {
             add(PlayerMenuEntry(s(R.string.player_ai_subtitle), actions.onOpenAiPanel != null, MenuGlyph.Ai) { actions.onOpenAiPanel?.invoke() })
         }
         add(
@@ -241,7 +242,13 @@ fun buildPlayerMenu(
     if (softDecodeAvailable) {
         add(PlayerMenuEntry(s(R.string.player_decode, session.decodeLabel), glyph = MenuGlyph.Decode) { session.toggleDecode() })
     }
-    add(PlayerMenuEntry(s(R.string.player_render, session.renderLabel), glyph = MenuGlyph.Render) { session.toggleRenderMode() })
+    add(PlayerMenuEntry(s(R.string.player_render, session.renderLabel), glyph = MenuGlyph.Render) {
+        if (session.engineMpv) {
+            android.widget.Toast.makeText(context, "MPV 引擎固定使用 Surface 输出", android.widget.Toast.LENGTH_SHORT).show()
+        } else {
+            session.toggleRenderMode()
+        }
+    })
     add(
         PlayerMenuEntry(
             s(R.string.player_audio_track, session.audioLabel.ifBlank { defaultLabel }),

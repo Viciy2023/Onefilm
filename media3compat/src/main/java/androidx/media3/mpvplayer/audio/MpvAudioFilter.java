@@ -46,16 +46,21 @@ public final class MpvAudioFilter {
             return this;
         }
 
+        /** volume 参数为线性振幅增益（1.0 为中性不变；绝不产生 0 音量）。 */
         public Builder addVolume(String id, double volume) {
-            if (Math.abs(volume - 1.0) > 0.001) {
-                lavfiFilters.add(String.format(Locale.ROOT, "volume=%.4f", Math.max(0.0, volume)));
+            // 非法 0 或负增益按中性处理，绝不注入近零音量；有效衰减最低不低于 0.01（-40dB）
+            double clamped = volume <= 0.0 ? 1.0 : Math.max(0.01, Math.min(100.0, volume));
+            if (Math.abs(clamped - 1.0) > 0.001) {
+                lavfiFilters.add(String.format(Locale.ROOT, "volume=%.4f", clamped));
             }
             return this;
         }
 
-        public Builder addEqualizer(String id, double frequencyKhz, double gain) {
+        /** 均衡器频段：frequencyHz 为实际中心频率（Hz，例如 32..16000），gain 单位 dB。 */
+        public Builder addEqualizer(String id, double frequencyHz, double gain) {
             if (Math.abs(gain) > 0.05) {
-                lavfiFilters.add(String.format(Locale.ROOT, "equalizer=f=%.0f:width_type=o:w=1.4:g=%.2f", frequencyKhz * 1000.0, gain));
+                double f = Math.max(10.0, Math.min(22000.0, frequencyHz));
+                lavfiFilters.add(String.format(Locale.ROOT, "equalizer=f=%.0f:width_type=o:w=1.4:g=%.2f", f, gain));
             }
             return this;
         }
@@ -66,35 +71,57 @@ public final class MpvAudioFilter {
         }
 
         public Builder addRuntimeChannelMix(String id, float[][] mix) {
-            // 声道混合矩阵仅在与恒等矩阵不同时尝试转换（常见场景为立体声互换/单声道化）
-            if (mix == null || mix.length == 0) return this;
+            String pan = buildPanExpression(mix);
+            if (pan != null) lavfiFilters.add(pan);
+            return this;
+        }
+
+        /** 将非恒等矩阵转为 FFmpeg `pan` 滤镜字符串；恒等矩阵返回 null。 */
+        public static String buildPanExpression(float[][] mix) {
+            if (mix == null || mix.length == 0 || mix[0].length == 0) return null;
             int rows = mix.length;
             int cols = mix[0].length;
-            boolean identity = true;
-            for (int r = 0; r < rows; r++) {
-                for (int c = 0; c < mix[r].length; c++) {
+            boolean identity = rows == cols;
+            for (int r = 0; r < rows && identity; r++) {
+                for (int c = 0; c < cols; c++) {
                     float expected = r == c ? 1.0f : 0.0f;
                     if (Math.abs(mix[r][c] - expected) > 0.01f) {
                         identity = false;
                         break;
                     }
                 }
-                if (!identity) break;
             }
-            if (identity) return this;
-            if (rows == 2 && cols >= 2) {
-                lavfiFilters.add(String.format(Locale.ROOT, "pan=stereo|c0=%.3f*c0+%.3f*c1|c1=%.3f*c0+%.3f*c1",
-                        mix[0][0], cols > 1 ? mix[0][1] : 0f,
-                        mix[1][0], cols > 1 ? mix[1][1] : 0f));
-            } else if (rows == 1 && cols >= 1) {
-                StringBuilder expr = new StringBuilder("pan=mono|");
+            if (identity) return null;
+            String layout = layoutForRows(rows);
+            if (layout == null) return null;
+            StringBuilder sb = new StringBuilder("pan=").append(layout);
+            for (int r = 0; r < rows; r++) {
+                sb.append('|').append("c").append(r).append('=');
+                boolean first = true;
                 for (int c = 0; c < cols; c++) {
-                    if (c > 0) expr.append('+');
-                    expr.append(String.format(Locale.ROOT, "%.3f*c%d", mix[0][c], c));
+                    float coef = mix[r][c];
+                    if (Math.abs(coef) < 0.001f) continue;
+                    if (!first) sb.append('+');
+                    sb.append(String.format(Locale.ROOT, "%.3f*c%d", coef, c));
+                    first = false;
                 }
-                lavfiFilters.add(expr.toString());
+                if (first) sb.append("0.0*c0");
             }
-            return this;
+            return sb.toString();
+        }
+
+        private static String layoutForRows(int rows) {
+            switch (rows) {
+                case 1: return "mono";
+                case 2: return "stereo";
+                case 3: return "2.1";
+                case 4: return "quad";
+                case 5: return "5.0";
+                case 6: return "5.1";
+                case 7: return "6.1";
+                case 8: return "7.1";
+                default: return null;
+            }
         }
 
         public MpvAudioFilter build() {

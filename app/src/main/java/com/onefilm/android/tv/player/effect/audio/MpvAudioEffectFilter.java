@@ -10,15 +10,14 @@ public final class MpvAudioEffectFilter {
         if (!config.hasEffect()) return MpvAudioFilter.EMPTY;
         MpvAudioFilter.Builder builder = new MpvAudioFilter.Builder();
         PanMix panMix = new PanMix(channelCount);
-        boolean hasBands = config.hasBands();
         appendCenterGain(panMix, config, channelCount);
         appendChannelMode(panMix, config.getChannelMode(), channelCount);
         appendBalance(panMix, config.getBalance(), config.getChannelMode(), channelCount);
         panMix.appendTo(builder);
         appendLoudness(builder, config.isLoudnessEnabled());
         appendStability(builder, config);
-        appendVolume(builder, "boost", config.getBoost(), hasBands);
-        appendVolume(builder, "preamp", config.getPreamp(), hasBands);
+        appendVolume(builder, "boost", config.getBoostGain());
+        appendVolume(builder, "preamp", config.getPreampGain());
         appendEqualizer(builder, config.getLevels());
         appendLimiter(builder, config.shouldLimitOutput(channelCount));
         return builder.build();
@@ -56,13 +55,18 @@ public final class MpvAudioEffectFilter {
         builder.addCompressor("stability", threshold, ratio, makeup, mix);
     }
 
-    private static void appendVolume(MpvAudioFilter.Builder builder, String id, int level, boolean hasBands) {
-        if (hasBands || level != 0) builder.addVolume(id, level / 100.0);
+    private static void appendVolume(MpvAudioFilter.Builder builder, String id, double linearGain) {
+        // 直接传 AudioEffectConfig 计算好的线性振幅增益（10^(centiDb/2000)），不再把 dB 数误当线性倍数
+        builder.addVolume(id, linearGain);
     }
 
     private static void appendEqualizer(MpvAudioFilter.Builder builder, short[] levels) {
         int count = Math.min(levels.length, AudioEffectBands.STANDARD.getCount());
-        for (int i = 0; i < count; i++) builder.addEqualizer("eq" + i, AudioEffectBands.STANDARD.getCenterFrequency(i) / 1000, levels[i] / 100.0);
+        for (int i = 0; i < count; i++) {
+            // getCenterFrequency 返回毫赫兹（32_000 = 32Hz），除以 1000 后即为实际 Hz 频率（32..16000）
+            double frequencyHz = AudioEffectBands.STANDARD.getCenterFrequency(i) / 1000.0;
+            builder.addEqualizer("eq" + i, frequencyHz, levels[i] / 100.0);
+        }
     }
 
     private static void appendLimiter(MpvAudioFilter.Builder builder, boolean enabled) {

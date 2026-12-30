@@ -104,10 +104,12 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Override
     public void start(PlaySpec spec, long startPositionMs) {
         this.spec = spec;
+        player.setLiveStream(spec.isLive());
         startInternal(startPositionMs);
     }
 
     private void startInternal(long startPositionMs) {
+        player.setAudioPassthrough(com.onefilm.android.tv.setting.DecodeSetting.isAudioPassThrough());
         effect.applyVideoEffect();
         effect.clearAudioEffect();
         player.setMediaItem(MediaItemFactory.from(spec), startPositionMs);
@@ -133,7 +135,8 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     public ErrorAction handleError(PlaybackException e) {
         return switch (e.errorCode) {
             case PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED, PlaybackException.ERROR_CODE_DECODING_FAILED -> ErrorAction.DECODE;
-            case PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> retryHls();
+            // MPV loadfile 不消费 mimeType，伪改 HLS 格式重试无效；交给上层错误换线/自动重试并重新挂超时
+            case PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> ErrorAction.FATAL;
             default -> ErrorAction.FATAL;
         };
     }

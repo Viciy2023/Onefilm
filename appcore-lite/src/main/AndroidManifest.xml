@@ -8,7 +8,7 @@
       它们只在「对应功能真正被调用」时才会碰到新 API，所以用 overrideLibrary
       放行清单检查；`:app` 的构建配置保持不变。
     -->
-    <uses-sdk tools:overrideLibrary="com.fongmi.hook,com.fongmi.android.tv.quickjs,com.onefilm.android.tv.core,com.onefilm.android.tv.adblock,com.github.catvod.crawler,com.onefilm.media3compat,com.onefilm.android.tv.mpv.api,com.onefilm.android.tv.runtime.mpv" />
+    <uses-sdk tools:overrideLibrary="com.fongmi.hook,com.fongmi.android.tv.quickjs,com.onefilm.android.tv.core,com.onefilm.android.tv.adblock,com.github.catvod.crawler,com.onefilm.media3compat" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

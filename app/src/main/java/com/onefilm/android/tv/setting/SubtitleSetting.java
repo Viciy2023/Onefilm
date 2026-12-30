@@ -132,8 +132,24 @@ public class SubtitleSetting {
         return Prefers.getInt("subtitle_foreground_color", DEFAULT_TEXT_COLOR);
     }
 
+    private static final java.util.List<Runnable> styleListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void addStyleListener(Runnable listener) {
+        if (listener != null && !styleListeners.contains(listener)) styleListeners.add(listener);
+    }
+
+    public static void removeStyleListener(Runnable listener) {
+        styleListeners.remove(listener);
+    }
+
     public static void notifyStyleChanged() {
         com.onefilm.android.tv.player.subtitle.OutlineSubtitleView.refreshAll();
+        for (Runnable listener : styleListeners) {
+            try {
+                listener.run();
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     public static void putTextColor(int color) {

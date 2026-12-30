@@ -1,7 +1,6 @@
 package androidx.media3.mpvplayer;
 
 import android.content.Context;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -101,6 +100,11 @@ public class MpvPlayer extends SimpleBasePlayer {
     private long positionAnchorElapsed;
     private long durationMs;
     private long pendingStartPositionMs = C.TIME_UNSET;
+    private boolean hasPendingSeek;
+    private boolean notifyFirstFrame;
+    private boolean liveStream;
+    private int resizeMode = 0;
+    private boolean audioPassthrough;
     private PlaybackException playerError;
     private int repeatMode = Player.REPEAT_MODE_OFF;
     private PlaybackParameters playbackParameters = PlaybackParameters.DEFAULT;
@@ -109,6 +113,7 @@ public class MpvPlayer extends SimpleBasePlayer {
     private VideoSize videoSize = VideoSize.UNKNOWN;
     private int videoWidth;
     private int videoHeight;
+    private int loadCount;
     private int audioChannelCount = 2;
     private long audioOffsetMs;
     private long textOffsetMs;
@@ -173,7 +178,9 @@ public class MpvPlayer extends SimpleBasePlayer {
         this.handler = new Handler(looper);
         this.decode = decode;
         this.config = config;
-        this.currentSubtitleOptions = null;
+        this.currentSubtitleOptions = config != null ? config.getSubtitleOptions() : null;
+        this.audioPassthrough = config != null && config.getAndroidOptions() != null
+                && config.getAndroidOptions().isAudioPassthroughEnabled();
         boolean ok = MpvCore.ensureInitialized(appContext, config, decode);
         this.initFailed = !ok;
         if (ok) {
@@ -203,15 +210,16 @@ public class MpvPlayer extends SimpleBasePlayer {
     @Override
     protected State getState() {
         MediaItem item = playlist.isEmpty() ? MediaItem.EMPTY : playlist.get(Math.min(currentIndex, playlist.size() - 1));
-        long durationUs = durationMs > 0 ? durationMs * 1000L : C.TIME_UNSET;
+        long durationUs = liveStream ? C.TIME_UNSET : (durationMs > 0 ? durationMs * 1000L : C.TIME_UNSET);
         SimpleBasePlayer.PeriodData period = new SimpleBasePlayer.PeriodData.Builder(item)
                 .setDurationUs(durationUs)
                 .build();
         SimpleBasePlayer.MediaItemData data = new SimpleBasePlayer.MediaItemData.Builder("mpv-current")
                 .setMediaItem(item)
                 .setDurationUs(durationUs)
-                .setIsSeekable(durationMs > 0)
-                .setIsDynamic(durationMs <= 0 && fileLoaded)
+                .setIsSeekable(!liveStream && durationMs > 0)
+                .setIsDynamic(liveStream || (durationMs <= 0 && fileLoaded))
+                .setLiveConfiguration(liveStream ? new MediaItem.LiveConfiguration.Builder().build() : null)
                 .setTracks(buildTracks())
                 .setPeriods(Collections.singletonList(period))
                 .build();
@@ -257,6 +265,7 @@ public class MpvPlayer extends SimpleBasePlayer {
                 .setTrackSelectionParameters(trackSelectionParameters)
                 .setVolume(volume)
                 .setVideoSize(videoSize)
+                .setNewlyRenderedFirstFrame(takeFirstFrameFlag())
                 .setPlaylist(Collections.singletonList(data))
                 .setCurrentMediaItemIndex(0)
                 .setContentPositionMs(this::getContentPositionInternal)
@@ -277,13 +286,39 @@ public class MpvPlayer extends SimpleBasePlayer {
         return playWhenReady && playbackState == Player.STATE_READY;
     }
 
+    private boolean isActiveOwner() {
+        return !released && !initFailed && core.isActivePlayer(this);
+    }
+
+    private synchronized boolean takeFirstFrameFlag() {
+        boolean v = notifyFirstFrame;
+        notifyFirstFrame = false;
+        return v;
+    }
+
+    private void markReadyWithFirstFrame() {
+        if (!fileLoaded || playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) return;
+        boolean firstTimeReady = playbackState != Player.STATE_READY;
+        playbackState = Player.STATE_READY;
+        if (firstTimeReady) notifyFirstFrame = true;
+        positionAnchorElapsed = SystemClock.elapsedRealtime();
+        handler.removeCallbacks(progressTicker);
+        if (playWhenReady) handler.postDelayed(progressTicker, PROGRESS_TICK_MS);
+        invalidateState();
+    }
+
     // ---- Player command handlers ----
 
     @Override
     protected ListenableFuture<?> handleSetPlayWhenReady(boolean playWhenReady) {
         if (released) return Futures.immediateVoidFuture();
         this.playWhenReady = playWhenReady;
-        if (!initFailed) {
+        if (isActiveOwner()) {
+            if (playWhenReady && playbackState == Player.STATE_ENDED && fileLoaded) {
+                positionMs = 0;
+                MPVLib.INSTANCE.command(new String[]{"seek", "0", "absolute"});
+                playbackState = Player.STATE_READY;
+            }
             MPVLib.INSTANCE.setPropertyBoolean("pause", !playWhenReady);
         }
         if (playbackState == Player.STATE_READY) {
@@ -315,35 +350,136 @@ public class MpvPlayer extends SimpleBasePlayer {
         if (mediaItems != null) playlist.addAll(mediaItems);
         currentIndex = playlist.isEmpty() ? 0 : (startIndex >= 0 && startIndex < playlist.size() ? startIndex : 0);
         pendingStartPositionMs = startPositionMs != C.TIME_UNSET && startPositionMs > 0 ? startPositionMs : 0L;
+        hasPendingSeek = false;
         positionMs = Math.max(0L, startPositionMs == C.TIME_UNSET ? 0L : startPositionMs);
         positionAnchorElapsed = SystemClock.elapsedRealtime();
         durationMs = 0;
         fileLoaded = false;
+        // 只在这里更新状态，不在此处 loadfile——加载统一由随后紧接的 handlePrepare 执行一次，杜绝双 loadfile
         playbackState = Player.STATE_IDLE;
-        // 若已处于 prepare 状态（例如直接切换媒体项），立即重新加载
-        if (prepared) {
-            playbackState = Player.STATE_BUFFERING;
-            if (!initFailed) loadCurrentMediaItem();
+        invalidateState();
+        return Futures.immediateVoidFuture();
+    }
+
+    @Override
+    protected ListenableFuture<?> handleAddMediaItems(int index, List<MediaItem> mediaItems) {
+        if (released || mediaItems == null || mediaItems.isEmpty()) return Futures.immediateVoidFuture();
+        int insertAt = Math.max(0, Math.min(index, playlist.size()));
+        if (playlist.isEmpty()) {
+            playlist.addAll(mediaItems);
+            currentIndex = 0;
+        } else {
+            playlist.addAll(insertAt, mediaItems);
+            if (insertAt <= currentIndex) currentIndex += mediaItems.size();
         }
         invalidateState();
         return Futures.immediateVoidFuture();
     }
 
     @Override
+    protected ListenableFuture<?> handleRemoveMediaItems(int fromIndex, int toIndex) {
+        if (released) return Futures.immediateVoidFuture();
+        int from = Math.max(0, Math.min(fromIndex, playlist.size()));
+        int to = Math.max(from, Math.min(toIndex, playlist.size()));
+        boolean affectsCurrent = from <= currentIndex && to > currentIndex;
+        if (from < to) playlist.subList(from, to).clear();
+        if (playlist.isEmpty()) {
+            clearLocalPlaybackState();
+            stopNativeIfOwner();
+        } else {
+            if (currentIndex >= playlist.size()) currentIndex = playlist.size() - 1;
+            if (affectsCurrent) {
+                pendingStartPositionMs = 0L;
+                hasPendingSeek = false;
+                if (prepared) {
+                    fileLoaded = false;
+                    playbackState = Player.STATE_BUFFERING;
+                    if (isActiveOwner()) loadCurrentMediaItem();
+                } else {
+                    playbackState = Player.STATE_IDLE;
+                }
+            }
+        }
+        invalidateState();
+        return Futures.immediateVoidFuture();
+    }
+
+    @Override
+    protected ListenableFuture<?> handleReplaceMediaItems(int fromIndex, int toIndex, List<MediaItem> mediaItems) {
+        if (released || mediaItems == null) return Futures.immediateVoidFuture();
+        int from = Math.max(0, Math.min(fromIndex, playlist.size()));
+        int to = Math.max(from, Math.min(toIndex, playlist.size()));
+        if (from < to) playlist.subList(from, to).clear();
+        playlist.addAll(from, mediaItems);
+        if (playlist.isEmpty()) {
+            clearLocalPlaybackState();
+            stopNativeIfOwner();
+        } else {
+            if (currentIndex < from) {
+                // 当前项仍在后方，位置偏移不变
+            } else if (currentIndex < to || currentIndex >= playlist.size()) {
+                currentIndex = Math.min(from, playlist.size() - 1);
+                pendingStartPositionMs = 0L;
+                hasPendingSeek = false;
+                if (prepared && isActiveOwner()) {
+                    fileLoaded = false;
+                    playbackState = Player.STATE_BUFFERING;
+                    loadCurrentMediaItem();
+                }
+            }
+        }
+        invalidateState();
+        return Futures.immediateVoidFuture();
+    }
+
+    private void clearLocalPlaybackState() {
+        playlist.clear();
+        currentIndex = 0;
+        fileLoaded = false;
+        playbackState = Player.STATE_IDLE;
+        playWhenReady = false;
+        positionMs = 0;
+        durationMs = 0;
+        videoSize = VideoSize.UNKNOWN;
+        videoWidth = 0;
+        videoHeight = 0;
+        playerError = null;
+        pendingStartPositionMs = C.TIME_UNSET;
+        hasPendingSeek = false;
+    }
+
+    private void stopNativeIfOwner() {
+        handler.removeCallbacks(progressTicker);
+        if (isActiveOwner()) {
+            try {
+                MPVLib.INSTANCE.setAudioPcmCapture(false);
+                MPVLib.INSTANCE.command(new String[]{"stop"});
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    @Override
     protected ListenableFuture<?> handleSeek(int mediaItemIndex, long posMs, int seekCommand) {
-        if (released || initFailed) return Futures.immediateVoidFuture();
+        if (!isActiveOwner()) return Futures.immediateVoidFuture();
+        // 纯直播流不允许绝对位置 seek，防止误触发回放跳转把直播跳飞
+        if (liveStream) return Futures.immediateVoidFuture();
         long target = posMs == C.TIME_UNSET ? 0L : Math.max(0L, posMs);
         positionMs = target;
         positionAnchorElapsed = SystemClock.elapsedRealtime();
         if (playbackState == Player.STATE_ENDED) playbackState = Player.STATE_READY;
-        if (fileLoaded) {
+        if (!fileLoaded) {
+            // 文件头尚未加载完时排队到 FILE_LOADED 再执行（投屏续播/用户起播即拖进度不丢失）
+            pendingStartPositionMs = target;
+            hasPendingSeek = true;
+        } else {
             MPVLib.INSTANCE.command(new String[]{"seek", String.format(Locale.ROOT, "%.3f", target / 1000.0), "absolute+exact"});
             if (isPcmRunning()) {
-                // setAudioPcmCapture(true) 在 C++ 内部会 reset PCM 队列
                 MPVLib.INSTANCE.setAudioPcmCapture(true);
                 notifyPcmReset();
             }
         }
+        invalidateState();
         return Futures.immediateVoidFuture();
     }
 
@@ -362,14 +498,14 @@ public class MpvPlayer extends SimpleBasePlayer {
         } else if (videoOutput instanceof Surface) {
             surface = (Surface) videoOutput;
         }
-        core.setPlayerViewSurface(surface);
+        core.setPlayerViewSurface(this, surface);
         return Futures.immediateVoidFuture();
     }
 
     @Override
     protected ListenableFuture<?> handleClearVideoOutput(@Nullable Object videoOutput) {
         if (released || initFailed) return Futures.immediateVoidFuture();
-        core.setPlayerViewSurface(null);
+        core.setPlayerViewSurface(this, null);
         return Futures.immediateVoidFuture();
     }
 
@@ -377,10 +513,7 @@ public class MpvPlayer extends SimpleBasePlayer {
     protected ListenableFuture<?> handleStop() {
         handler.removeCallbacks(progressTicker);
         handler.removeCallbacks(trackRefreshRunnable);
-        if (!initFailed) {
-            MPVLib.INSTANCE.setAudioPcmCapture(false);
-            MPVLib.INSTANCE.command(new String[]{"stop"});
-        }
+        stopNativeIfOwner();
         fileLoaded = false;
         playbackState = Player.STATE_IDLE;
         playWhenReady = false;
@@ -414,7 +547,7 @@ public class MpvPlayer extends SimpleBasePlayer {
     @Override
     protected ListenableFuture<?> handleSetPlaybackParameters(PlaybackParameters parameters) {
         playbackParameters = parameters;
-        if (!released && !initFailed) {
+        if (isActiveOwner()) {
             MPVLib.INSTANCE.setPropertyDouble("speed", parameters.speed);
         }
         positionAnchorElapsed = SystemClock.elapsedRealtime();
@@ -433,7 +566,7 @@ public class MpvPlayer extends SimpleBasePlayer {
     @Override
     protected ListenableFuture<?> handleSetVolume(float volume) {
         this.volume = Math.max(0f, Math.min(1f, volume));
-        if (!released && !initFailed) {
+        if (isActiveOwner()) {
             MPVLib.INSTANCE.setPropertyDouble("volume", this.volume * 100.0);
         }
         invalidateState();
@@ -441,55 +574,54 @@ public class MpvPlayer extends SimpleBasePlayer {
     }
 
     private void applyRepeatMode() {
-        if (initFailed) return;
+        if (!isActiveOwner()) return;
         MPVLib.INSTANCE.setPropertyString("loop-file", repeatMode == Player.REPEAT_MODE_ONE ? "inf" : "no");
     }
 
     @Override
     protected ListenableFuture<?> handleSetTrackSelectionParameters(TrackSelectionParameters parameters) {
         this.trackSelectionParameters = parameters;
-        if (!released && !initFailed) {
-            if (parameters.disabledTrackTypes.contains(C.TRACK_TYPE_AUDIO)) {
-                MPVLib.INSTANCE.setPropertyString("aid", "no");
-            }
-            if (parameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) {
-                MPVLib.INSTANCE.setPropertyString("sid", "no");
-            }
-            if (!parameters.preferredTextLanguages.isEmpty()) {
-                StringBuilder slang = new StringBuilder();
-                for (int i = 0; i < parameters.preferredTextLanguages.size(); i++) {
-                    if (i > 0) slang.append(',');
-                    slang.append(parameters.preferredTextLanguages.get(i));
-                }
-                MPVLib.INSTANCE.setPropertyString("slang", slang.toString());
-            }
-
-            boolean matchedTextOverride = false;
-            for (TrackSelectionOverride override : parameters.overrides.values()) {
-                TrackGroup group = override.mediaTrackGroup;
-                String groupId = group != null && group.id != null ? group.id : "";
-                int trackId = extractTrackIdFromGroup(group, override, groupId);
-                if (groupId.startsWith("mpv-a-")) {
-                    MPVLib.INSTANCE.setPropertyString("aid", trackId >= 0 ? String.valueOf(trackId) : "no");
-                    selectedAudioId = trackId;
-                } else if (groupId.startsWith("mpv-s-")) {
-                    MPVLib.INSTANCE.setPropertyString("sid", trackId >= 0 ? String.valueOf(trackId) : "no");
-                    selectedSubId = trackId;
-                    primaryOverride = trackId >= 0 ? override : null;
-                    matchedTextOverride = true;
-                } else if (groupId.startsWith("mpv-v-") && trackId >= 0) {
-                    MPVLib.INSTANCE.setPropertyString("vid", String.valueOf(trackId));
-                    selectedVideoId = trackId;
-                }
-            }
-            if (!matchedTextOverride && parameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) {
-                primaryOverride = null;
-            }
+        if (isActiveOwner()) {
+            applyTrackSelectionToNative(parameters);
+            // 同步刷新一次选中态，确保调用方紧接着读 tracks() 就能看到新标签
+            refreshTracksFromMpv();
             handler.removeCallbacks(trackRefreshRunnable);
-            handler.postDelayed(trackRefreshRunnable, 120);
+            handler.postDelayed(trackRefreshRunnable, 300);
         }
         invalidateState();
         return Futures.immediateVoidFuture();
+    }
+
+    private void applyTrackSelectionToNative(TrackSelectionParameters parameters) {
+        boolean audioDisabled = parameters.disabledTrackTypes.contains(C.TRACK_TYPE_AUDIO);
+        boolean textDisabled = parameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
+        MPVLib.INSTANCE.setPropertyString("aid", audioDisabled ? "no" : "auto");
+        MPVLib.INSTANCE.setPropertyString("sid", textDisabled ? "no" : "auto");
+        if (!parameters.preferredTextLanguages.isEmpty()) {
+            StringBuilder slang = new StringBuilder();
+            for (int i = 0; i < parameters.preferredTextLanguages.size(); i++) {
+                if (i > 0) slang.append(',');
+                slang.append(parameters.preferredTextLanguages.get(i));
+            }
+            MPVLib.INSTANCE.setPropertyString("slang", slang.toString());
+        }
+
+        for (TrackSelectionOverride override : parameters.overrides.values()) {
+            TrackGroup group = override.mediaTrackGroup;
+            String groupId = group != null && group.id != null ? group.id : "";
+            int trackId = extractTrackIdFromGroup(group, override, groupId);
+            if (groupId.startsWith("mpv-a-")) {
+                MPVLib.INSTANCE.setPropertyString("aid", trackId >= 0 ? String.valueOf(trackId) : "no");
+                selectedAudioId = trackId;
+            } else if (groupId.startsWith("mpv-s-")) {
+                MPVLib.INSTANCE.setPropertyString("sid", trackId >= 0 ? String.valueOf(trackId) : "no");
+                selectedSubId = trackId;
+                primaryOverride = trackId >= 0 ? override : null;
+            } else if (groupId.startsWith("mpv-v-") && trackId >= 0) {
+                MPVLib.INSTANCE.setPropertyString("vid", String.valueOf(trackId));
+                selectedVideoId = trackId;
+            }
+        }
     }
 
     private static int extractTrackIdFromGroup(TrackGroup group, TrackSelectionOverride override, String groupId) {
@@ -515,45 +647,60 @@ public class MpvPlayer extends SimpleBasePlayer {
             return;
         }
         String url = item.localConfiguration.uri.toString();
+        if (!isActiveOwner()) return;
         applyHttpHeaders(item);
+        if (config != null) {
+            config.applyPlaybackSessionOptions();
+            config.applyPostInitOptions(decode);
+        }
+        applyResizeMode();
+        applyRepeatMode();
+        applyAudioDelay();
+        applyTextDelay();
         positionAnchorElapsed = SystemClock.elapsedRealtime();
         MPVLib.INSTANCE.setPropertyBoolean("pause", !playWhenReady);
+        loadCount++;
         MPVLib.INSTANCE.command(new String[]{"loadfile", url, "replace"});
+    }
+
+    /** 诊断计数：实际下发到 libmpv 的 loadfile 次数（用于验证单次起播只发一次加载）。 */
+    public int getLoadCount() {
+        return loadCount;
     }
 
     private void applyHttpHeaders(MediaItem item) {
         try {
             if (item.localConfiguration == null) return;
             Bundle extras = item.requestMetadata != null ? item.requestMetadata.extras : null;
-            StringBuilder headerLines = new StringBuilder();
+            MPVLib.INSTANCE.setPropertyString("referrer", "");
+            MPVLib.INSTANCE.command(new String[]{"change-list", "http-header-fields", "clear"});
             if (extras != null) {
                 for (String key : extras.keySet()) {
                     Object val = extras.get(key);
                     if (val == null) continue;
                     String value = String.valueOf(val);
                     if (TextUtils.isEmpty(value)) continue;
-                    if ("user-agent".equalsIgnoreCase(key)) {
+                    if ("user-agent".equalsIgnoreCase(key) || "ua".equalsIgnoreCase(key)) {
                         MPVLib.INSTANCE.setPropertyString("user-agent", value);
                     } else if ("referer".equalsIgnoreCase(key) || "referrer".equalsIgnoreCase(key)) {
                         MPVLib.INSTANCE.setPropertyString("referrer", value);
                     } else {
-                        if (headerLines.length() > 0) headerLines.append(',');
-                        headerLines.append(key).append(": ").append(value);
+                        // change-list 逐项追加，避免 Cookie 等值中含逗号时被 mpv 列表解析拆断
+                        MPVLib.INSTANCE.command(new String[]{"change-list", "http-header-fields", "append", key + ": " + value});
                     }
                 }
             }
-            // http-header-fields 为 mpv 逗号分隔列表选项
-            MPVLib.INSTANCE.setPropertyString("http-header-fields", headerLines.toString());
         } catch (Throwable t) {
             Log.w(TAG, "设置请求头失败: " + t);
         }
     }
 
     private void onFileLoadedInternal() {
-        if (released) return;
+        if (!isActiveOwner()) return;
         fileLoaded = true;
         playerError = null;
-        playbackState = Player.STATE_READY;
+        // 只代表容器头已打开，先维持 BUFFERING；等 PLAYBACK_RESTART 或首个 time-pos 才真正 READY 并取消超时
+        playbackState = Player.STATE_BUFFERING;
 
         try {
             Double dur = MPVLib.INSTANCE.getPropertyDouble("duration");
@@ -568,23 +715,20 @@ public class MpvPlayer extends SimpleBasePlayer {
         } catch (Throwable ignored) {
         }
 
+        applyTrackSelectionToNative(trackSelectionParameters);
         refreshTracksFromMpv();
         applyAudioDelay();
         applyTextDelay();
         applyRepeatMode();
-        if (config != null) {
-            config.applySubtitleOptions();
-            if (config.getAndroidOptions() != null) {
-                audioOutputListenerSafe();
-            }
-        } else if (currentSubtitleOptions != null) {
-            currentSubtitleOptions.apply();
+        applyResizeMode();
+        if (currentSubtitleOptions != null) {
+            currentSubtitleOptions.apply(appContext);
         }
-        applyAudioFilterInternal();
+        if (!audioPassthrough) applyAudioFilterInternal();
         applyExternalSubtitles();
 
-        if (pendingStartPositionMs != C.TIME_UNSET && pendingStartPositionMs > 0) {
-            long startMs = pendingStartPositionMs;
+        if ((pendingStartPositionMs != C.TIME_UNSET && pendingStartPositionMs > 0) || hasPendingSeek) {
+            long startMs = Math.max(0L, pendingStartPositionMs == C.TIME_UNSET ? 0L : pendingStartPositionMs);
             positionMs = startMs;
             positionAnchorElapsed = SystemClock.elapsedRealtime();
             MPVLib.INSTANCE.command(new String[]{"seek", String.format(Locale.ROOT, "%.3f", startMs / 1000.0), "absolute+exact"});
@@ -593,6 +737,7 @@ public class MpvPlayer extends SimpleBasePlayer {
             positionAnchorElapsed = SystemClock.elapsedRealtime();
         }
         pendingStartPositionMs = C.TIME_UNSET;
+        hasPendingSeek = false;
 
         if (isPcmRunning()) {
             MPVLib.INSTANCE.setAudioPcmCapture(true);
@@ -712,14 +857,18 @@ public class MpvPlayer extends SimpleBasePlayer {
             groups.add(toGroup("mpv-a-" + t.id, fb.build(), t.id == selectedAudioId));
         }
         for (MpvTrack t : subTracks) {
-            androidx.media3.common.Format.Builder fb = new androidx.media3.common.Format.Builder()
-                    .setId("mpv-s-" + t.id)
-                    .setLanguage(emptyToNull(t.lang))
-                    .setLabel(emptyToNull(t.title))
-                    .setSampleMimeType(MimeTypes.TEXT_SSA);
-            groups.add(toGroup("mpv-s-" + t.id, fb.build(), t.id == selectedSubId));
+            groups.add(toSubGroup(t));
         }
         return groups.isEmpty() ? Tracks.EMPTY : new Tracks(groups);
+    }
+
+    private Tracks.Group toSubGroup(MpvTrack t) {
+        androidx.media3.common.Format.Builder fb = new androidx.media3.common.Format.Builder()
+                .setId("mpv-s-" + t.id)
+                .setLanguage(emptyToNull(t.lang))
+                .setLabel(emptyToNull(t.title))
+                .setSampleMimeType(MimeTypes.TEXT_SSA);
+        return toGroup("mpv-s-" + t.id, fb.build(), t.id == selectedSubId);
     }
 
     private static Tracks.Group toGroup(String id, androidx.media3.common.Format format, boolean selected) {
@@ -769,10 +918,11 @@ public class MpvPlayer extends SimpleBasePlayer {
                     break;
                 case "paused-for-cache":
                     if (fileLoaded && playbackState != Player.STATE_IDLE && playbackState != Player.STATE_ENDED) {
-                        int next = value ? Player.STATE_BUFFERING : Player.STATE_READY;
-                        if (playbackState != next) {
-                            playbackState = next;
+                        if (value && playbackState != Player.STATE_BUFFERING) {
+                            playbackState = Player.STATE_BUFFERING;
                             invalidateState();
+                        } else if (!value && playbackState == Player.STATE_BUFFERING) {
+                            markReadyWithFirstFrame();
                         }
                     }
                     break;
@@ -819,9 +969,10 @@ public class MpvPlayer extends SimpleBasePlayer {
                     positionMs = Math.max(0L, (long) (value * 1000.0));
                     positionAnchorElapsed = SystemClock.elapsedRealtime();
                     if (playbackState == Player.STATE_BUFFERING && fileLoaded) {
-                        playbackState = Player.STATE_READY;
+                        markReadyWithFirstFrame();
+                    } else {
+                        invalidateState();
                     }
-                    invalidateState();
                     break;
                 case "duration":
                     if (value > 0) {
@@ -864,11 +1015,8 @@ public class MpvPlayer extends SimpleBasePlayer {
             handler.post(this::onFileLoadedInternal);
         } else if (eventId == MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART) {
             handler.post(() -> {
-                if (released) return;
-                if (playbackState == Player.STATE_BUFFERING && fileLoaded) {
-                    playbackState = Player.STATE_READY;
-                    invalidateState();
-                }
+                if (!isActiveOwner()) return;
+                markReadyWithFirstFrame();
             });
         } else if (eventId == MPVLib.MpvEvent.MPV_EVENT_SEEK) {
             handler.post(this::notifyPcmReset);
@@ -882,7 +1030,7 @@ public class MpvPlayer extends SimpleBasePlayer {
     public void onMpvEndFile(int reason, int error, @Nullable String errorString) {
         if (released) return;
         handler.post(() -> {
-            if (released) return;
+            if (!isActiveOwner()) return;
             handler.removeCallbacks(progressTicker);
             MPVLib.INSTANCE.setAudioPcmCapture(false);
             if (reason == MPVLib.MpvEndFileReason.MPV_END_FILE_REASON_EOF) {
@@ -910,11 +1058,19 @@ public class MpvPlayer extends SimpleBasePlayer {
     }
 
     void onDetachedFromCore() {
+        synchronized (pcmLock) {
+            pcmRunning = false;
+            pcmListener = null;
+            if (pcmThread != null) pcmThread.interrupt();
+            pcmThread = null;
+        }
         handler.post(() -> {
             if (released) return;
             playbackState = Player.STATE_IDLE;
             fileLoaded = false;
             playWhenReady = false;
+            audioOffsetMs = 0;
+            textOffsetMs = 0;
             invalidateState();
         });
     }
@@ -942,7 +1098,7 @@ public class MpvPlayer extends SimpleBasePlayer {
     }
 
     public boolean addSubtitle(MediaItem.SubtitleConfiguration configuration) {
-        if (released || initFailed || configuration == null || configuration.uri == null || !fileLoaded) return false;
+        if (!isActiveOwner() || configuration == null || configuration.uri == null || !fileLoaded) return false;
         try {
             String label = configuration.label != null ? configuration.label : "External";
             String lang = configuration.language != null ? configuration.language : "";
@@ -957,7 +1113,68 @@ public class MpvPlayer extends SimpleBasePlayer {
 
     public void attachSurface(@Nullable Surface surface) {
         if (released || initFailed) return;
-        core.setExternalSurface(surface);
+        core.setExternalSurface(this, surface);
+    }
+
+    public void setLiveStream(boolean live) {
+        if (this.liveStream == live) return;
+        this.liveStream = live;
+        invalidateState();
+    }
+
+    public boolean isLiveStream() {
+        return liveStream;
+    }
+
+    /** 与 Media3 PlayerView / AspectRatioFrameLayout 的 RESIZE_MODE_* 一致（0 FIT/原始，1 16:9，2 4:3，3 拉伸铺满，4 裁剪铺满）。 */
+    public void setResizeMode(int mode) {
+        this.resizeMode = mode;
+        if (isActiveOwner()) applyResizeMode();
+    }
+
+    public int getResizeMode() {
+        return resizeMode;
+    }
+
+    private void applyResizeMode() {
+        if (!isActiveOwner()) return;
+        switch (resizeMode) {
+            case 3: // FILL 拉伸铺满
+                MPVLib.INSTANCE.setPropertyString("video-aspect-override", "0");
+                MPVLib.INSTANCE.setPropertyBoolean("keepaspect", false);
+                MPVLib.INSTANCE.setPropertyDouble("panscan", 0.0);
+                break;
+            case 4: // ZOOM 保持比例裁剪铺满
+                MPVLib.INSTANCE.setPropertyString("video-aspect-override", "0");
+                MPVLib.INSTANCE.setPropertyBoolean("keepaspect", true);
+                MPVLib.INSTANCE.setPropertyDouble("panscan", 1.0);
+                break;
+            case 1: // 16:9
+                MPVLib.INSTANCE.setPropertyBoolean("keepaspect", true);
+                MPVLib.INSTANCE.setPropertyDouble("panscan", 0.0);
+                MPVLib.INSTANCE.setPropertyDouble("video-aspect-override", 16.0 / 9.0);
+                break;
+            case 2: // 4:3
+                MPVLib.INSTANCE.setPropertyBoolean("keepaspect", true);
+                MPVLib.INSTANCE.setPropertyDouble("panscan", 0.0);
+                MPVLib.INSTANCE.setPropertyDouble("video-aspect-override", 4.0 / 3.0);
+                break;
+            default: // 0 FIT 原始比例自适应
+                MPVLib.INSTANCE.setPropertyString("video-aspect-override", "0");
+                MPVLib.INSTANCE.setPropertyBoolean("keepaspect", true);
+                MPVLib.INSTANCE.setPropertyDouble("panscan", 0.0);
+                break;
+        }
+    }
+
+    public void setAudioPassthrough(boolean enabled) {
+        this.audioPassthrough = enabled;
+        if (isActiveOwner()) {
+            core.setAudioSpdif(enabled);
+            if (enabled) {
+                MPVLib.INSTANCE.setPropertyString("af", "");
+            }
+        }
     }
 
     public void setAudioOffsetMs(long delayMs) {
@@ -971,13 +1188,13 @@ public class MpvPlayer extends SimpleBasePlayer {
     }
 
     private void applyAudioDelay() {
-        if (!initFailed && !released) {
+        if (isActiveOwner()) {
             MPVLib.INSTANCE.setPropertyDouble("audio-delay", audioOffsetMs / 1000.0);
         }
     }
 
     private void applyTextDelay() {
-        if (!initFailed && !released) {
+        if (isActiveOwner()) {
             MPVLib.INSTANCE.setPropertyDouble("sub-delay", textOffsetMs / 1000.0);
             MPVLib.INSTANCE.setPropertyDouble("secondary-sub-delay", textOffsetMs / 1000.0);
         }
@@ -985,8 +1202,18 @@ public class MpvPlayer extends SimpleBasePlayer {
 
     public void setDecode(int decode) {
         this.decode = decode;
-        if (!released && !initFailed) {
+        if (isActiveOwner()) {
             core.setDecodeProperty(decode);
+            // mpv 部分构建在运行中改 hwdec 不会立刻重开解码器；有文件在播且非直播缓存稳定时重载一次当前位置确保真正切换
+            if (fileLoaded && playbackState == Player.STATE_READY) {
+                long resumeMs = getContentPositionInternal();
+                pendingStartPositionMs = resumeMs;
+                hasPendingSeek = resumeMs > 0;
+                fileLoaded = false;
+                playbackState = Player.STATE_BUFFERING;
+                MPVLib.INSTANCE.setPropertyString("hwdec", decode == 0 ? "no" : "mediacodec-copy,mediacodec");
+                loadCurrentMediaItem();
+            }
         }
     }
 
@@ -1001,7 +1228,13 @@ public class MpvPlayer extends SimpleBasePlayer {
     }
 
     public List<TrackSelectionOverride> getSecondaryTextTrackSelectionOverrides() {
-        return secondaryOverride != null ? Collections.singletonList(secondaryOverride) : Collections.<TrackSelectionOverride>emptyList();
+        // 返回全部可选字幕轨作为第二字幕候选（SubtitleSettingPanel 用此列表构建可选轨）
+        List<TrackSelectionOverride> list = new ArrayList<>();
+        for (MpvTrack t : subTracks) {
+            TrackGroup group = toSubGroup(t).getMediaTrackGroup();
+            list.add(new TrackSelectionOverride(group, Collections.singletonList(0)));
+        }
+        return list;
     }
 
     public boolean isSecondaryTextTrackSuppressed() {
@@ -1050,10 +1283,7 @@ public class MpvPlayer extends SimpleBasePlayer {
     }
 
     public int getAudioEffectsSupport() {
-        if (config != null && config.getAndroidOptions() != null && config.getAndroidOptions().isAudioPassthroughEnabled()) {
-            return AUDIO_EFFECTS_UNSUPPORTED_PASSTHROUGH;
-        }
-        return AUDIO_EFFECTS_SUPPORTED;
+        return audioPassthrough ? AUDIO_EFFECTS_UNSUPPORTED_PASSTHROUGH : AUDIO_EFFECTS_SUPPORTED;
     }
 
     public boolean setAudioFilter(MpvAudioFilter filter) {
@@ -1062,7 +1292,8 @@ public class MpvPlayer extends SimpleBasePlayer {
     }
 
     private boolean applyAudioFilterInternal() {
-        if (released || initFailed || playbackState == Player.STATE_IDLE) return true;
+        if (audioPassthrough) return false;
+        if (!isActiveOwner() || playbackState == Player.STATE_IDLE) return true;
         try {
             String chain = currentAudioFilter == null ? "" : currentAudioFilter.toMpvFilterChain();
             return MPVLib.INSTANCE.setPropertyString("af", chain) >= 0;
@@ -1072,7 +1303,7 @@ public class MpvPlayer extends SimpleBasePlayer {
     }
 
     public void setVideoEqualizer(MpvVideoEqualizer equalizer) {
-        if (released || initFailed || equalizer == null) return;
+        if (!isActiveOwner() || equalizer == null) return;
         try {
             MPVLib.INSTANCE.setPropertyDouble("brightness", equalizer.brightness);
             MPVLib.INSTANCE.setPropertyDouble("contrast", equalizer.contrast);
@@ -1085,7 +1316,7 @@ public class MpvPlayer extends SimpleBasePlayer {
 
     public void setSubtitleOptions(MpvSubtitleOptions options) {
         this.currentSubtitleOptions = options;
-        if (!released && !initFailed && options != null) options.apply();
+        if (isActiveOwner() && options != null) options.apply(appContext);
     }
 
     public boolean isPcmTapSupported() {
@@ -1097,9 +1328,9 @@ public class MpvPlayer extends SimpleBasePlayer {
             if (listener == pcmListener && pcmListener != null) return;
             stopPcmThreadLocked();
             pcmListener = listener;
-            if (listener == null || released || initFailed) {
+            if (listener == null || !isActiveOwner()) {
                 try {
-                    if (!initFailed) MPVLib.INSTANCE.setAudioPcmCapture(false);
+                    if (isActiveOwner()) MPVLib.INSTANCE.setAudioPcmCapture(false);
                 } catch (Throwable ignored) {
                 }
                 return;

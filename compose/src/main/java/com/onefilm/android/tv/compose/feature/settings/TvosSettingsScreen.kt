@@ -200,6 +200,8 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
         TvosSettingItem("广告过滤", TvosSettingType.Switch, "播放时自动跳过 m3u8 贴片广告", on = true),
         TvosSettingItem("直播频道收藏", TvosSettingType.Switch, "关闭后直播底栏不显示收藏、频道列表不显示收藏组", on = true),
         TvosSettingItem("播放引擎", TvosSettingType.Choice, "Exo", listOf("Exo", "MPV")),
+        TvosSettingItem("MPV gpu-next", TvosSettingType.Switch, "启用 MPV gpu-next 渲染器（需 MPV 引擎）", on = false),
+        TvosSettingItem("Vulkan 渲染", TvosSettingType.Switch, "MPV 优先使用 Vulkan（需设备支持 Vulkan 1.2）", on = false),
         TvosSettingItem("后台播放", TvosSettingType.Choice, "后台", listOf("关闭", "后台", "PiP")),
         TvosSettingItem("缓冲区", TvosSettingType.Choice, "5 秒", listOf("1 秒", "2 秒", "5 秒", "10 秒")),
         TvosSettingItem("渲染方式", TvosSettingType.Choice, "Surface", listOf("Surface", "Texture")),
@@ -208,7 +210,7 @@ private val CATALOG: List<TvosSettingCategory> = listOf(
         TvosSettingItem("播放超时", TvosSettingType.Choice, "15 秒", listOf("5 秒", "10 秒", "15 秒", "30 秒", "60 秒")),
     )),
     TvosSettingCategory("音频", Icons.Outlined.VolumeUp, listOf(
-        TvosSettingItem("音频直通", TvosSettingType.Switch, "HDMI / 功放透传，仅 MPV 引擎生效", on = false),
+        TvosSettingItem("音频直通", TvosSettingType.Switch, "HDMI / 功放透传 AC3/EAC3/DTS，开启后音效不可用", on = false),
         TvosSettingItem("音频偏软解", TvosSettingType.Switch, "软解优先使用 Audio 解码器", on = false),
         TvosSettingItem("视频偏软解", TvosSettingType.Switch, "软解优先使用 Video 解码器", on = false),
     )),
@@ -591,6 +593,8 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         else -> item
                     }
                     categoryIndex == 6 -> when (item.label) {
+                        "MPV gpu-next" -> item.copy(on = com.github.catvod.utils.Prefers.getBoolean("mpv_gpu_next", false))
+                        "Vulkan 渲染" -> item.copy(on = com.github.catvod.utils.Prefers.getBoolean("mpv_vulkan", false))
                         "广告过滤" -> item.copy(on = snapshot?.adblock ?: true)
                         "直播频道收藏" -> item.copy(on = snapshot?.liveFavoriteEnabled ?: true)
                         "播放引擎" -> item.copy(
@@ -694,6 +698,18 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val inlineLanguageBox = categoryIndex == 2 && current.label == "识别语言"
 
         fun applyChoice(label: String, optionIndex: Int, option: String) {
+            if (snapshot?.engineMpv == true) {
+                when (label) {
+                    "缓冲区" -> {
+                        tipMessage = "「缓冲区」设置仅对 Exo 引擎生效，MPV 使用内部流缓存"
+                        return
+                    }
+                    "渲染方式" -> {
+                        tipMessage = "MPV 引擎固定使用 Surface 输出，Texture 选项仅对 Exo 生效"
+                        return
+                    }
+                }
+            }
             values[key] = option
             rowOverrides[categoryIndex * 100 + itemIndex] = option
             if (categoryIndex == 2) {
@@ -1598,11 +1614,20 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                     // 设计 §12.1：依赖不满足的开关置灰并说明原因，焦点跳过。
                                     val unavailableReason = when {
                                         categoryIndex == 6 && current.label == "隧道解码" &&
+                                            snapshot?.engineMpv == true ->
+                                            "隧道解码仅 Exo 播放引擎生效；当前是 MPV。"
+                                        categoryIndex == 6 && current.label == "隧道解码" &&
                                             snapshot?.renderTexture == true ->
                                             "需要「渲染方式」为 Surface；当前是 Texture。"
-                                        categoryIndex == 7 && current.label == "音频直通" &&
-                                            snapshot?.engineMpv != true ->
-                                            "仅 MPV 播放引擎生效；当前是 Exo。"
+                                        categoryIndex == 6 && current.label == "广告过滤" &&
+                                            snapshot?.engineMpv == true ->
+                                            "广告过滤基于 Exo HLS 链实现，MPV 引擎下不生效。"
+                                        categoryIndex == 7 && current.label == "音频偏软解" &&
+                                            snapshot?.engineMpv == true ->
+                                            "软解偏好仅 Exo 生效；MPV 请用播放菜单里的软硬解切换。"
+                                        categoryIndex == 7 && current.label == "视频偏软解" &&
+                                            snapshot?.engineMpv == true ->
+                                            "软解偏好仅 Exo 生效；MPV 请用播放菜单里的软硬解切换。"
                                         categoryIndex == 8 && current.label == "预加载下一集" &&
                                             snapshot?.engineMpv == true ->
                                             "仅 Exo 播放引擎生效；当前是 MPV。"
@@ -1696,6 +1721,28 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                             "广告过滤" -> ds.setAdblock(next)
                                                             "直播频道收藏" -> ds.setLiveFavorite(next)
                                                             "隧道解码" -> ds.setTunnel(next)
+                                                            "MPV gpu-next" -> {
+                                                                com.github.catvod.utils.Prefers.put("mpv_gpu_next", next)
+                                                                androidx.media3.mpvplayer.MpvCore.applyRendererPreferences(
+                                                                    com.github.catvod.utils.Prefers.getBoolean("mpv_gpu_next", false),
+                                                                    com.github.catvod.utils.Prefers.getBoolean("mpv_vulkan", false),
+                                                                )
+                                                            }
+                                                            "Vulkan 渲染" -> {
+                                                                val hasVk = !next || runCatching {
+                                                                    hostContext.packageManager.hasSystemFeature("android.hardware.vulkan.version")
+                                                                }.getOrDefault(false)
+                                                                if (!hasVk) {
+                                                                    tipMessage = "当前设备不支持 Vulkan 硬件特性，未开启"
+                                                                    com.github.catvod.utils.Prefers.put("mpv_vulkan", false)
+                                                                } else {
+                                                                    com.github.catvod.utils.Prefers.put("mpv_vulkan", next)
+                                                                }
+                                                                androidx.media3.mpvplayer.MpvCore.applyRendererPreferences(
+                                                                    com.github.catvod.utils.Prefers.getBoolean("mpv_gpu_next", false),
+                                                                    com.github.catvod.utils.Prefers.getBoolean("mpv_vulkan", false),
+                                                                )
+                                                            }
                                                         }
                                                         7 -> when (current.label) {
                                                             "音频直通" -> ds.setAudioPassThrough(next)
@@ -1825,8 +1872,16 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 "关闭后按原始分片顺序播放",
                                             )
                                             "音频直通" -> listOf(
-                                                "HDMI / 功放原样透传音轨",
-                                                "仅 MPV 引擎生效",
+                                                "HDMI / 功放原样透传 AC3/EAC3/DTS 音轨",
+                                                "Exo 与内置 MPV 均支持；直通时音效均衡不可用",
+                                            )
+                                            "MPV gpu-next" -> listOf(
+                                                "使用新一代 libplacebo 渲染器，支持 HDR 色调映射优化",
+                                                "仅 MPV 引擎生效，切换后下次起播完全生效",
+                                            )
+                                            "Vulkan 渲染" -> listOf(
+                                                "开启后 MPV 优先用 Vulkan 替代 OpenGL ES",
+                                                "需要设备支持 Vulkan，仅 MPV 引擎生效",
                                             )
                                             "音频偏软解" -> listOf(
                                                 "软解优先使用 Audio 解码器",
@@ -2111,7 +2166,10 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 Spacer(Modifier.height(20.dp))
                                                 TvosInfoCard(
                                                     title = "缓冲区",
-                                                    lines = listOf(
+                                                    lines = if (snapshot?.engineMpv == true) listOf(
+                                                        "当前为 MPV 引擎：此项仅对 Exo 引擎生效",
+                                                        "MPV 缓冲由内置 demuxer 缓存参数控制",
+                                                    ) else listOf(
                                                         "起播前预读的秒数",
                                                         "数值越大越稳，但起播更慢、占用更多内存",
                                                     ),
@@ -2121,7 +2179,10 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                                                 Spacer(Modifier.height(20.dp))
                                                 TvosInfoCard(
                                                     title = "渲染方式",
-                                                    lines = listOf(
+                                                    lines = if (snapshot?.engineMpv == true) listOf(
+                                                        "当前为 MPV 引擎：固定使用 Surface 输出",
+                                                        "Texture 选项仅在 Exo 引擎下生效",
+                                                    ) else listOf(
                                                         "Surface：默认，支持隧道解码与 HDR",
                                                         "Texture：兼容部分 Surface 花屏的设备，不支持隧道解码",
                                                     ),

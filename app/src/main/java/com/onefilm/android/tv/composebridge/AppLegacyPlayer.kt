@@ -53,6 +53,12 @@ class AppLegacyPlayer(
     private var pendingSurface: Surface? = null
     private var boundView: PlayerView? = null
     private var renderMode: Int = PlayerSetting.getRender()
+    private var liveHint: Boolean = false
+
+    /** 直播宿主起播前显式标记为直播，使 PlaySpec / MpvPlayer 的 isLive 不依赖 mpv 容器时长猜测。 */
+    fun setLiveHint(live: Boolean) {
+        liveHint = live
+    }
     private var standalone = false
     /** release() 幂等：退出路径与 onDestroy 都会调用，避免重复解绑。 */
     private var released = false
@@ -192,7 +198,7 @@ class AppLegacyPlayer(
                 setUrl(pending.url)
                 setHeader(pending.headers)
                 if (e.format.isNotBlank()) setFormat(e.format)
-                if (e.drmKey.isNotBlank() || e.drmType.isNotBlank()) {
+                if (e.drmKey.isNotBlank() || e.drmType.isNotBlank() || e.drmHeaders.isNotEmpty()) {
                     setDrm(com.onefilm.android.tv.bean.Drm.create(e.drmKey, e.drmType, e.drmHeaders, e.drmForceKey))
                 }
                 if (e.subs.isNotEmpty()) {
@@ -210,6 +216,7 @@ class AppLegacyPlayer(
                 metadata,
             ).checkUa()
         }
+        spec.setLive(liveHint)
         manager?.start(spec, PlayerSetting.getPlayTimeout() * 1000L, pending.startMs)
     }
 
@@ -283,12 +290,20 @@ class AppLegacyPlayer(
                 if (track.type == C.TRACK_TYPE_TEXT) {
                     builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !track.selected)
                 }
+                if (track.type == C.TRACK_TYPE_AUDIO) {
+                    builder.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !track.selected)
+                }
                 if (track.selected) {
                     builder.setOverrideForType(
                         androidx.media3.common.TrackSelectionOverride(targetGroup.mediaTrackGroup, listOf(track.indexInGroup)),
                     )
                 }
                 mediaPlayer.trackSelectionParameters = builder.build()
+                Track(track.type, track.name, track.format).apply {
+                    isSelected = track.selected
+                    key(manager?.key ?: "")
+                }.save()
+                listener?.onTracksChanged()
                 return
             }
         }
@@ -406,7 +421,11 @@ class AppLegacyPlayer(
             SubtitleSetting.getTextColor(), subtitleColorPalette,
         )
         SubtitleSetting.putTextColor(subtitleColorPalette[nextIdx])
+        val currentMode = SubtitleSetting.getStyleMode()
+        val targetMode = com.onefilm.android.tv.compose.feature.player.PlaybackLogicRules.subtitleStyleAfterColorPick(currentMode)
+        if (currentMode != targetMode) SubtitleSetting.putStyleMode(targetMode)
         manager?.applySubtitleStyle()
+        listener?.onTracksChanged()
     }
 
     private val playbackSessionNavCallback = object : PlaybackService.NavigationCallback {

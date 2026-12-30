@@ -30,6 +30,7 @@ public class PlaySpec {
     private String key;
     private String url;
     private Drm drm;
+    private boolean live;
 
     private PlaySpec(String key, String url, Map<String, String> headers, String format, Drm drm, List<Sub> subs, List<Danmaku> danmakus, MediaMetadata metadata) {
         this.key = key;
@@ -40,6 +41,14 @@ public class PlaySpec {
         this.headers = headers;
         this.danmakus = initDanmakus(danmakus);
         this.metadata = metadata;
+    }
+
+    public boolean isLive() {
+        return live;
+    }
+
+    public void setLive(boolean live) {
+        this.live = live;
     }
 
     private static List<Danmaku> initDanmakus(List<Danmaku> items) {

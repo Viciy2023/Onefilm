@@ -18,13 +18,14 @@ public final class MpvAiSubtitleTap {
     private long originPtsUs = Long.MIN_VALUE;
     private long lastPlayedMs = -1L;
     private boolean pipelineNotified;
+    private final AiAudioClock.ExternalClock clock = () -> lastPlayedMs;
 
     public MpvAiSubtitleTap(MpvPlayer player) {
         this.player = player;
         boolean supported = player.isPcmTapSupported();
         this.active = supported;
         if (supported) {
-            AiAudioClock.setExternalClock(() -> lastPlayedMs);
+            AiAudioClock.setExternalClock(clock);
             player.setPcmTapListener(new MpvPlayer.PcmTapListener() {
                 @Override
                 public void onPcm(byte[] data, int length, int sampleRate, int channelCount, long startUs, long endUs) {
@@ -67,6 +68,6 @@ public final class MpvAiSubtitleTap {
     public void close() {
         if (!active) return;
         player.setPcmTapListener(null);
-        AiAudioClock.clearExternalClockIfOwned();
+        AiAudioClock.clearExternalClock(clock);
     }
 }

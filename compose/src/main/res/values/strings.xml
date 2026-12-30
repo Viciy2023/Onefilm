@@ -135,7 +135,7 @@
     <string name="settings_back">‹ Back</string>
     <string name="settings_dv_output">Dolby Vision output</string>
     <string name="settings_hdmi_passthrough">HDMI / receiver passthrough (MPV only)</string>
-    <string name="settings_mpv_legacy">MPV and Exo share the legacy PlayerManager</string>
+    <string name="settings_mpv_legacy">Exo system player / built-in MPV player</string>
     <string name="settings_home_behavior">Behavior after pressing Home</string>
     <string name="settings_threads_hint">More threads are faster but use more resources</string>
     <string name="settings_play_timeout">Playback timeout</string>

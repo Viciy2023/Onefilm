@@ -135,7 +135,7 @@
     <string name="settings_back">‹ 返回</string>
     <string name="settings_dv_output">Dolby Vision 输出</string>
     <string name="settings_hdmi_passthrough">HDMI / 功放透传（仅 MPV 生效）</string>
-    <string name="settings_mpv_legacy">MPV 与 Exo 共用旧 PlayerManager</string>
+    <string name="settings_mpv_legacy">内置 MPV 解码内核（免装插件）</string>
     <string name="settings_home_behavior">按 Home 后的行为</string>
     <string name="settings_threads_hint">并发越高越快，越占资源</string>
     <string name="settings_play_timeout">播放超时</string>

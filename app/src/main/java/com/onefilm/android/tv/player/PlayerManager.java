@@ -82,9 +82,11 @@ public class PlayerManager implements ParseCallback {
         this.effects = new PlayerEffectManager(() -> engine);
         this.danmakuEnabled = DanmakuSetting.isShow();
         this.player = engine.getPlayer();
+        com.onefilm.android.tv.setting.SubtitleSetting.addStyleListener(subtitleStyleListener);
     }
 
     public void release() {
+        com.onefilm.android.tv.setting.SubtitleSetting.removeStyleListener(subtitleStyleListener);
         App.removeCallbacks(runnable);
         // 解析进行中退出播放页时，ParseJob 的 WebView 和线程池要立刻释放，
         // 否则会一直存活到解析超时，造成线程堆积。
@@ -210,11 +212,11 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean isLive() {
-        return player.getCurrentMediaItem() != null && player.isCurrentMediaItemLive();
+        return (spec != null && spec.isLive()) || (player != null && player.getCurrentMediaItem() != null && player.isCurrentMediaItemLive());
     }
 
     public boolean isVod() {
-        return player.getCurrentMediaItem() != null && !player.isCurrentMediaItemLive();
+        return player != null && player.getCurrentMediaItem() != null && !isLive();
     }
 
     public boolean haveTrack(int type) {
@@ -591,6 +593,11 @@ public class PlayerManager implements ParseCallback {
         pendingPreload = null;
         initTrack = false;
         engine.start(spec, startPositionMs);
+        if (player instanceof androidx.media3.mpvplayer.MpvPlayer mpv) {
+            // 同步 PlayerManager 侧保存的偏移量，避免切引擎/切集后 native 归零而界面仍显示旧值
+            mpv.setAudioOffsetMs(audioOffsetMs);
+            mpv.setTextOffsetMs(textOffsetMs);
+        }
         notifyDanmakuSourceChanged();
         App.post(runnable, timeout);
         callback.onPrepare();
@@ -690,6 +697,8 @@ public class PlayerManager implements ParseCallback {
         }
     }
 
+    private final Runnable subtitleStyleListener = this::applySubtitleStyle;
+
     private final Player.Listener listener = new Player.Listener() {
 
         @Override
@@ -710,9 +719,11 @@ public class PlayerManager implements ParseCallback {
 
         @Override
         public void onTracksChanged(@NonNull Tracks tracks) {
-            if (tracks.isEmpty() || initTrack) return;
-            initTrack = true;
-            TrackUtil.setTrackSelection(player, Track.find(getKey()));
+            if (tracks.isEmpty()) return;
+            if (!initTrack) {
+                initTrack = true;
+                TrackUtil.setTrackSelection(player, Track.find(getKey()));
+            }
             callback.onTracksChanged();
         }
 

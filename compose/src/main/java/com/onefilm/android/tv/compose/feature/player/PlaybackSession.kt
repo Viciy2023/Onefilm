@@ -136,6 +136,7 @@ object PlaybackSession {
         private set
     var engineMpv by mutableStateOf(false)
         private set
+    private var lastPlayExtras: com.onefilm.android.tv.compose.bridge.ResolvedPlaybackExtras? = null
     var subtitleLabel by mutableStateOf(str(R.string.common_default))
         private set
     var audioLabel by mutableStateOf(str(R.string.common_default))
@@ -195,6 +196,15 @@ object PlaybackSession {
                     }
                 }
             }
+        }
+
+        override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+            refreshTrackLabels()
+            if (playerHolder?.duration ?: 0L > 0L) durationMs = playerHolder?.duration ?: durationMs
+        }
+
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            if (playerHolder?.duration ?: 0L > 0L) durationMs = playerHolder?.duration ?: durationMs
         }
 
         override fun onPlayerError(playerError: PlaybackException) {
@@ -261,6 +271,7 @@ object PlaybackSession {
             player?.addListener(playerListener)
         }
         // 播放器重建/切集后必须重新应用倍速，否则界面显示 2x 而实际是 1x
+        (player as? androidx.media3.mpvplayer.MpvPlayer)?.setResizeMode(resizeMode)
         if (speed != 1f) applySpeed(player)
         isPlaying = player?.isPlaying == true
         repeatMode = player?.repeatMode ?: Player.REPEAT_MODE_OFF
@@ -293,7 +304,13 @@ object PlaybackSession {
     fun setEngine(mpv: Boolean) {
         val target = mpv && (legacy?.isMpvEngineAvailable() ?: true)
         legacy?.setEngine(target)
-        engineMpv = target
+        // 以底层实际运行的引擎为准：DRM/SMB 强制 Exo 或 native 不可用时 UI 不得伪装成 MPV
+        engineMpv = legacy?.isMpv() == true
+        if (target && !engineMpv) {
+            appContext?.let {
+                android.widget.Toast.makeText(it, "当前片源需使用 Exo 引擎解码，已保持 Exo", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
         attachPlayer(legacy?.player)
     }
 
@@ -319,6 +336,12 @@ object PlaybackSession {
 
     /** 统一更新会话内渲染模式（供设置页与播放器内切换共用），使当前播放会话立即响应无需重启 App。 */
     fun applyRenderMode(texture: Boolean, persist: Boolean = true) {
+        if (texture && legacy?.isMpv() == true) {
+            appContext?.let {
+                android.widget.Toast.makeText(it, "MPV 引擎固定使用 Surface 输出", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
         textureRender = texture
         runCatching { legacy?.setRender(if (texture) 1 else 0) }
         if (persist) {
@@ -329,6 +352,7 @@ object PlaybackSession {
     fun cycleResizeMode() {
         // 与旧版播放器一致：原始 → 16:9 → 4:3 → 填充 → 裁剪
         resizeMode = (resizeMode + 1) % 5
+        (playerHolder as? androidx.media3.mpvplayer.MpvPlayer)?.setResizeMode(resizeMode)
     }
 
     fun cycleSubtitle() {
@@ -572,6 +596,7 @@ object PlaybackSession {
             chapters = emptyList()
             editions = emptyList()
         }
+        lastPlayExtras = extras
         if (extras != null) {
             target.startWithExtras(url, siteKey, title, startMs, headers, extras)
         } else {
@@ -695,7 +720,8 @@ object PlaybackSession {
             parsing = false
         }
         if (!outcome.isSuccess) return false
-        play(ctx, outcome.url, positionMs(), outcome.headers)
+        // 保留原集的 DRM / format / 外挂字幕 extras，防止解析回跳后 DRM 源绕过 Exo 拦截进入 MPV
+        play(ctx, outcome.url, positionMs(), outcome.headers, extras = lastPlayExtras)
         return true
     }
 

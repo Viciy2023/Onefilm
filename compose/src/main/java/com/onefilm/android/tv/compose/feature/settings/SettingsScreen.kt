@@ -2016,7 +2016,7 @@ fun SettingsScreen(
                     val targetMpv = index == 1
                     val mpvReady = runCatching { dataSource.isMpvAvailable() }.getOrDefault(false)
                     if (targetMpv && !mpvReady) {
-                        TvosToast.show(resContext, "未检测到 MPV 播放组件（Runtime 插件），请先安装 MPV Runtime 插件后再切换")
+                        TvosToast.show(resContext, "内置 MPV 内核当前不可用（最低需 Android 6.0），请继续使用 Exo")
                     } else {
                         refresh { setEngine(targetMpv) }
                     }
@@ -2044,7 +2044,13 @@ fun SettingsScreen(
                     options = listOf(1, 2, 5, 10).map {
                         "${it}s" to (snapshot.bufferSeconds == it)
                     },
-                ) { index -> refresh { setBufferSeconds(listOf(1, 2, 5, 10)[index]) } }
+                ) { index ->
+                    if (snapshot.engineMpv) {
+                        android.widget.Toast.makeText(resContext, "「缓冲区」仅对 Exo 引擎生效", android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        refresh { setBufferSeconds(listOf(1, 2, 5, 10)[index]) }
+                    }
+                }
             }
             }
             item(span = { GridItemSpan(1) }) {
@@ -2053,12 +2059,23 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_render_mode),
                     subtitle = "Surface / TextureView",
                     options = listOf("Surface" to !snapshot.renderTexture, "Texture" to snapshot.renderTexture),
-                ) { index -> refresh { setRenderTexture(index == 1) } }
+                ) { index ->
+                    if (snapshot.engineMpv) {
+                        android.widget.Toast.makeText(resContext, "MPV 引擎固定使用 Surface 输出", android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        refresh { setRenderTexture(index == 1) }
+                    }
+                }
             }
             }
             item(span = { GridItemSpan(1) }) {
             SettingsPanelRow {
-                SwitchRow(stringResource(R.string.settings_tunnel), stringResource(R.string.settings_need_surface), snapshot.tunnel) { refresh { setTunnel(it) } }
+                SwitchRow(
+                    stringResource(R.string.settings_tunnel),
+                    if (snapshot.engineMpv) "隧道解码仅 Exo 引擎生效（当前为 MPV）" else stringResource(R.string.settings_need_surface),
+                    snapshot.tunnel,
+                    enabled = !snapshot.engineMpv,
+                ) { refresh { setTunnel(it) } }
             }
             }
             item(span = { GridItemSpan(1) }) {
@@ -2117,7 +2134,12 @@ fun SettingsScreen(
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
             SettingsPanelRow {
-                SwitchRow(stringResource(R.string.settings_video_soft), stringResource(R.string.settings_soft_video_hint), snapshot.videoPrefer) {
+                SwitchRow(
+                    stringResource(R.string.settings_video_soft),
+                    if (snapshot.engineMpv) "视频软解偏好仅 Exo 生效，MPV 请用播放菜单软硬解切换" else stringResource(R.string.settings_soft_video_hint),
+                    snapshot.videoPrefer,
+                    enabled = !snapshot.engineMpv,
+                ) {
                     refresh { setVideoPrefer(it) }
                 }
             }
@@ -4531,13 +4553,14 @@ private fun SwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
+    enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 50.dp)
-            .clickable { onChange(!checked) }
+            .clickable(enabled = enabled) { onChange(!checked) }
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -4551,6 +4574,7 @@ private fun SwitchRow(
         Spacer(Modifier.width(10.dp))
         Switch(
             checked = checked,
+            enabled = enabled,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.background,

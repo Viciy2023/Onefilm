@@ -225,6 +225,15 @@ private class MobilePortraitLiveController(
                 playerReady = true
                 loadingState.value = false
                 handler.removeCallbacks(playWatchdog)
+            } else if (playbackState == Player.STATE_BUFFERING) {
+                playerReady = false
+                if (replayTitleState.value == null && !released) {
+                    handler.removeCallbacks(playWatchdog)
+                    handler.postDelayed(playWatchdog, 8_000L)
+                }
+            } else if (playbackState == Player.STATE_ENDED) {
+                handler.removeCallbacks(playWatchdog)
+                if (!released) controller.playbackEnded()
             }
             playingState.value = legacy.player?.isPlaying == true
         }
@@ -729,6 +738,7 @@ private class MobilePortraitLiveController(
             return
         }
         playbackKey = url
+        legacy.setLiveHint(replayTitleState.value == null)
         val startedAt = System.currentTimeMillis()
         legacy.start(url, url, metadata.displayTitle?.toString().orEmpty(), position, result.header)
         playerReady = false

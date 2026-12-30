@@ -208,12 +208,7 @@
   void stop();
 }
 
--dontnote androidx.media3.mpvplayer.MpvPlayer
--keepclassmembers class androidx.media3.mpvplayer.MpvPlayer {
-  boolean toggleGeneralStats();
-  void setOsdSurfaceView(android.view.SurfaceView);
-  void clearOsdSurfaceView(android.view.SurfaceView);
-}
+
 
 -keepnames class androidx.media3.transformer.CompositionPlayer {}
 -keepclassmembers class androidx.media3.transformer.CompositionPlayer {

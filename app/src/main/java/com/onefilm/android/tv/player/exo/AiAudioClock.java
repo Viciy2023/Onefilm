@@ -54,6 +54,10 @@ public final class AiAudioClock {
         externalClock = null;
     }
 
+    public static void clearExternalClock(ExternalClock expected) {
+        if (externalClock == expected) externalClock = null;
+    }
+
     /** AudioTrack 已播放的毫秒数；不可用时返回 -1。 */
     public static long playedMs() {
         ExternalClock ext = externalClock;

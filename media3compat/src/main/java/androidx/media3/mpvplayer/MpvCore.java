@@ -1,7 +1,6 @@
 package androidx.media3.mpvplayer;
 
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.util.Log;
 import android.view.Surface;
@@ -10,12 +9,17 @@ import androidx.annotation.Nullable;
 
 import is.xyz.mpv.MPVLib;
 
+import java.io.File;
+
 /**
  * OneFilm: 进程级共享 libmpv 内核持有器。
  *
  * <p>FongMi 的 JNI 桥（libplayer.so）内部 mpv_handle* g_mpv 是全局单例，且 destroy() 为异步关机。
  * 为避免「释放后立刻重建抛 mpv shutdown is still in progress」的竞态，本类在进程内只 create/init 一次，
  * {@link MpvPlayer#release()} 只解绑当前播放器（停播、关 PCM 抽头、释放 Surface），不销毁底层上下文。
+ *
+ * <p>所有 native 属性读写前业务侧必须通过 {@link #isActivePlayer(MpvPlayer)} 确认自己是当前活跃实例，
+ * 防止并存会话里旧 Java 播放器误控新会话的 libmpv。
  */
 public final class MpvCore implements MPVLib.EventObserver {
 
@@ -30,7 +34,7 @@ public final class MpvCore implements MPVLib.EventObserver {
     private String initError;
 
     @Nullable
-    private MpvPlayer activePlayer;
+    private volatile MpvPlayer activePlayer;
     @Nullable
     private Surface attachedSurface;
     @Nullable
@@ -46,14 +50,18 @@ public final class MpvCore implements MPVLib.EventObserver {
         return INSTANCE;
     }
 
-    /** 只检查原生 .so 与最低系统要求（不执行 create/init，适合 isAvailable() 快速判断前的预检）。 */
+    /** 当前 player 是否为持有底层 libmpv 的活跃实例（线程安全可读）。 */
+    boolean isActivePlayer(@Nullable MpvPlayer player) {
+        MpvPlayer active = activePlayer;
+        return active != null && active == player && initialized;
+    }
+
     public static boolean isLibraryLoadable() {
         MpvCore core = INSTANCE;
         synchronized (core.lock) {
             if (core.loadAttempted) return core.librariesLoadable;
             core.loadAttempted = true;
             if (Build.VERSION.SDK_INT < 23) {
-                // libplayer.so / libmpv.so 按 android-23 交叉编译；Android 5.x 上的 LITE 自动回退 Exo
                 Log.i(TAG, "libmpv 内置库最低要求 Android 6.0 (API 23)，当前 SDK=" + Build.VERSION.SDK_INT + "，回退 Exo");
                 core.librariesLoadable = false;
                 return false;
@@ -91,8 +99,17 @@ public final class MpvCore implements MPVLib.EventObserver {
             if (!isLibraryLoadable() || context == null) return false;
             try {
                 MPVLib.INSTANCE.create(context.getApplicationContext());
-                MPVLib.INSTANCE.setOptionString("config", "no");
+                // 允许用户目录下的 mpv.conf 生效；setOptionString 设置的界面托管参数优先级高于 mpv.conf（与旧提示文案一致）
+                File configDir = config != null ? config.getConfigDirectory() : null;
+                if (configDir != null) {
+                    configDir.mkdirs();
+                    MPVLib.INSTANCE.setOptionString("config-dir", configDir.getAbsolutePath());
+                    MPVLib.INSTANCE.setOptionString("config", "yes");
+                } else {
+                    MPVLib.INSTANCE.setOptionString("config", "no");
+                }
                 MPVLib.INSTANCE.setOptionString("idle", "yes");
+                MPVLib.INSTANCE.setOptionString("keep-open", "yes");
                 MPVLib.INSTANCE.setOptionString("force-window", "yes");
                 MPVLib.INSTANCE.setOptionString("save-position-on-quit", "no");
                 MPVLib.INSTANCE.setOptionString("osc", "no");
@@ -160,26 +177,64 @@ public final class MpvCore implements MPVLib.EventObserver {
         synchronized (lock) {
             if (activePlayer != null && activePlayer != player) {
                 MpvPlayer previous = activePlayer;
+                // 先摘除当前指向，再彻底停掉旧 native 流并释放旧画面，防止旧流继续出声/向新实例灌进度
                 activePlayer = null;
+                cleanupNativeLocked();
                 previous.onDetachedFromCore();
             }
             activePlayer = player;
+            resetSessionPropertiesLocked();
             if (initialized) {
                 applyPlayerConfigLocked(config, decode);
-                if (attachedSurface != null && attachedSurface.isValid()) {
-                    try {
-                        MPVLib.INSTANCE.replaceSurface(attachedSurface);
-                    } catch (Throwable ignored) {
-                    }
-                }
             }
+        }
+    }
+
+    private void cleanupNativeLocked() {
+        try {
+            MPVLib.INSTANCE.setAudioPcmCapture(false);
+        } catch (Throwable ignored) {
+        }
+        try {
+            MPVLib.INSTANCE.command(new String[]{"stop"});
+        } catch (Throwable ignored) {
+        }
+        externalSurface = null;
+        playerViewSurface = null;
+        setSurfaceInternal(null);
+    }
+
+    /** 把进程单例上可能残留的跨场属性恢复默认，避免「上一场关字幕/改倍速影响下一场」。 */
+    private void resetSessionPropertiesLocked() {
+        if (!initialized) return;
+        try {
+            MPVLib.INSTANCE.setPropertyString("aid", "auto");
+            MPVLib.INSTANCE.setPropertyString("sid", "auto");
+            MPVLib.INSTANCE.setPropertyString("secondary-sid", "no");
+            MPVLib.INSTANCE.setPropertyString("referrer", "");
+            MPVLib.INSTANCE.command(new String[]{"change-list", "http-header-fields", "clear"});
+            MPVLib.INSTANCE.setPropertyDouble("speed", 1.0);
+            MPVLib.INSTANCE.setPropertyDouble("volume", 100.0);
+            MPVLib.INSTANCE.setPropertyDouble("audio-delay", 0.0);
+            MPVLib.INSTANCE.setPropertyDouble("sub-delay", 0.0);
+            MPVLib.INSTANCE.setPropertyString("af", "");
+            MPVLib.INSTANCE.setPropertyString("loop-file", "no");
+        } catch (Throwable t) {
+            Log.w(TAG, "resetSessionProperties 异常: " + t);
         }
     }
 
     private void applyPlayerConfigLocked(@Nullable MpvPlayerConfig config, int decode) {
         try {
-            desiredVo = config != null && config.getAndroidOptions() != null
-                    && config.getAndroidOptions().isGpuNextEnabled() ? "gpu-next" : "gpu";
+            boolean wantGpuNext = config != null && config.getAndroidOptions() != null
+                    && config.getAndroidOptions().isGpuNextEnabled();
+            String nextVo = wantGpuNext ? "gpu-next" : "gpu";
+            // 渲染器 gpu-api 只能在 VO 切换/初始化时生效；尝试运行时同步并在下次起播前兜底
+            if (config != null && config.getAndroidOptions() != null) {
+                String gpuApi = config.getAndroidOptions().isVulkanEnabled() ? "vulkan" : "opengl";
+                prop("gpu-api", gpuApi);
+            }
+            desiredVo = nextVo;
             MPVLib.INSTANCE.setPropertyString("hwdec", decode == 0 ? "no" : "mediacodec-copy,mediacodec");
             if (config != null) config.applyPostInitOptions(decode);
         } catch (Throwable t) {
@@ -191,15 +246,7 @@ public final class MpvCore implements MPVLib.EventObserver {
         synchronized (lock) {
             if (activePlayer != player) return;
             activePlayer = null;
-            try {
-                MPVLib.INSTANCE.setAudioPcmCapture(false);
-                MPVLib.INSTANCE.command(new String[]{"stop"});
-                externalSurface = null;
-                playerViewSurface = null;
-                setSurfaceInternal(null);
-            } catch (Throwable t) {
-                Log.w(TAG, "detachPlayer 异常: " + t);
-            }
+            cleanupNativeLocked();
         }
     }
 
@@ -210,19 +257,44 @@ public final class MpvCore implements MPVLib.EventObserver {
         }
     }
 
-    /** UI 显式传入的 MPV 专用 Surface（如播放页 MPV 覆盖层 SurfaceView），优先级高于 PlayerView 内部 Surface。 */
-    void setExternalSurface(@Nullable Surface surface) {
+    void setAudioSpdif(boolean enabled) {
         synchronized (lock) {
             if (!initialized) return;
+            prop("audio-spdif", enabled ? "ac3,eac3,dts,dts-hd,truehd" : "");
+        }
+    }
+
+    void setRendererOptions(boolean gpuNext, boolean vulkan) {
+        synchronized (lock) {
+            if (!initialized) return;
+            desiredVo = gpuNext ? "gpu-next" : "gpu";
+            // 切换渲染器前同步 gpu-api（部分版本只在 VO 重配时读取），再切 vo 触发重配
+            prop("gpu-api", vulkan ? "vulkan" : "opengl");
+            Surface target = attachedSurface;
+            if (target != null && target.isValid()) {
+                prop("vo", desiredVo);
+            }
+        }
+    }
+
+    /** 设置页切换 MPV 渲染器时即时应用到已初始化的内核。 */
+    public static void applyRendererPreferences(boolean gpuNext, boolean vulkan) {
+        INSTANCE.setRendererOptions(gpuNext, vulkan);
+    }
+
+    /** UI 显式传入的 MPV 专用 Surface（如播放页 MPV 覆盖层 SurfaceView），优先级高于 PlayerView 内部 Surface。 */
+    void setExternalSurface(MpvPlayer owner, @Nullable Surface surface) {
+        synchronized (lock) {
+            if (!initialized || !isActivePlayer(owner)) return;
             externalSurface = surface;
             applyEffectiveSurfaceLocked();
         }
     }
 
     /** Media3 PlayerView 传入的内部 Surface，仅在没有外部专用 Surface 时兜底使用。 */
-    void setPlayerViewSurface(@Nullable Surface surface) {
+    void setPlayerViewSurface(MpvPlayer owner, @Nullable Surface surface) {
         synchronized (lock) {
-            if (!initialized) return;
+            if (!initialized || !isActivePlayer(owner)) return;
             playerViewSurface = surface;
             applyEffectiveSurfaceLocked();
         }
@@ -248,10 +320,10 @@ public final class MpvCore implements MPVLib.EventObserver {
                 MPVLib.INSTANCE.setPropertyString("force-window", "yes");
                 MPVLib.INSTANCE.setPropertyString("vo", desiredVo);
             } else if (attachedSurface != null) {
-                attachedSurface = null;
                 MPVLib.INSTANCE.setPropertyString("vo", "null");
                 MPVLib.INSTANCE.setPropertyString("force-window", "no");
                 MPVLib.INSTANCE.detachSurface();
+                attachedSurface = null;
             }
         } catch (Throwable t) {
             Log.w(TAG, "setSurface 异常: " + t);
@@ -299,7 +371,7 @@ public final class MpvCore implements MPVLib.EventObserver {
         }
     }
 
-    // ---- MPVLib.EventObserver：运行在 native event_thread，转发给当前活跃 MpvPlayer（其内部切回主线程） ----
+    // ---- MPVLib.EventObserver：运行在 native event_thread，只读 volatile activePlayer 投递给主线程 ----
 
     @Override
     public void eventProperty(String property) {
