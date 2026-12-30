@@ -379,7 +379,16 @@ fun SettingsScreen(
 
     LaunchedEffect(Unit) {
         ServerEventBridge.settings.collect { pushed ->
-            val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed)
+            val hint = when {
+                panelPage == 8 -> "epg"
+                panelPage == 1 && editType == 1 -> "live"
+                panelPage == 1 && editType == 2 -> "wall"
+                panelPage == 1 && editType == 3 -> "danmaku"
+                panelPage == 6 -> "mtran"
+                panelPage == 7 -> "llm"
+                else -> "vod"
+            }
+            val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed, hint)
             val text = decision.text
             when (decision.action) {
                 com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.SAVE_DANMAKU_API -> {
@@ -413,12 +422,28 @@ fun SettingsScreen(
                     }
                 }
                 com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT -> {
-                    editName = decision.name
-                    editUrl = text
-                    configError = null
-                    if (panelPage == 8) {
-                        epgNameDraft = decision.name
-                        epgDraft = text
+                    // 只有 target 匹配当前编辑页时才写入，防止推给其它接口的地址串写进当前草稿
+                    val matches = when (panelPage) {
+                        8 -> decision.target == "epg"
+                        6 -> decision.target == "mtran"
+                        7 -> decision.target == "llm"
+                        1 -> when (editType) {
+                            1 -> decision.target == "live"
+                            2 -> decision.target == "wall"
+                            3 -> decision.target == "danmaku"
+                            else -> decision.target == "vod"
+                        }
+                        else -> false
+                    }
+                    if (matches) {
+                        if (panelPage == 8) {
+                            epgNameDraft = decision.name
+                            epgDraft = text
+                        } else {
+                            editName = decision.name
+                            editUrl = text
+                        }
+                        configError = null
                     }
                 }
                 // #key / #model 不写入接口 URL 明文框
@@ -1050,7 +1075,7 @@ fun SettingsScreen(
                     epgDraft = snapshot.epgUrl
                     qrBitmap = null
         scope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            val bmp = runCatching { dataSource.qrBitmap(dataSource.configPushUrl(), 720) }.getOrNull()
+            val bmp = runCatching { dataSource.qrBitmap(dataSource.configPushUrl().replace("target=vod", "target=epg"), 720) }.getOrNull()
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { qrBitmap = bmp }
         }
                     panelPage = 8
