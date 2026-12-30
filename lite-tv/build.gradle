@@ -85,6 +85,14 @@ android {
         disable 'MissingTranslation'
     }
 
+    packaging {
+        jniLibs {
+            // LITE 内置 libmpv armeabi-v7a 压缩进包，控制包体增量
+            useLegacyPackaging = true
+            pickFirsts.add('**/libc++_shared.so')
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled = true

@@ -22,10 +22,12 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     private final MpvErrorMessageProvider provider;
     private final MpvPlayerEffect effect;
     private final MpvPlayer player;
+    private final MpvAiSubtitleTap aiSubtitleTap;
     private PlaySpec spec;
 
     public MpvPlayerEngine(int decode, Player.Listener listener) {
         this.player = MpvUtil.buildPlayer(decode, listener);
+        this.aiSubtitleTap = new MpvAiSubtitleTap(player);
         this.provider = new MpvErrorMessageProvider();
         this.effect = new MpvPlayerEffect(player);
         this.player.setAudioOutputListener(effect::applyAudioEffect);
@@ -59,6 +61,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
 
     @Override
     public void release() {
+        aiSubtitleTap.close();
         player.removeListener(this);
         player.setAudioOutputListener(null);
         player.release();

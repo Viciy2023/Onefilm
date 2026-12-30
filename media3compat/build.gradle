@@ -16,6 +16,12 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    }
+}
+
 dependencies {
     implementation libs.annotation
     compileOnly "androidx.media3:media3-common:1.8.0"

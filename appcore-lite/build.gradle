@@ -160,7 +160,6 @@ dependencies {
     implementation libs.okhttp
     implementation "androidx.documentfile:documentfile:1.0.1"
     implementation project(':media3compat')
-    implementation project(':mpvapi')
     // settings.gradle 已把 app/libs 配成 flatDir；用仓库坐标而不是本地文件，库模块才能打包 AAR
     implementation(name: 'forcetech-release', ext: 'aar')
     implementation(name: 'hook-release', ext: 'aar')

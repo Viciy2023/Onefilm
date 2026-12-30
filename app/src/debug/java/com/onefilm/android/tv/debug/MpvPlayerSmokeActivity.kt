@@ -1,95 +1,137 @@
 package com.onefilm.android.tv.debug
 
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
-import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.mpvplayer.MpvPlayer
-import com.onefilm.android.tv.player.mpv.MpvRuntimeClient
+import java.util.concurrent.atomic.AtomicInteger
 
-/** Debug-only: MpvPlayer adapter with a manually attached SurfaceView. */
+/**
+ * Debug-only: 内置 MPV 直连验收页。
+ * 支持 --es url <url>、--es sub <assUrl>、--ei seekMs <ms>
+ */
+@SuppressLint("SetTextI18n")
 class MpvPlayerSmokeActivity : Activity(), SurfaceHolder.Callback {
 
-    private lateinit var client: MpvRuntimeClient
     private lateinit var player: MpvPlayer
     private lateinit var surfaceView: SurfaceView
     private lateinit var status: TextView
     private val handler = Handler(Looper.getMainLooper())
+    private var startedOnSurface = false
+    private var ticks = 0
+    private var lastError = "none"
+    private val pcmFrames = AtomicInteger(0)
+    private var pcmBytes = 0L
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            ticks++
+            val vs = player.videoSize
+            val line = "tick=$ticks state=${player.playbackState} playing=${player.isPlaying} " +
+                "pos=${player.currentPosition} dur=${player.duration} w=${vs.width} h=${vs.height} " +
+                "tracks=${player.currentTracks.groups.size} ch=${player.audioChannelCount} " +
+                "pcmSupported=${player.isPcmTapSupported} pcmFrames=${pcmFrames.get()} err=$lastError"
+            Log.i(TAG_E2E, line)
+            status.text = line
+            handler.postDelayed(this, 2000)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        surfaceView = SurfaceView(this).apply { holder.addCallback(this@MpvPlayerSmokeActivity) }
-        status = TextView(this).apply { textSize = 16f; setPadding(24, 24, 24, 24) }
-        root.addView(surfaceView, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(status, LinearLayout.LayoutParams(-1, -2))
+        val root = FrameLayout(this)
+        surfaceView = SurfaceView(this)
+        root.addView(surfaceView, FrameLayout.LayoutParams(-1, -1))
+        status = TextView(this).apply {
+            setTextColor(Color.YELLOW)
+            textSize = 11f
+            setBackgroundColor(0x80000000.toInt())
+            gravity = Gravity.BOTTOM or Gravity.START
+            setPadding(16, 16, 16, 16)
+        }
+        root.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         setContentView(root)
+        surfaceView.holder.addCallback(this)
 
-        client = MpvRuntimeClient(this, null)
-        client.bind()
-        client.setDolbyVisionMode(4)
-        client.setAudioDelayMs(500)
-        client.setSubtitleDelayMs(-300)
-        player = MpvPlayer.Builder(this).setRuntimeBridge(client).build()
-        player.setMediaItem(MediaItem.fromUri(URL))
+        player = MpvPlayer.Builder(this).build()
+        if (player.isPcmTapSupported) {
+            player.setPcmTapListener(object : MpvPlayer.PcmTapListener {
+                override fun onPcm(data: ByteArray, length: Int, sampleRate: Int, channelCount: Int, startUs: Long, endUs: Long) {
+                    pcmFrames.incrementAndGet()
+                    pcmBytes += length
+                }
+            })
+        }
+        player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                lastError = "${error.errorCode}:${error.message}"
+                Log.e(TAG_E2E, "onPlayerError code=${error.errorCode} msg=${error.message}", error)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                Log.i(TAG_E2E, "onPlaybackStateChanged=$playbackState")
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                Log.i(TAG_E2E, "onIsPlayingChanged=$isPlaying")
+            }
+        })
+        handler.postDelayed(ticker, 2000)
+    }
+
+    private fun startPlaybackIfReady(holder: SurfaceHolder) {
+        if (startedOnSurface || !holder.surface.isValid) return
+        startedOnSurface = true
+        val url = intent.getStringExtra("url") ?: "http://127.0.0.1:8765/test1.mp4"
+        val subUrl = intent.getStringExtra("sub")
+        val seekMs = intent.getIntExtra("seekMs", 0)
+        Log.i(TAG_E2E, "load url=$url sub=$subUrl seekMs=$seekMs")
+        player.attachSurface(holder.surface)
+        player.setMediaItem(MediaItem.fromUri(url), seekMs.toLong())
         player.prepare()
         player.play()
 
-        handler.postDelayed({
-            Log.i(TAG, "tracks audio=${client.audioTrackCount} sub=${client.subtitleTrackCount} aid=${client.audioTrack} sid=${client.subtitleTrack}")
-            Log.i(TAG, "audio=${client.audioTrackDetails.joinToString(" | ")}")
-            Log.i(TAG, "subs=${client.subtitleTrackDetails.joinToString(" | ")}")
-            Log.i(TAG, "media3 groups=${player.currentTracks.groups.size}")
-            client.setSubtitleTrack(0)
-            Log.i(TAG, "after sub off sid=${client.subtitleTrack}")
-        }, 3000)
-        handler.postDelayed({
-            player.pause()
-            Log.i(TAG, "paused state=${player.playbackState} playWhenReady=${player.playWhenReady} pos=${player.currentPosition}")
-        }, 2000)
-        handler.postDelayed({
-            player.play()
-            Log.i(TAG, "resumed state=${player.playbackState} playWhenReady=${player.playWhenReady}")
-        }, 4000)
-        handler.postDelayed({
-            Log.i(TAG, "before seek state=${player.playbackState} pos=${player.currentPosition} dur=${player.duration}")
-            player.seekTo(3000)
-        }, 6000)
-        handler.postDelayed({
-            Log.i(TAG, "after seek state=${player.playbackState} pos=${player.currentPosition} dur=${player.duration}")
-        }, 6800)
-        handler.postDelayed({
-            player.stop()
-        }, 8000)
-        handler.postDelayed({
-            Log.i(TAG, "after stop state=${player.playbackState}")
-        }, 9000)
+        if (subUrl != null) {
+            handler.postDelayed({
+                val cfg = MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(subUrl))
+                    .setMimeType("text/x-ssa")
+                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                    .setLanguage("zh")
+                    .build()
+                val ok = player.addSubtitle(cfg)
+                Log.i(TAG_E2E, "addSubtitle result=$ok url=$subUrl")
+            }, 3500)
+        }
+        if (intent.getBooleanExtra("testPause", false)) {
+            handler.postDelayed({ player.pause(); Log.i(TAG_E2E, "test pause called") }, 5000)
+            handler.postDelayed({ player.play(); Log.i(TAG_E2E, "test play called") }, 8000)
+        }
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        Log.i(TAG, "surfaceCreated valid=${holder.surface.isValid}")
-        player.attachSurface(holder.surface)
-        status.text = "surface attached"
-    }
-
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+    override fun surfaceCreated(holder: SurfaceHolder) = startPlaybackIfReady(holder)
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = startPlaybackIfReady(holder)
     override fun surfaceDestroyed(holder: SurfaceHolder) = player.attachSurface(null)
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         player.release()
-        client.release()
         super.onDestroy()
     }
 
     private companion object {
-        const val TAG = "MpvPlayerSmoke"
-        const val URL = "http://127.0.0.1:8000/sample-ch.mkv"
+        const val TAG_E2E = "MpvE2E"
     }
 }

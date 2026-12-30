@@ -25,8 +25,14 @@ import java.lang.reflect.Field;
  */
 public final class AiAudioClock {
 
+    /** 非 Exo 内核（内置 MPV）提供的外部音频播放时钟。 */
+    public interface ExternalClock {
+        long playedMs();
+    }
+
     /** 只保留主播放器的 AudioSink；预加载器构建的 sink 不参与。 */
     private static volatile AudioSink sink;
+    private static volatile ExternalClock externalClock;
 
     private static volatile Field audioTrackField;
     private static volatile boolean fieldResolved;
@@ -36,10 +42,22 @@ public final class AiAudioClock {
 
     public static void attach(AudioSink audioSink) {
         sink = audioSink;
+        // Exo AudioSink 重建时自动接管时钟，避免残留 MPV 时钟
+        externalClock = null;
+    }
+
+    public static void setExternalClock(ExternalClock clock) {
+        externalClock = clock;
+    }
+
+    public static void clearExternalClockIfOwned() {
+        externalClock = null;
     }
 
     /** AudioTrack 已播放的毫秒数；不可用时返回 -1。 */
     public static long playedMs() {
+        ExternalClock ext = externalClock;
+        if (ext != null) return ext.playedMs();
         AudioSink current = sink;
         if (current == null) return -1L;
         try {

@@ -25,8 +25,6 @@ include ':core'
 // 去广告：源码在私有仓库 OneFilm-adblock，以 submodule 挂回本路径；外部克隆缺失时跳过（构建会失败，属预期）
 if (file('adblock').exists()) include ':adblock'
 include ':media3compat'
-include ':mpvruntime'
-include ':mpvapi'
 include ':catvod'
 include ':chaquo'
 include ':quickjs'

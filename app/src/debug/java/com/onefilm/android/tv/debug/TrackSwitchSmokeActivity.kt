@@ -1,132 +1,128 @@
 package com.onefilm.android.tv.debug
 
-import android.app.Activity
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
-import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.mpvplayer.MpvPlayer
-import com.onefilm.android.tv.bean.Track
-import com.onefilm.android.tv.player.mpv.MpvRuntimeClient
-import com.onefilm.android.tv.player.track.TrackUtil
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.ui.PlayerView
+import androidx.media3.ui.danmaku.DanmakuConfig
+import com.onefilm.android.tv.player.PlayerManager
+import com.onefilm.android.tv.player.media.PlaySpec
+import com.onefilm.android.tv.player.mpv.MpvUtil
+import com.onefilm.android.tv.setting.PlayerSetting
+import java.util.ArrayList
 
-/**
- * Debug-only: exercises the same TrackUtil/Track path the track dialog uses, against MPV.
- * Verifies audio switching, subtitle switching and turning subtitles off.
- */
-class TrackSwitchSmokeActivity : Activity(), SurfaceHolder.Callback {
+/** Debug-only: 走完整 PlayerManager -> PlayerEngineFactory -> MpvPlayerEngine 业务链路测试内置 MPV。 */
+@SuppressLint("SetTextI18n")
+class TrackSwitchSmokeActivity : android.app.Activity() {
 
-    private lateinit var client: MpvRuntimeClient
-    private lateinit var player: MpvPlayer
-    private lateinit var surfaceView: SurfaceView
+    private var manager: PlayerManager? = null
+    private lateinit var root: FrameLayout
     private lateinit var status: TextView
+    private var attachedSurface: android.view.Surface? = null
     private val handler = Handler(Looper.getMainLooper())
+    private var ticks = 0
+    private var lastError = "none"
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            ticks++
+            val m = manager
+            val p = m?.player
+            val line = "bizTick=$ticks isMpv=${m?.isMpv} engine=${m?.engine} state=${p?.playbackState} " +
+                "playing=${p?.isPlaying} pos=${p?.currentPosition} dur=${p?.duration} tracks=${p?.currentTracks?.groups?.size} err=$lastError"
+            Log.i(TAG_BIZ, line)
+            status.text = line
+            if (ticks < 25) handler.postDelayed(this, 2000)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        surfaceView = SurfaceView(this).apply { holder.addCallback(this@TrackSwitchSmokeActivity) }
-        status = TextView(this).apply { textSize = 16f; setPadding(24, 24, 24, 24) }
-        root.addView(surfaceView, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(status, LinearLayout.LayoutParams(-1, -2))
+        root = FrameLayout(this)
         setContentView(root)
 
-        client = MpvRuntimeClient(this, null)
-        client.bind()
-        player = MpvPlayer.Builder(this).setRuntimeBridge(client).build()
-        player.setMediaItem(MediaItem.fromUri(URL))
-        player.prepare()
-        player.play()
+        Log.i(TAG_BIZ, "MpvUtil.isAvailable()=${MpvUtil.isAvailable()}")
+        // 模拟用户在设置中开启 MPV 引擎
+        PlayerSetting.putEngine(PlayerSetting.ENGINE_MPV)
 
-        handler.postDelayed({ selectAudio() }, 3000)
-        handler.postDelayed({ dumpState("after-audio") }, 4000)
-        handler.postDelayed({ selectSubtitle() }, 4500)
-        handler.postDelayed({ dumpState("after-sub") }, 5500)
-        handler.postDelayed({ switchSubtitleOff() }, 6500)
-        handler.postDelayed({ dumpState("final") }, 8000)
-        handler.postDelayed({ player.stop() }, 9000)
-    }
+        val cb = object : PlayerManager.Callback {
+            override fun onPrepare() { Log.i(TAG_BIZ, "cb onPrepare") }
+            override fun onTracksChanged() { Log.i(TAG_BIZ, "cb onTracksChanged") }
+            override fun onDecodeChanged() {}
+            override fun onMediaOptionsChanged() {}
+            override fun onError(msg: String) { lastError = msg; Log.e(TAG_BIZ, "cb onError: $msg") }
+            override fun onPlayerRebuild(newPlayer: Player?) { Log.i(TAG_BIZ, "cb onPlayerRebuild $newPlayer") }
+            override fun onDanmakuSourceChanged(uri: Uri?) {}
+            override fun onDanmakuConfigChanged(config: DanmakuConfig) {}
+            override fun onDanmakuEnabledChanged(enabled: Boolean) {}
+            override fun onDanmakuSent(text: String) {}
+        }
 
-    private fun dumpState(tag: String) {
-        Log.i(TAG, "[$tag] aid=${client.audioTrack} sid=${client.subtitleTrack}")
-        Log.i(TAG, "[$tag] audio=${client.audioTrackDetails.joinToString(" | ")}")
-        Log.i(TAG, "[$tag] subs=${client.subtitleTrackDetails.joinToString(" | ")}")
-        player.currentTracks.groups.forEachIndexed { gi, group ->
-            Log.i(TAG, "[$tag] g$gi type=${group.type} selected=${group.isSelected}")
-            for (i in 0 until group.length) {
-                Log.i(TAG, "[$tag]   [$i] sel=${group.isTrackSelected(i)} ${TrackUtil.describeFormat(group.getTrackFormat(i))}")
+        val m = PlayerManager(cb)
+        manager = m
+        Log.i(TAG_BIZ, "after PlayerManager create: isMpv=${m.isMpv} engine=${m.engine}")
+
+        val video = PlayerView(this).apply {
+            useController = false
+            setShutterBackgroundColor(Color.TRANSPARENT)
+        }
+        root.addView(video, FrameLayout.LayoutParams(-1, -1))
+
+        val overlay = SurfaceView(this)
+        overlay.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                attachedSurface = holder.surface
+                manager?.attachMpvSurface(holder.surface)
+                startUrl()
             }
-        }
-    }
-
-    private fun trackOf(type: Int, flatIndex: Int, selected: Boolean): Track? {
-        var seen = 0
-        for (group in player.currentTracks.groups) {
-            if (group.type != type) continue
-            for (i in 0 until group.length) {
-                if (seen == flatIndex) {
-                    return Track(type, "smoke", TrackUtil.describeFormat(group.getTrackFormat(i))).apply {
-                        isSelected = selected
-                    }
-                }
-                seen++
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                manager?.attachMpvSurface(null)
             }
+        })
+        root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+
+        status = TextView(this).apply {
+            setTextColor(Color.YELLOW)
+            textSize = 12f
+            setBackgroundColor(0x80000000.toInt())
+            setPadding(16, 16, 16, 16)
         }
-        return null
+        root.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        video.player = m.player
+
+        handler.postDelayed(ticker, 2000)
     }
 
-    private fun selectAudio() {
-        dumpState("before-audio")
-        val track = trackOf(C.TRACK_TYPE_AUDIO, 1, true) ?: return
-        Log.i(TAG, "audio track fmt=${track.format} selected=${track.isSelected}")
-        TrackUtil.setTrackSelection(player, track)
-        Log.i(TAG, "audio params overrides=${player.trackSelectionParameters.overrides.size}")
+    private fun startUrl() {
+        val m = manager ?: return
+        val url = intent.getStringExtra("url") ?: "http://127.0.0.1:8765/test2.mp4"
+        val headers = HashMap<String, String>()
+        headers["Referer"] = "http://example.local/referer-test"
+        headers["User-Agent"] = "OneFilm-MPV-Test/1.0"
+        val spec = PlaySpec.from("mpv-biz-test", url, headers, MediaMetadata.Builder().setTitle("MPV Biz Test").build())
+        m.start(spec, 20000L, 1500L)
     }
-
-    private fun selectSubtitle() {
-        val track = trackOf(C.TRACK_TYPE_TEXT, 1, true) ?: return
-        Log.i(TAG, "sub track fmt=${track.format} selected=${track.isSelected}")
-        TrackUtil.setTrackSelection(player, track)
-        Log.i(TAG, "sub params overrides=${player.trackSelectionParameters.overrides.size}")
-    }
-
-    private fun switchSubtitleOff() {
-        val group = player.currentTracks.groups.firstOrNull {
-            it.type == C.TRACK_TYPE_TEXT && (0 until it.length).any { i -> it.isTrackSelected(i) }
-        } ?: return
-        val selected = (0 until group.length).first { group.isTrackSelected(it) }
-        // TrackAdapter calls toggle() before onItemClick, so a selected row arrives with false.
-        val track = Track(C.TRACK_TYPE_TEXT, "smoke", TrackUtil.describeFormat(group.getTrackFormat(selected))).apply {
-            isSelected = false
-        }
-        Log.i(TAG, "off fmt=${track.format} selected=${track.isSelected}")
-        TrackUtil.setTrackSelection(player, track)
-        Log.i(TAG, "off params overrides=${player.trackSelectionParameters.overrides.size}")
-    }
-
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        player.attachSurface(holder.surface)
-        status.text = "surface attached"
-    }
-
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
-    override fun surfaceDestroyed(holder: SurfaceHolder) = player.attachSurface(null)
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        player.release()
-        client.release()
+        manager?.release()
+        manager = null
         super.onDestroy()
     }
 
     private companion object {
-        const val TAG = "TrackSwitchSmoke"
-        const val URL = "http://127.0.0.1:8000/sample-tracks.mkv"
+        const val TAG_BIZ = "MpvBizE2E"
     }
 }

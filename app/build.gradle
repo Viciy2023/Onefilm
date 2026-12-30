@@ -145,6 +145,15 @@ android {
         disable 'ExpiredTargetSdkVersion'
     }
 
+    packaging {
+        jniLibs {
+            // 内置 libmpv 压缩进 APK，避免解压态使包体涨 50MB/ABI
+            useLegacyPackaging = true
+            // 与 assrender 共存的 libc++_shared 取内置 libmpv 编译所用的 NDK r30 新版（已验证向下兼容 assrender 全部 so）
+            pickFirsts.add('**/libc++_shared.so')
+        }
+    }
+
     compileOptions {
         coreLibraryDesugaringEnabled = true
         sourceCompatibility JavaVersion.VERSION_21
@@ -191,7 +200,6 @@ dependencies {
     // AI 字幕引擎（TV/手机使用；LITE 不依赖）
     implementation project(':aisubtitle')
     implementation project(':media3compat')
-    implementation project(':mpvapi')
     implementation fileTree(dir: "libs", include: ["*.aar"])
     implementation project(':catvod')
     implementation project(':chaquo')

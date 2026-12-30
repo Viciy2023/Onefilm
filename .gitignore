@@ -64,3 +64,6 @@ buglybin/
 # 视觉复核工具的本地缓存
 /.dsh-vision-router/
 build.log
+
+# 内置 MPV 原生库由 scripts/fetch-mpv-native.ps1 下载注入，不入 git
+media3compat/src/main/jniLibs/

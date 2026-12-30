@@ -22,10 +22,14 @@ object AiSubtitleLiveGuard {
     @JvmStatic
     fun ensurePcmAvailable(manager: PlayerManager?): String {
         val messages = ArrayList<String>(2)
-        if (PlayerSetting.isMpv()) {
+        // 内置 MPV 自带音频 PCM 旁路可直接喂识别模型；仅当 PCM 抽头不可用（如旧设备/未内置）才回退 Exo
+        val mpvPcmAvailable = runCatching {
+            com.onefilm.android.tv.player.mpv.MpvUtil.isPcmCaptureSupported()
+        }.getOrDefault(false)
+        if (PlayerSetting.isMpv() && !mpvPcmAvailable) {
             PlayerSetting.putEngine(PlayerSetting.ENGINE_EXO)
             manager?.setEngine(PlayerSetting.ENGINE_EXO)
-            messages.add("AI 字幕需要 Exo 引擎，已自动切换")
+            messages.add("当前 MPV 音频抽头不可用，已自动切换 Exo 引擎以支持 AI 字幕")
         }
         if (DecodeSetting.isTunnelingEnabled()) {
             DecodeSetting.putTunnel(false)

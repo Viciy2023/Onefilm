@@ -41,7 +41,18 @@ public final class MpvUtil {
 
     public static boolean isAvailable() {
         try {
-            return MpvRuntimeClient.isRuntimeInstalled(App.get());
+            // 内置 MPV：只有原生库成功 create/init 才认为可用（Android 5.x 或加载失败自动回退 Exo）
+            return androidx.media3.mpvplayer.MpvCore.ensureInitialized(App.get(), buildConfig(), 1);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** 内置 MPV 是否支持音频 PCM 旁路抽头（用于 AI 实时字幕）。 */
+    public static boolean isPcmCaptureSupported() {
+        try {
+            if (!isAvailable()) return false;
+            return androidx.media3.mpvplayer.MpvCore.isPcmCaptureSupported();
         } catch (Throwable e) {
             return false;
         }
@@ -53,10 +64,7 @@ public final class MpvUtil {
     }
 
     public static MpvPlayer buildPlayer(int decode, Player.Listener listener) {
-        MpvRuntimeClient runtime = new MpvRuntimeClient(App.get(), null);
-        runtime.setDolbyVisionMode(DecodeSetting.getDolbyVisionOutputPolicy());
-        runtime.bind();
-        MpvPlayer player = new MpvPlayer.Builder(App.get()).setDecode(decode).setConfig(buildConfig()).setRuntimeBridge(runtime).build();
+        MpvPlayer player = new MpvPlayer.Builder(App.get()).setDecode(decode).setConfig(buildConfig()).build();
         setPreferredTextLanguages(player);
         player.addListener(listener);
         return player;

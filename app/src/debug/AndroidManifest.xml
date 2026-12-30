@@ -16,10 +16,7 @@
         <activity
             android:name=".debug.ChapterSmokeActivity"
             android:exported="true" />
-        <activity
-            android:name=".debug.MpvClientSmokeActivity"
-            android:exported="true" />
-        <activity
+<activity
             android:name=".debug.MpvPlayerSmokeActivity"
             android:exported="true" />
         <activity
