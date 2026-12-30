@@ -89,7 +89,7 @@ object RemotePushRules {
         SAVE_AI_SETTING,
     }
 
-    /** 统一设置推送决策：非地址专用键绝不返回地址草稿，地址草稿必带明确 target（vod/live）。 */
+    /** 统一设置推送决策：非地址专用键绝不返回地址草稿，地址草稿携带推送声明的 target（vod/live/epg/wall 等）。 */
     data class SettingDecision(
         val action: PushAction,
         val target: String = "vod",
@@ -102,10 +102,12 @@ object RemotePushRules {
     @JvmOverloads
     fun classifyPushedSetting(pushed: PushedSetting, currentTargetHint: String = "vod"): SettingDecision {
         val text = pushed.text.trim()
-        val target = when (pushed.target.lowercase()) {
-            "live" -> "live"
-            "vod" -> "vod"
-            else -> if (currentTargetHint.equals("live", ignoreCase = true)) "live" else "vod"
+        // 修复回归：二维码带 target=epg/wall/danmaku 时必须原样透传，不能落进 else 被硬编码降级成 vod 触发跳页。
+        val rawTarget = pushed.target.trim().lowercase()
+        val target = when {
+            rawTarget.isNotEmpty() -> rawTarget
+            currentTargetHint.trim().isNotEmpty() -> currentTargetHint.trim().lowercase()
+            else -> "vod"
         }
         return when (val kind = mapSettingKind(pushed.name)) {
             SettingKind.DANMAKU_API -> SettingDecision(PushAction.SAVE_DANMAKU_API, target, text, pushed.name, kind)
@@ -117,6 +119,18 @@ object RemotePushRules {
             SettingKind.ADDRESS_MODEL -> SettingDecision(PushAction.ADDRESS_MODEL_DRAFT, target, text, pushed.name, kind)
             SettingKind.ADDRESS_DRAFT -> SettingDecision(PushAction.ADDRESS_DRAFT, target, text, pushed.name, kind)
         }
+    }
+
+    /**
+     * 计算地址草稿应接收的目标页 target：推送明确声明的 target 优先（支持 vod/live/wall/epg/danmaku/mtran/llm）；
+     * 未声明时回退当前页 [currentTarget]。仅支持点播/直播双草稿的页面可传 [fallbackToVod]=true 将其它 target 归到点播。
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun resolveReceivingTarget(pushedTarget: String, currentTarget: String = "vod", fallbackToVod: Boolean = false): String {
+        val candidate = (if (pushedTarget.isBlank()) currentTarget else pushedTarget).trim().lowercase()
+        if (candidate == "vod" || candidate == "live") return candidate
+        return if (fallbackToVod) "vod" else candidate.ifBlank { "vod" }
     }
 
     /** 解析网页弹幕格式 [timeOffsetSec,mode,size,color]text，或纯文本弹幕；时间相对当前播放进度偏移。 */

@@ -27,6 +27,45 @@ class RemotePushRulesTest {
     }
 
     @Test
+    fun pushedTargetFromQrPreservesExplicitTargetInsteadOfFallingBackToVod() {
+        // 扫码 URL 携带的 target=epg/wall/danmaku/mtran/llm 必须原样透传，不能被分类器降级成 vod 再触发自动跳走
+        assertEquals(
+            "epg",
+            RemotePushRules.classifyPushedSetting(
+                com.onefilm.android.tv.compose.bridge.PushedSetting("http://192.168.1.81:1905/epg.xml", "", "epg")
+            ).target,
+        )
+        assertEquals(
+            "wall",
+            RemotePushRules.classifyPushedSetting(
+                com.onefilm.android.tv.compose.bridge.PushedSetting("https://example.com/wall.json", "", "wall")
+            ).target,
+        )
+        assertEquals(
+            "live",
+            RemotePushRules.classifyPushedSetting(
+                com.onefilm.android.tv.compose.bridge.PushedSetting("http://example.com/live.json", "", "live")
+            ).target,
+        )
+        // 未带 target 的推送保持原行为：按当前页的 currentTargetHint 接收（例如当前在直播接口页）
+        assertEquals(
+            "live",
+            RemotePushRules.classifyPushedSetting(
+                com.onefilm.android.tv.compose.bridge.PushedSetting("http://example.com/live.json", "", ""),
+                currentTargetHint = "live",
+            ).target,
+        )
+    }
+
+    @Test
+    fun classifyOnlyKeepsEpgTargetInsteadOfDowngradingToVod() {
+        val d = RemotePushRules.classifyPushedSetting(
+            com.onefilm.android.tv.compose.bridge.PushedSetting("http://192.168.1.81:1905/epg.xml", "", "epg")
+        )
+        assertEquals("epg", d.target)
+    }
+
+    @Test
     fun parseDanmakuReadsOptionalHeaderAndCurrentTime() {
         val d = RemotePushRules.parseDanmaku("[5.5,1,25,16711680] hello ", 60_000L)!!
         assertEquals(65_500L, d.timeMs)
