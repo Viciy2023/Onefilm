@@ -97,8 +97,8 @@ public class MpvPlayer extends SimpleBasePlayer {
     private boolean fileLoaded;
     private int playbackState = Player.STATE_IDLE;
     private boolean playWhenReady;
-    private long positionMs;
-    private long positionAnchorElapsed;
+    private volatile long positionMs;
+    private volatile long positionAnchorElapsed;
     private long durationMs;
     private long pendingStartPositionMs = C.TIME_UNSET;
     private boolean hasPendingSeek;
@@ -281,6 +281,18 @@ public class MpvPlayer extends SimpleBasePlayer {
             if (durationMs > 0) base = Math.min(base, durationMs);
         }
         return Math.max(0L, base);
+    }
+
+    /**
+     * 供 AI 字幕外部时钟在任意线程读取：返回与 PCM 帧 startUs/endUs 同基准的 mpv {@code time-pos}
+     * 当前播放位置（毫秒，带外推平滑；纯内存读取不访问 Media3 播放线程状态）。
+     */
+    public long getAudioTimelinePositionMs() {
+        return getContentPositionInternal();
+    }
+
+    public Context getAppContext() {
+        return appContext;
     }
 
     private boolean isPlayingInternal() {
@@ -1395,7 +1407,10 @@ public class MpvPlayer extends SimpleBasePlayer {
         if (l != null) l.onPcmReset();
     }
 
+    private long lastPcmEndUs = Long.MIN_VALUE;
+
     private void pcmLoop() {
+        lastPcmEndUs = Long.MIN_VALUE;
         ByteBuffer direct = ByteBuffer.allocateDirect(PCM_BUFFER_BYTES);
         long[] info = new long[PCM_FRAME_INFO_LEN];
         byte[] outBuf = new byte[PCM_BUFFER_BYTES * 2];
@@ -1427,6 +1442,12 @@ public class MpvPlayer extends SimpleBasePlayer {
                 if (outBuf.length < needed) outBuf = new byte[needed * 2];
                 int outPos = convertToInterleavedS16(direct, n, channels, frames, format, planeCount, outBuf);
                 if (outPos > 0) {
+                    // 原生层收到 frame=NULL 只清 C++ 队列不回调 Java；C++ 队列仅 32 槽，溢出会环形丢帧导致 PCM 流跳段
+                    // （中间少几秒音频会使字幕串成超前/滞后对白）。阈值收紧到 50ms：凡不连续立即 reset 引擎并重锚
+                    if (lastPcmEndUs != Long.MIN_VALUE && Math.abs(startUs - lastPcmEndUs) > 50_000L) {
+                        notifyPcmReset();
+                    }
+                    lastPcmEndUs = endUs;
                     listener.onPcm(outBuf, outPos, sampleRate, channels, startUs, endUs);
                 }
             } catch (InterruptedException e) {

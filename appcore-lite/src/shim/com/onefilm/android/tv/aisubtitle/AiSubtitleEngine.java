@@ -49,7 +49,19 @@ public final class AiSubtitleEngine {
         return false;
     }
 
+    public boolean isUserEnabled() {
+        return false;
+    }
+
+    public boolean isRecognizerReady() {
+        return false;
+    }
+
     public void flush() {
+    }
+
+    public boolean flushSync(long timeoutMs) {
+        return true;
     }
 
     public void feedPcm(byte[] data, int length, int sampleRate, int channelCount, boolean floatPcm) {
@@ -64,6 +76,13 @@ public final class AiSubtitleEngine {
     }
 
     public void setPositionProvider(PositionProvider provider) {
+    }
+
+    public interface LookaheadProvider {
+        long lookaheadMs();
+    }
+
+    public void setLookaheadProvider(LookaheadProvider provider) {
     }
 
     public void setConfiguredLookaheadMs(long ms) {

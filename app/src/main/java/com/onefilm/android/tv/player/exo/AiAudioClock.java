@@ -58,6 +58,11 @@ public final class AiAudioClock {
         if (externalClock == expected) externalClock = null;
     }
 
+    /** 判断给定的外部时钟当前是否生效（MPV 侧防 Exo sink 后建交叉覆盖）。 */
+    public static boolean ownsExternalClock(ExternalClock expected) {
+        return expected != null && externalClock == expected;
+    }
+
     /** AudioTrack 已播放的毫秒数；不可用时返回 -1。 */
     public static long playedMs() {
         ExternalClock ext = externalClock;

@@ -72,6 +72,9 @@ public final class MpvPlayerConfig {
         MpvCore.opt("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1");
         MpvCore.opt("ao", "audiotrack,opensles");
         MpvCore.opt("audio-set-media-role", "yes");
+        // 默认 audio-buffer 仅 0.2s，PCM 抽头几乎不领先喇叭（实测 ~0ms）导致整句 ASR 只能播完才出、字幕慢数秒；
+        // 扩大到 6s 软队列（对齐 Exo LOOKAHEAD_MS=6000），让 ASR 在语音播出前提前识别并按句首排程上屏。
+        MpvCore.opt("audio-buffer", "6");
         MpvCore.opt("audio-spdif", audioPassthroughEnabled() ? "ac3,eac3,dts,dts-hd,truehd" : "");
 
         MpvCore.opt("tls-verify", "yes");
