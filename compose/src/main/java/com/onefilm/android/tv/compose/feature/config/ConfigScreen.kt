@@ -168,7 +168,9 @@ fun ConfigScreen(
         ServerEventBridge.settings.collect { pushed ->
             val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed)
             // 只接收地址草稿类推送，EPG/弹幕/MTRAN/LLM/#key 专用键绝不写进接口地址草稿
-            if (decision.action == com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT) {
+            if (decision.action == com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT &&
+                (decision.target == "vod" || decision.target == "live" || decision.target.isBlank())
+            ) {
                 name = decision.name
                 url = decision.text
                 error = null

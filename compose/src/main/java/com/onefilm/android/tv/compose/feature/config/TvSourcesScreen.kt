@@ -228,9 +228,11 @@ fun TvSourcesScreen(
             if (vodLines.isNotEmpty()) runCatching { firstLineFocus.requestFocus() }
             else runCatching { vodSaveFocus.requestFocus() }
             ServerEventBridge.settings.collect { pushed ->
-                val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed, if (activeDraftType == 1) "live" else "vod")
-                // 只消费地址草稿决策，专用键（弹幕/EPG/AI/#key/#model）绝不写进点播或直播地址框
+                val draftHint = if (activeDraftType == 1) "live" else "vod"
+                val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed, draftHint)
+                // 只消费地址草稿决策，且 target 必须匹配当前点播/直播（推送其它接口的 target 绝不误写进来）
                 if (decision.action == com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT) {
+                    if (decision.target != "vod" && decision.target != "live") return@collect
                     val toLive = decision.target == "live"
                     if (toLive) {
                         liveUrl = decision.text

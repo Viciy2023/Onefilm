@@ -1157,7 +1157,18 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
         val latestAddressLabel = androidx.compose.runtime.rememberUpdatedState(current.label)
         LaunchedEffect(Unit) {
             com.onefilm.android.tv.compose.bridge.ServerEventBridge.settings.collect { pushed ->
-                val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed)
+                val labelNow = latestAddressLabel.value
+                val currentTargetNow = when (labelNow) {
+                    "点播接口" -> "vod"
+                    "直播接口" -> "live"
+                    "壁纸接口" -> "wall"
+                    "EPG 接口" -> "epg"
+                    "弹幕 API" -> "danmaku"
+                    "MTranServer字幕接口" -> "mtran"
+                    "AI字幕模型接口" -> "llm"
+                    else -> "vod"
+                }
+                val decision = com.onefilm.android.tv.compose.bridge.RemotePushRules.classifyPushedSetting(pushed, currentTargetNow)
                 val text = decision.text
                 if (text.isBlank()) return@collect
                 when (decision.action) {
@@ -1198,31 +1209,35 @@ fun TvosSettingsScreen(initialCategory: Int = 0, onConfigChanged: () -> Unit = {
                         }
                     }
                     com.onefilm.android.tv.compose.bridge.RemotePushRules.PushAction.ADDRESS_DRAFT -> {
-                        val labelNow = latestAddressLabel.value
-                        val expectedTarget = when (labelNow) {
-                            "点播接口" -> "vod"
-                            "直播接口" -> "live"
-                            "壁纸接口" -> "wall"
-                            "EPG 接口" -> "epg"
-                            "弹幕 API" -> "danmaku"
-                            else -> null
+                        val receivingTarget = com.onefilm.android.tv.compose.bridge.RemotePushRules.resolveReceivingTarget(decision.target, currentTargetNow)
+                        val isOnTargetPage = labelNow.let { lbl ->
+                            current.type == TvosSettingType.Url && when (lbl) {
+                                "点播接口" -> receivingTarget == "vod"
+                                "直播接口" -> receivingTarget == "live"
+                                "壁纸接口" -> receivingTarget == "wall"
+                                "EPG 接口" -> receivingTarget == "epg"
+                                "弹幕 API" -> receivingTarget == "danmaku"
+                                else -> false
+                            }
                         }
-                        if (expectedTarget != null && expectedTarget == decision.target) {
-                            if (labelNow == "EPG 接口") {
+                        if (isOnTargetPage) {
+                            if (receivingTarget == "epg") {
                                 ComposeDependencies.settingsDataSource.saveEpg(decision.name, text)
                                 reloadSnapshot()
+                                refreshAddress(-1)
                             }
                             addressUrl = text
                             if (decision.name.isNotBlank()) addressName = decision.name
-                            addressLines = addressLines
-                            tipMessage = "已填入接口地址草稿，请确认后保存"
+                            tipMessage = "已接收接口地址到当前页「$labelNow」，确认无误后点保存"
                         } else {
-                            // 自动跳到对应接口行接收草稿，避免推送丢失
-                            val targetLabel = when (decision.target) {
+                            // 只有在确实推给了另一个明确接口时才跳转（未知 target 绝不默认踢去点播接口）
+                            val targetLabel = when (receivingTarget) {
                                 "live" -> "直播接口"
                                 "epg" -> "EPG 接口"
                                 "wall" -> "壁纸接口"
                                 "danmaku" -> "弹幕 API"
+                                "mtran" -> "MTranServer字幕接口"
+                                "llm" -> "AI字幕模型接口"
                                 else -> "点播接口"
                             }
                             categoryIndex = 0
