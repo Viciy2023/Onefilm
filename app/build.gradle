@@ -99,6 +99,13 @@ android {
         }
     }
 
+    // TV 专属启动图标资源目录（仅挂给 leanback flavor；不放在 leanback/res，避免被 appcore-lite 与 main/res 平级引用造成 Duplicate resources）
+    sourceSets {
+        leanback {
+            res.srcDir 'src/tvIcon/res'
+        }
+    }
+
     buildFeatures {
         buildConfig = true
         viewBinding = true
