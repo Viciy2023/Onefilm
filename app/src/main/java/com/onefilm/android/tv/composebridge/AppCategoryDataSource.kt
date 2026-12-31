@@ -26,7 +26,8 @@ class AppCategoryDataSource : CategoryDataSource {
         if (page <= 1) DiskCache.read<CategoryPage>(cacheKey)?.let { cached ->
             if (cached.filters.isNotEmpty()) {
                 CategoryFilterStore.putGroups(tid, cached.filters, key)
-                CategoryFilterController.refreshFilters()
+                // Compose 快照状态必须在主线程写入，避免与主线程首帧组合并发导致快照未应用崩溃
+                withContext(Dispatchers.Main) { CategoryFilterController.refreshFilters() }
             }
             return@withContext cached
         }
@@ -42,7 +43,7 @@ class AppCategoryDataSource : CategoryDataSource {
         }
         if (filterGroups.isNotEmpty()) {
             CategoryFilterStore.putGroups(tid, filterGroups, key)
-            CategoryFilterController.refreshFilters()
+            withContext(Dispatchers.Main) { CategoryFilterController.refreshFilters() }
         }
         val pc = result.pageCount ?: 0
         val hasMore = if (pc > 0) page < pc else result.list.size >= 10
