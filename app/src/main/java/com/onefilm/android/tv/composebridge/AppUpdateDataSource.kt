@@ -67,19 +67,7 @@ class AppUpdateDataSource : UpdateDataSource {
             }
 
             override fun success(file: File) {
-                val ctx = App.get()
-                // Android 8+ 未授予「安装未知应用」权限时先引导授权，不盲目调安装器也不把更新当成功关闭
-                if (android.os.Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
-                    runCatching {
-                        val intent = android.content.Intent(
-                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            android.net.Uri.parse("package:${ctx.packageName}"),
-                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        ctx.startActivity(intent)
-                    }
-                    onError(ctx.getString(com.onefilm.android.tv.R.string.app_update_unknown_sources))
-                    return
-                }
+                // 直接调起系统原生安装器；是否需要「安装未知应用」授权交由系统安装器自身判断与引导
                 runCatching { FileUtil.openFile(file) }
                     .onFailure { onError(it.message.orEmpty()); return }
                 onSuccess()
