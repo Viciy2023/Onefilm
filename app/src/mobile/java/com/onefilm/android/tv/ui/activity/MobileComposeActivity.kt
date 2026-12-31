@@ -101,6 +101,14 @@ class MobileComposeActivity : ComponentActivity() {
         ) {
             runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001) }
         }
+        // Android 16/17（API 36+）本地网络权限：Mobile targetSdk=37 未授权时系统静默丢弃局域网 TCP 包，
+        // 导致内网接口（http://192.168.x.x）OkHttp 卡满看门狗超时（TV 因 targetSdk=28 豁免不受影响）。
+        // 用字符串字面量避免新 SDK 权限常量引用；拒绝时不影响公网源使用。
+        if (Build.VERSION.SDK_INT >= 36 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(this, "android.permission.ACCESS_LOCAL_NETWORK") != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching { requestPermissions(arrayOf("android.permission.ACCESS_LOCAL_NETWORK"), 1003) }
+        }
         // 播放历史写入依赖这个桥接：TV 宿主在 setContent 里设置，手机宿主此前漏了，导致历史页一直为空。
         PlaybackSession.historyStore = ComposeDependencies.playbackHistoryStore
         PosterStyleController.apply(ComposeDependencies.settingsDataSource.load().posterStyle)
